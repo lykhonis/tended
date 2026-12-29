@@ -1,0 +1,203 @@
+{
+  "observations": [
+    {
+      "id": "seen-1",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767601800000,
+      "sessionID": "ses-shared",
+      "data": {
+        "directory": "/work/shared",
+        "title": "Shared library"
+      }
+    },
+    {
+      "id": "input-1",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603600000,
+      "data": {
+        "lastInputAt": 1767603600000
+      }
+    },
+    {
+      "id": "input-2",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603720000,
+      "data": {
+        "lastInputAt": 1767603720000
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603600000,
+      "sessionID": "ses-shared",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-shared",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767609600000,
+      "sessionID": "ses-shared",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "input-3",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767610800000,
+      "data": {
+        "lastInputAt": 1767610800000
+      }
+    },
+    {
+      "id": "input-4",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767610920000,
+      "data": {
+        "lastInputAt": 1767610920000
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767610800000,
+      "sessionID": "ses-shared",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767610800000,
+      "sessionID": "ses-shared",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767612000000,
+      "sessionID": "ses-shared",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [
+    {
+      "id": "correction-1",
+      "kind": "assign",
+      "clientID": "client-b",
+      "createdAt": 1767639600000,
+      "sessionID": "ses-shared",
+      "startAt": 1767603600000,
+      "endAt": 1767605400000
+    }
+  ],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 90,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/shared",
+                  "projectID": null
+                }
+              ]
+            },
+            {
+              "id": "client-b",
+              "name": "Client B",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 80,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": 6,
+                "roundingMode": "nearest"
+              },
+              "projects": [],
+              "folders": []
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

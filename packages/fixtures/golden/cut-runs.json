@@ -1,0 +1,239 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-b",
+    "projectID": null,
+    "attentionSeconds": 0,
+    "attendedWaitSeconds": 0,
+    "agentSeconds": 7800,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0,
+    "agentHours": 2.25,
+    "attentionAmount": null,
+    "agentAmount": null,
+    "rows": [
+      {
+        "kind": "agent",
+        "hours": 2.25,
+        "rate": null,
+        "amount": null
+      }
+    ],
+    "sessionTitles": [
+      "Nightly report"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767603600000,
+          "end": 1767604200000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "run-1-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767604200000,
+          "end": 1767604800000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b",
+              "ses-child"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "run-1-end",
+          "child-1-start",
+          "child-1-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767605100000,
+          "end": 1767606000000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b",
+              "ses-child"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "asked-1",
+          "answered-1",
+          "run-1-end",
+          "child-1-start",
+          "child-1-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767606000000,
+          "end": 1767607200000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "asked-1",
+          "answered-1",
+          "run-1-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767610800000,
+          "end": 1767612600000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-2-start",
+          "run-2-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767614400000,
+          "end": 1767615000000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-3-start",
+          "run-3-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767616800000,
+          "end": 1767618000000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-3-start",
+          "slept-1",
+          "woke-1",
+          "run-3-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767621600000,
+          "end": 1767622200000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-4-start",
+          "run-4-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767628800000,
+          "end": 1767629100000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-6-start",
+          "alive-4"
+        ]
+      }
+    ]
+  }
+]

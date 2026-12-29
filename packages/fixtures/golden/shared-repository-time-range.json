@@ -1,0 +1,214 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": null,
+    "attentionSeconds": 720,
+    "attendedWaitSeconds": 600,
+    "agentSeconds": 480,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.25,
+    "agentHours": 0.25,
+    "attentionAmount": {
+      "amount": 22.5,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 22.5,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.25,
+        "rate": {
+          "perHour": 90,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 22.5,
+          "currency": "EUR"
+        }
+      },
+      {
+        "kind": "agent",
+        "hours": 0.25,
+        "rate": {
+          "perHour": 90,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 22.5,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Shared library"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767610800000,
+          "end": 1767610920000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-shared"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-3",
+          "prompt-2"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767610920000,
+          "end": 1767611520000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-shared"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-3",
+          "prompt-2",
+          "input-4",
+          "run-2-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767611520000,
+          "end": 1767612000000
+        },
+        "clientID": "client-a",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-shared"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-2-start",
+          "run-2-end"
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-01-05",
+    "clientID": "client-b",
+    "projectID": null,
+    "attentionSeconds": 1800,
+    "attendedWaitSeconds": 0,
+    "agentSeconds": 4200,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.5,
+    "agentHours": 1.2,
+    "attentionAmount": {
+      "amount": 40,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 96,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.5,
+        "rate": {
+          "perHour": 80,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 40,
+          "currency": "EUR"
+        }
+      },
+      {
+        "kind": "agent",
+        "hours": 1.2,
+        "rate": {
+          "perHour": 80,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 96,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Shared library"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767603600000,
+          "end": 1767605400000
+        },
+        "clientID": "client-b",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "correction-1"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767605400000,
+          "end": 1767609600000
+        },
+        "clientID": "client-b",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-shared"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "run-1-end",
+          "correction-1"
+        ]
+      }
+    ]
+  }
+]
