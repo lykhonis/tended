@@ -2,11 +2,11 @@ import Foundation
 import System
 import TrackerCore
 
-/// Where the plugin is built, and where a folder that is taken away goes before it is deleted.
+/// Where a folder of ours is built, and where a folder that is taken away goes before it is deleted.
 struct StagingFolder {
   let files: any SetupFiles
   let paths: AppPaths
-  let pluginName: String
+  let owned: OwnedFolder
 
   /// A folder that was taken away and is not known to be ours. Only what has another name here is ever deleted.
   private var unjudged: String { "\(paths.staging)/unjudged" }
@@ -14,7 +14,8 @@ struct StagingFolder {
   /// Something that an earlier operation left and that cannot be deleted may stay, so a new entry needs a new name.
   func newPath() -> String { "\(paths.staging)/new-\(UUID().uuidString)" }
 
-  /// `folder` is the place of the plugin, for a folder that an earlier operation took from there and that is not ours.
+  /// `folder` is where our folder goes. A folder that an earlier operation took from there and that is not ours goes
+  /// back.
   func empty(folder: String) throws {
     if try files.kind(of: paths.staging) == .folder { _ = try judge(takenFrom: folder) }
     if try files.kind(of: paths.staging) != nil {
@@ -78,6 +79,6 @@ struct StagingFolder {
   }
 
   private func whose(_ folder: String) throws -> InstalledFolder {
-    try InstalledFolder(at: folder, pluginName: pluginName, files: files)
+    try InstalledFolder(at: folder, as: owned, files: files)
   }
 }
