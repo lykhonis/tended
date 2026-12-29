@@ -14,10 +14,15 @@ async function listProcesses(...columns: readonly string[]): Promise<readonly st
   });
 }
 
-// The processes that belong to the sandbox: those whose environment names its folder, and the given ones with
-// everything below them. Both are needed: a detached process is found only by its environment, and macOS hides the
-// environment of its own programs, such as /bin/sleep.
-async function sandboxProcesses(folder: string, roots: ReadonlySet<number>): Promise<ReadonlySet<number>> {
+// The processes that belong to the sandbox: those whose environment names its folder, and the trusted and the named
+// ones with everything below them. Both are needed: a detached process is found only by its environment, and macOS
+// hides the environment of its own programs, such as /bin/sleep. A named one counts only when its environment names the
+// folder too, because the system may have given the number in a file to another process.
+async function sandboxProcesses(
+  folder: string,
+  trusted: ReadonlySet<number>,
+  named: ReadonlySet<number>,
+): Promise<ReadonlySet<number>> {
   const [plain, withEnvironment] = await Promise.all([
     listProcesses("-o", "pid=", "-o", "command="),
     listProcesses("-E", "-o", "pid=", "-o", "ppid=", "-o", "command="),
@@ -41,6 +46,7 @@ async function sandboxProcesses(folder: string, roots: ReadonlySet<number>): Pro
     if (`${text.slice(command.length)} `.includes(` TRACKER_SANDBOX=${folder} `)) found.add(pid);
   }
 
+  const roots = new Set([...trusted, ...[...named].filter((pid) => found.has(pid))]);
   for (const pid of parents.keys()) {
     let above: number | undefined = pid;
     while (above !== undefined && parents.has(above) && !roots.has(above)) above = parents.get(above);
@@ -49,10 +55,17 @@ async function sandboxProcesses(folder: string, roots: ReadonlySet<number>): Pro
   return found;
 }
 
-export async function stopProcesses(folder: string, roots: ReadonlySet<number>): Promise<ReadonlySet<number>> {
+export interface SandboxRoots {
+  /** Processes the program started itself and that still run. */
+  readonly started: ReadonlySet<number>;
+  /** Processes that files of the sandbox name. */
+  readonly named: ReadonlySet<number>;
+}
+
+export async function stopProcesses(folder: string, { started, named }: SandboxRoots): Promise<ReadonlySet<number>> {
   const killAt = performance.now() + stopMilliseconds;
   const terminated = new Set<number>();
-  let remaining = await sandboxProcesses(folder, roots);
+  let remaining = await sandboxProcesses(folder, started, named);
   while (remaining.size > 0 && performance.now() < killAt + stopMilliseconds) {
     for (const pid of remaining) {
       if (performance.now() >= killAt) signal(pid, "SIGKILL");
@@ -60,7 +73,7 @@ export async function stopProcesses(folder: string, roots: ReadonlySet<number>):
       terminated.add(pid);
     }
     await sleep(pollMilliseconds);
-    remaining = await sandboxProcesses(folder, remaining);
+    remaining = await sandboxProcesses(folder, remaining, named);
   }
   return remaining;
 }

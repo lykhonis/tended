@@ -362,6 +362,44 @@ describe("opencode-sandbox", { concurrency: 8 }, () => {
     assert.equal(untouched, true);
   });
 
+  test("leaves an unrelated process alone although a file of the sandbox names it", async () => {
+    const waiting = ["-e", "setTimeout(() => {}, 20_000)"];
+    const unrelated = spawn(process.execPath, waiting, { stdio: "ignore" });
+    try {
+      const outcome = await sandbox({
+        env: { UNRELATED: String(unrelated.pid) },
+        command: ["sh", "-c", 'echo "$UNRELATED" >"$TRACKER_SANDBOX/other.pid"'],
+      });
+      assert.equal(outcome.code, 0, outcome.stderr);
+      assert.deepEqual([unrelated.exitCode, unrelated.signalCode], [null, null]);
+      assert.deepEqual(outcome.folders, []);
+    } finally {
+      unrelated.kill("SIGKILL");
+    }
+  });
+
+  test("stops a process of the sandbox that a file names, and a system binary below it", async () => {
+    const parent = join(root, "parent.mjs");
+    writeFileSync(
+      parent,
+      `import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const below = spawn("/bin/sleep", ["20"], { stdio: "ignore" });
+writeFileSync(process.env.TRACKER_SANDBOX + "/below", String(below.pid));
+writeFileSync(process.env.TRACKER_SANDBOX + "/named.pid", String(process.pid));
+`,
+    );
+    const start = `("${process.execPath}" "${parent}" >/dev/null 2>&1 &)`;
+    const wait = 'until [ -s "$TRACKER_SANDBOX/named.pid" ]; do sleep 0.05; done';
+    const outcome = await sandbox({
+      command: ["sh", "-c", `${start}\n${wait}; cat "$TRACKER_SANDBOX/named.pid"; echo; cat "$TRACKER_SANDBOX/below"`],
+    });
+    assert.equal(outcome.code, 0, outcome.stderr);
+    const pids = outcome.stdout.trim().split("\n").map(Number);
+    assert.equal(pids.length, 2);
+    assert.deepEqual(pids.filter(isRunning), []);
+  });
+
   test("--keep leaves the folder and prints its path", async () => {
     const outcome = await sandbox({ flags: ["--keep"], command: ["true"] });
     assert.equal(outcome.code, 0);

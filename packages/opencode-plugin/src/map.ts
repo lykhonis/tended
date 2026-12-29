@@ -21,6 +21,11 @@ export const EVENT_TYPES = [
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
+const LATEST_TIME = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+const HIGHEST_COUNT = 1_000_000_000;
+/** What opencode gives as the session of a form that belongs to none, such as one of an MCP server. */
+const NO_SESSION = "global";
+
 export interface LookupTrigger {
   readonly eventID: string;
   readonly at: number;
@@ -31,7 +36,8 @@ export type MappedEvent =
   | { readonly outcome: "observation"; readonly eventType: EventType; readonly observation: ServerObservation }
   | { readonly outcome: "lookup"; readonly trigger: LookupTrigger }
   | { readonly outcome: "nothing" }
-  | { readonly outcome: "unexpectedEvent" };
+  /** Names the session when the event still tells that its run ended. */
+  | { readonly outcome: "unexpectedEvent"; readonly endedSessionID?: string };
 
 export interface ListedSession {
   readonly sessionID: string;
@@ -49,20 +55,27 @@ export function mapEvent(event: unknown): MappedEvent {
   if (eventType === undefined) return { outcome: "nothing" };
 
   const data = field(event, "data");
-  const at = integer(field(event, "created"));
+  const at = time(field(event, "created"));
+  const sessionID = text(eventType === "form.created" ? field(data, "form", "sessionID") : field(data, "sessionID"));
   const reading = read(eventType, data, at);
-  if (reading === "nothing") return { outcome: "nothing" };
+  if (reading === "nothing" || (isForm(eventType) && sessionID === NO_SESSION)) return { outcome: "nothing" };
 
   const eventID = text(field(event, "id"));
-  const sessionID = text(eventType === "form.created" ? field(data, "form", "sessionID") : field(data, "sessionID"));
-  if (reading === undefined || eventID === undefined || at === undefined || sessionID === undefined)
-    return { outcome: "unexpectedEvent" };
+  if (reading === undefined || sessionID === undefined) return { outcome: "unexpectedEvent" };
+  if (eventID === undefined || at === undefined) {
+    const isEnd = reading !== "lookup" && reading.kind === "run.ended";
+    return { outcome: "unexpectedEvent", ...(isEnd && { endedSessionID: sessionID }) };
+  }
   if (reading === "lookup") return { outcome: "lookup", trigger: { eventID, at, sessionID } };
   return {
     outcome: "observation",
     eventType,
     observation: { id: eventID, source: "opencode.server", at, sessionID, ...reading },
   };
+}
+
+function isForm(eventType: EventType): boolean {
+  return eventType === "form.created" || eventType === "form.replied" || eventType === "form.cancelled";
 }
 
 function read(eventType: EventType, data: unknown, at: number | undefined): Reading {
@@ -98,12 +111,12 @@ function read(eventType: EventType, data: unknown, at: number | undefined): Read
     case "session.step.ended": {
       const finish = text(field(data, "finish"));
       if (finish !== undefined && finish !== "stop") return "nothing";
-      const outputTokens = integer(field(data, "tokens", "output"));
+      const outputTokens = count(field(data, "tokens", "output"));
       if (finish === undefined || outputTokens === undefined) return undefined;
       return { kind: "response.finished", data: { outputTokens } };
     }
     case "session.viewed": {
-      const finishedAt = integer(field(data, "idle"));
+      const finishedAt = time(field(data, "idle"));
       return finishedAt === undefined ? undefined : { kind: "result.viewed", data: { finishedAt } };
     }
     case "permission.asked":
@@ -135,18 +148,18 @@ function readRequest(kind: "owner.asked" | "owner.answered", type: "permission" 
 }
 
 export function mapSession(session: unknown): SessionFacts | undefined {
-  return sessionFacts(session, integer(field(session, "time", "created")));
+  return sessionFacts(session, time(field(session, "time", "created")));
 }
 
 export function mapListedSession(session: unknown): ListedSession | undefined {
   const sessionID = text(field(session, "id"));
-  const updatedAt = integer(field(session, "time", "updated"));
+  const updatedAt = time(field(session, "time", "updated"));
   const busy = field(session, "time", "busy");
   const idle = field(session, "time", "idle");
   const facts = mapSession(session);
   if (sessionID === undefined || updatedAt === undefined || facts === undefined) return undefined;
-  if (!isAbsentOr(integer, busy) || !isAbsentOr(integer, idle)) return undefined;
-  return { sessionID, updatedAt, busyAt: integer(busy), idleAt: integer(idle), facts };
+  if (!isAbsentOr(time, busy) || !isAbsentOr(time, idle)) return undefined;
+  return { sessionID, updatedAt, busyAt: time(busy), idleAt: time(idle), facts };
 }
 
 function sessionFacts(session: unknown, createdAt: number | undefined): SessionFacts | undefined {
@@ -176,8 +189,16 @@ export function text(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function integer(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
+function time(value: unknown): number | undefined {
+  return integerUpTo(LATEST_TIME, value);
+}
+
+function count(value: unknown): number | undefined {
+  return integerUpTo(HIGHEST_COUNT, value);
+}
+
+function integerUpTo(highest: number, value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= highest ? value : undefined;
 }
 
 function isAbsentOr<Value>(check: (value: unknown) => Value | undefined, value: unknown): boolean {

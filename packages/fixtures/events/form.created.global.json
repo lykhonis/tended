@@ -1,0 +1,22 @@
+{
+  "id": "evt_sample00000000000000000018",
+  "created": 1768467618000,
+  "type": "form.created",
+  "location": {
+    "directory": "/work/sample"
+  },
+  "data": {
+    "form": {
+      "id": "frm_sample000000000000000003",
+      "sessionID": "global",
+      "title": "Sample question",
+      "fields": [
+        {
+          "key": "choice",
+          "type": "string",
+          "title": "Which one?"
+        }
+      ]
+    }
+  }
+}

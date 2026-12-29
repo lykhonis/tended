@@ -37,14 +37,23 @@ export default Plugin.define({
       subscription.abort();
     }
 
+    function receive(received: unknown): void {
+      try {
+        sessions.receive(received);
+      } catch {
+        spool.count("callFailed");
+      }
+    }
+
     async function receiveEvents(): Promise<void> {
       try {
-        for await (const received of events) sessions.receive(received);
+        for await (const received of events) receive(received);
       } catch {
-        // The app reports a plugin without an open spool file as not writing.
-      } finally {
-        stop();
+        // A stream that fails is counted below, like one that ends.
       }
+      if (subscription.signal.aborted) return;
+      spool.count("callFailed");
+      stop();
     }
 
     void receiveEvents();

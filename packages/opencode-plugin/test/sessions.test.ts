@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { setImmediate as settled } from "node:timers/promises";
+import { startRunAlive } from "../src/alive.ts";
 import type { EventType } from "../src/map.ts";
 import type { DropReason, Observation } from "../src/observation.ts";
 import { createSessions, type SessionsOptions } from "../src/sessions.ts";
@@ -141,6 +142,20 @@ test("an answer without a title gives the other facts and counts nothing", async
   assert.deepEqual(counted, []);
 });
 
+test("a lookup or a listing with a time outside the limits is one failed call", async () => {
+  for (const created of [-1, 253_402_300_800_000]) {
+    const time = { created, updated: now - 1_000, busy: now - 2_000 };
+    const lookup = start({ get: async ({ sessionID }) => info(sessionID, { time }) });
+    lookup.sessions.receive(fixture("session.execution.started"));
+    await settled();
+    assert.deepEqual([lookup.written.length, lookup.counted], [1, ["callFailed"]]);
+
+    const listing = start({ list: async () => ({ data: [info(session, { time })], cursor: {} }) });
+    await listing.sessions.rebuild();
+    assert.deepEqual([listing.written, listing.counted], [[], ["callFailed"]]);
+  }
+});
+
 test("two events during one lookup give one call", async () => {
   let answer = (_: unknown) => {};
   const { sessions, gets, ids } = start({
@@ -194,6 +209,63 @@ test("a start opens a run and each of the three ends closes it", () => {
     assert.deepEqual([...sessions.open], []);
   }
 });
+
+function signsOfLifeAfterAnInterval(openSessions: ReadonlySet<string>): readonly Observation[] {
+  const written: Observation[] = [];
+  let pass = () => {};
+  startRunAlive({
+    openSessions,
+    now: () => now,
+    every: (_, run) => {
+      pass = run;
+      return () => {};
+    },
+    write: (observation) => written.push(observation),
+  });
+  pass();
+  return written;
+}
+
+const ENDS = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"] as const;
+const unusableTimes = [
+  ["a time above the limits", 253_402_300_800_000],
+  ["a negative time", -1],
+  ["no time", undefined],
+] as const;
+
+for (const end of ENDS)
+  for (const [name, created] of unusableTimes) {
+    test(`${end} with ${name} is counted and ends a run that the rebuild took`, async () => {
+      const { sessions, written, counted } = start({ list: pages([running(session)]) });
+      await sessions.rebuild();
+      assert.equal(signsOfLifeAfterAnInterval(sessions.open).length, 1);
+      const before = written.length;
+      sessions.receive({ ...fixture(end), created });
+      await settled();
+      assert.deepEqual([written.length, counted], [before, ["unexpectedEvent"]]);
+      assert.deepEqual(signsOfLifeAfterAnInterval(sessions.open), []);
+    });
+
+    test(`${end} with ${name} is counted and ends a run before the rebuild, which does not take it`, async () => {
+      const { sessions, written, counted } = start({ list: pages([running(session)]) });
+      sessions.receive(fixture("session.execution.started"));
+      sessions.receive({ ...fixture(end), created });
+      assert.deepEqual(signsOfLifeAfterAnInterval(sessions.open), []);
+      await sessions.rebuild();
+      assert.deepEqual(counted, ["unexpectedEvent"]);
+      assert.ok(written.every(({ kind }) => kind !== "run.alive"));
+      assert.deepEqual(signsOfLifeAfterAnInterval(sessions.open), []);
+    });
+  }
+
+for (const [name, created] of unusableTimes) {
+  test(`a start with ${name} is counted and opens no run`, () => {
+    const { sessions, written, counted } = start();
+    sessions.receive({ ...fixture("session.execution.started"), created });
+    assert.deepEqual([written, counted], [[], ["unexpectedEvent"]]);
+    assert.deepEqual(signsOfLifeAfterAnInterval(sessions.open), []);
+  });
+}
 
 test("the rebuild takes a run under way with its facts and one sign of life, and no start", async () => {
   const { sessions, written, gets, counted } = start({ list: pages([running("ses_a", { idle: now - 3_000 })]) });
