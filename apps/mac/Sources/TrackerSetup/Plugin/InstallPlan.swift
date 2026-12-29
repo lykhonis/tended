@@ -1,12 +1,29 @@
 /// What an install would create, for the owner to confirm.
 public struct InstallPlan: Sendable, Equatable {
-  public let pluginFolder: String
-  /// Every folder and file that would be created, each as an absolute path and after the folder it is in.
-  public let paths: [String]
+  /// The part of the plan that is the skill's. A plan without it installs the plugin alone.
+  public struct Skill: Sendable, Equatable {
+    public let folder: String
+    /// Every folder and file that would be created for the skill, in the same form as those of the plugin.
+    public let paths: [String]
+    public let body: String
 
-  public init(pluginFolder: String, paths: [String]) {
+    public init(folder: String, paths: [String], body: String) {
+      self.folder = folder
+      self.paths = paths
+      self.body = body
+    }
+  }
+
+  public let pluginFolder: String
+  /// Every folder and file that would be created, each as an absolute path and after the folder it is in. Those of the
+  /// skill are in `skill` only.
+  public let paths: [String]
+  public let skill: Skill?
+
+  public init(pluginFolder: String, paths: [String], skill: Skill? = nil) {
     self.pluginFolder = pluginFolder
     self.paths = paths
+    self.skill = skill
   }
 }
 
@@ -21,13 +38,15 @@ public struct RemovalResult: Sendable, Equatable {
 }
 
 /// Why an install or a removal was refused. The configuration folder of opencode is as it was, unless a case says more.
+/// A removal reports what is wrong with the skill after the plugin is gone. An install that finds the skill changed
+/// while it ran reports it after the plugin is in place.
 public enum InstallError: Error, Equatable {
-  /// Something of the plugin's name is there that is not ours.
+  /// Something of the name of the plugin or of the confirmed skill is there that is not ours.
   case foreignFolder
-  /// Something that is not ours took the place of the plugin during the operation, was moved away with it and could not
-  /// be moved back. It is kept at this path, and the app never deletes it.
+  /// Something that is not ours took the place of a folder of ours during an operation, was moved away with it and
+  /// could not be moved back. It is kept at this path, and the app never deletes it.
   case foreignFolderKept(path: String)
-  /// Another copy of the app is changing the plugin and did not finish in time.
+  /// Another copy of the app is changing the plugin or the skill and did not finish in time.
   case busy
   /// The configuration folder of opencode is on another volume than the folders of the app.
   case otherVolume

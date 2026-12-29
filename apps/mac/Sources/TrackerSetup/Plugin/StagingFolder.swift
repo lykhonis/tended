@@ -8,16 +8,20 @@ struct StagingFolder {
   let paths: AppPaths
   /// Every folder of ours that an operation takes away. Its unjudged name here is the only one that is not deleted.
   let owned: [OwnedFolder]
+  /// Whether the app may put something into this folder, which can be missing.
+  let allowsChanging: (_ parent: String) throws -> Bool
 
   /// Something that an earlier operation left and that cannot be deleted may stay, so a new entry needs a new name.
   func newPath() -> String { "\(paths.staging)/new-\(UUID().uuidString)" }
 
   /// A folder that an earlier operation took from the place of ours, and that is not ours, goes back.
+  func giveBackLeftover(of folder: OwnedFolder) throws {
+    if try files.kind(of: paths.staging) == .folder { _ = try judge(folder) }
+  }
+
+  /// Deletes nothing while it holds a folder that is not known to be ours.
   func empty() throws {
-    if try files.kind(of: paths.staging) == .folder {
-      for folder in owned { _ = try judge(folder) }
-    }
-    if try files.kind(of: paths.staging) != nil {
+    if try files.kind(of: paths.staging) != nil, try !holdsUnjudged() {
       // What cannot be deleted was reported by the operation that left it, and must not block every later one.
       try? files.remove(paths.staging)
     }
@@ -52,6 +56,11 @@ struct StagingFolder {
     }
   }
 
+  private func holdsUnjudged() throws -> Bool {
+    guard try files.kind(of: paths.staging) == .folder else { return false }
+    return try owned.contains { try files.kind(of: unjudged($0)) != nil }
+  }
+
   private func unjudged(_ folder: OwnedFolder) -> String { "\(paths.staging)/\(folder.unjudgedName)" }
 
   /// Gives a folder of ours a name under which it may be deleted, and gives that name. Anything else goes back.
@@ -69,7 +78,9 @@ struct StagingFolder {
 
   private func giveBack(_ folder: OwnedFolder) -> InstallError {
     let unjudged = unjudged(folder)
-    if moves(unjudged, to: folder.path) { return .foreignFolder }
+    // Its place can lead elsewhere than when it was taken from there.
+    let isAllowed = (try? allowsChanging(folder.parent)) ?? false
+    if isAllowed, moves(unjudged, to: folder.path) { return .foreignFolder }
     let kept = "\(paths.applicationSupport)/kept-\(UUID().uuidString)"
     return .foreignFolderKept(path: moves(unjudged, to: kept) ? kept : unjudged)
   }
