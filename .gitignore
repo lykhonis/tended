@@ -4,3 +4,5 @@
 DerivedData/
 xcuserdata/
 node_modules/
+.nx/
+/apps/mac/local.env

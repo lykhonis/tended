@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "analytics": false,
+  "neverConnectToCloud": true,
+  "useDaemonProcess": false,
+  "useInferencePlugins": false,
+  "tui": { "enabled": false },
+  "cacheDirectory": ".nx/cache",
+  "defaultBase": "main",
+  "workspaceLayout": { "appsDir": "apps", "libsDir": "packages" },
+  "namedInputs": {
+    "sharedGlobals": [
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/biome.json"
+    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "node": [{ "runtime": "node --version" }],
+    "apple": [
+      { "runtime": "swift --version 2>&1" },
+      { "runtime": "xcodebuild -version" },
+      { "runtime": "sw_vers -productVersion" }
+    ],
+    "sandbox": [{ "env": "TRACKER_SANDBOX" }]
+  },
+  "targetDefaults": {
+    "lint": { "cache": true, "inputs": ["default", "node"] },
+    "typecheck": { "cache": true, "inputs": ["default", "^default", "node"] },
+    "test": { "cache": true, "inputs": ["default", "^default", "node", "sandbox"] }
+  }
+}

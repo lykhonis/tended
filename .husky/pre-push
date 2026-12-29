@@ -1,0 +1,7 @@
+# Git points its hooks at this repository, and the git that SwiftPM runs for its packages would use it too.
+unset $(git rev-parse --local-env-vars)
+if git rev-parse --verify --quiet origin/main >/dev/null; then
+  pnpm nx affected -t lint typecheck test --base=origin/main
+else
+  pnpm nx run-many -t lint typecheck test
+fi
