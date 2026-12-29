@@ -2,15 +2,17 @@ import Foundation
 
 /// The one description of the configuration file: every key with its type, range and default.
 enum ConfigFields {
-  static let file = ConfigType.map([
-    ConfigKey("version", .integer(1...1), isRequired: true, carriesDay: false),
-    settings, clients, ignoredFolders,
-  ])
+  static let file = ConfigType.map([version, settings, clients, ignoredFolders])
+  static let version = ConfigKey(
+    "version", .integer(currentVersion...currentVersion), isRequired: true, carriesDay: false)
   static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)), carriesDay: true)
   static let clients = ConfigKey("clients", .list(.map(Client.keys)), carriesDay: false)
   static let ignoredFolders = ConfigKey("ignoredFolders", .list(.path), carriesDay: true)
 
-  private static let identifier = ConfigType.text(length: 1...64, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$")
+  static let currentVersion = 1
+  static let identifierLength = 1...64
+
+  private static let identifier = ConfigType.text(length: identifierLength, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$")
   private static let name = ConfigType.text(length: 1...100, pattern: nil)
 
   /// The keys under `settings`.
