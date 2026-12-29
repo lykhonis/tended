@@ -7,7 +7,7 @@ import { createBundle, type Dependencies } from "../src/bundle.ts";
 const template = "@BUNDLE_NAME@|@BUNDLE_ID@|@EXECUTABLE@|@MINIMUM_SYSTEM_VERSION@";
 const description = JSON.stringify({
   platforms: [{ platformName: "macos", version: "27.0" }],
-  targets: [{ name: "SampleMain", type: "executable" }],
+  products: [{ name: "SampleMain", targets: ["SampleMain"], type: { executable: null } }],
 });
 
 function fakes(prefix: string | undefined, local?: string): { steps: string[]; dependencies: Dependencies } {

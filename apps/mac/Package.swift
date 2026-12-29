@@ -7,6 +7,7 @@ let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 let package = Package(
   name: "Tracker",
   platforms: [.macOS("27.0")],
+  products: [.executable(name: "TrackerAppMain", targets: ["TrackerAppMain"])],
   dependencies: [
     .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1")
   ],

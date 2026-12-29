@@ -10,17 +10,28 @@ import {
 } from "../src/parts.ts";
 
 interface Description {
-  readonly executables?: readonly string[];
+  readonly products?: readonly string[];
+  readonly libraries?: readonly string[];
+  readonly targets?: readonly string[];
   readonly platforms?: readonly { readonly platformName: string; readonly version: string }[];
 }
 
 const macos = { platformName: "macos", version: "27.0" };
-const describePackage = ({ executables = ["SampleMain"], platforms = [macos] }: Description): string =>
+const describePackage = ({
+  products = ["SampleMain"],
+  libraries = [],
+  targets = ["SampleMain"],
+  platforms = [macos],
+}: Description): string =>
   JSON.stringify({
     platforms,
+    products: [
+      ...products.map((name) => ({ name, targets: [name], type: { executable: null } })),
+      ...libraries.map((name) => ({ name, targets: [name], type: { library: ["automatic"] } })),
+    ],
     targets: [
       { name: "SampleCore", type: "regular" },
-      ...executables.map((name) => ({ name, type: "executable" })),
+      ...targets.map((name) => ({ name, type: "executable" })),
       { name: "SampleCoreTests", type: "test" },
     ],
   });
@@ -67,9 +78,24 @@ describe("the package description", () => {
     });
   });
 
+  test("gives the declared product when the package has two executable targets", () => {
+    assert.equal(
+      readPackageDescription(describePackage({ targets: ["SampleMain", "OtherMain"] })).executable,
+      "SampleMain",
+    );
+  });
+
+  test("ignores a library product", () => {
+    assert.equal(readPackageDescription(describePackage({ libraries: ["SampleKit"] })).executable, "SampleMain");
+  });
+
   for (const [state, description, message] of [
-    ["two executables", { executables: ["SampleMain", "OtherMain"] }, /one executable target.*SampleMain, OtherMain/],
-    ["no executable", { executables: [] }, /one executable target/],
+    [
+      "two executable products",
+      { products: ["SampleMain", "OtherMain"] },
+      /one executable product.*SampleMain, OtherMain/,
+    ],
+    ["no declared product", { products: [], libraries: ["SampleKit"] }, /one executable product.*none/],
     ["no macos entry", { platforms: [] }, /macos/],
   ] satisfies [string, Description, RegExp][]) {
     test(`fails with ${state}`, () => {

@@ -9,7 +9,7 @@ export interface PackageDescription {
 
 interface DumpedPackage {
   readonly platforms: readonly { readonly platformName: string; readonly version: string }[];
-  readonly targets: readonly { readonly name: string; readonly type: string }[];
+  readonly products: readonly { readonly name: string; readonly type: { readonly executable?: null } }[];
 }
 
 const xmlEntities: Readonly<Record<string, string>> = {
@@ -49,11 +49,11 @@ export function bundleIdentifier(prefix: string, name: string): string {
 }
 
 export function readPackageDescription(dump: string): PackageDescription {
-  const { platforms, targets }: DumpedPackage = JSON.parse(dump);
-  const executables = targets.filter(({ type }) => type === "executable").map(({ name }) => name);
+  const { platforms, products }: DumpedPackage = JSON.parse(dump);
+  const executables = products.filter(({ type }) => "executable" in type).map(({ name }) => name);
   const [executable] = executables;
   if (executable === undefined || executables.length > 1)
-    throw new Error(`Package.swift needs one executable target, and has: ${executables.join(", ") || "none"}`);
+    throw new Error(`Package.swift needs one executable product, and declares: ${executables.join(", ") || "none"}`);
   const macos = platforms.find(({ platformName }) => platformName === "macos");
   if (macos === undefined) throw new Error("Package.swift names no macos version in its platforms");
   return { executable, minimumSystemVersion: macos.version };
