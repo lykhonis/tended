@@ -40,12 +40,13 @@ export async function runApp(
   host: Host,
 ): Promise<number> {
   const { executablePath } = assembleBundle(configuration, appFolder, dependencies);
-  const app = host.start(executablePath);
+  let app: App | undefined;
   let interruption: NodeJS.Signals | undefined;
   host.onInterrupt((signal) => {
-    app.stop(interruption === undefined ? signal : "SIGKILL");
+    app?.stop(interruption === undefined ? signal : "SIGKILL");
     interruption ??= signal;
   });
+  app = host.start(executablePath);
   const exit = await app.exit;
   return interruption === undefined ? exitStatus(exit) : exitStatus(interruption);
 }

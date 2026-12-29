@@ -74,7 +74,7 @@ test("an interrupt is passed to the app, and a second one kills it", async () =>
   assert.deepEqual(stops, ["SIGINT", "SIGKILL"]);
 });
 
-test("an interrupt ends the app before the tool ends", async () => {
+async function interruptRunningTool(startDelayMs: number): Promise<void> {
   const folder = mkdtempSync(join(tmpdir(), "mac-bundle-"));
   try {
     const macos = join(folder, ".build", "bundle", "Sample Dev.app", "Contents", "MacOS");
@@ -84,7 +84,7 @@ test("an interrupt ends the app before the tool ends", async () => {
     writeFileSync(executable, `#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 60\n`);
     chmodSync(executable, 0o755);
     const driver = fileURLToPath(new URL("./support/interrupt-driver.ts", import.meta.url));
-    const tool = spawn(process.execPath, [driver, folder], { stdio: "ignore" });
+    const tool = spawn(process.execPath, [driver, folder, String(startDelayMs)], { stdio: "ignore" });
     const ended = new Promise<number | null>((resolve) => tool.once("exit", (code) => resolve(code)));
     let pid = 0;
     for (let waited = 0; pid === 0 && waited < 100; waited++) {
@@ -101,4 +101,8 @@ test("an interrupt ends the app before the tool ends", async () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-});
+}
+
+test("an interrupt ends the app before the tool ends", () => interruptRunningTool(0));
+
+test("an interrupt while the app is being started ends the app before the tool ends", () => interruptRunningTool(1000));
