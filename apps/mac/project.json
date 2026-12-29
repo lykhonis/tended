@@ -101,6 +101,11 @@
         "command": "node ../../packages/opencode-sandbox/src/main.ts --setup ../../packages/opencode-plugin/test/support/model-setup.ts --serve node ../../packages/mac-bundle/src/run.ts debug",
         "cwd": "{projectRoot}"
       },
+      "configurations": {
+        "sample-day": {
+          "command": "node ../../packages/opencode-sandbox/src/main.ts --setup ../../packages/opencode-plugin/test/support/sample-day-setup.ts --serve node ../../packages/mac-bundle/src/run.ts debug"
+        }
+      },
       "cache": false
     }
   }

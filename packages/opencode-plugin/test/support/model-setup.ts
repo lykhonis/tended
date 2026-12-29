@@ -43,7 +43,7 @@ export async function configureFakeModel(sandbox: string, config: string): Promi
   });
 }
 
-async function setUp(): Promise<void> {
+export async function setUp(): Promise<void> {
   const sandbox = sandboxFolder();
   const config = join(sandbox, "config", "opencode");
   const project = join(sandbox, "project");
