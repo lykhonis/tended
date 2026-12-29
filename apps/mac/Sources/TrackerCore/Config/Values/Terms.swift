@@ -64,6 +64,18 @@ public struct GlobalSettings: Sendable, Equatable, Codable {
 
 /// A client's terms as written, before global values are filled in.
 public struct BillingTerms: Sendable, Equatable, Codable {
+  /// The keys of stored documents. A stored document is never rewritten, so they never change.
+  private enum CodingKeys: String, CodingKey {
+    case rate = "rate"
+    case agentBilled = "agentBilled"
+    case agentRate = "agentRate"
+    case agentGrouping = "agentGrouping"
+    case attendedWaitBilled = "attendedWaitBilled"
+    case attendedWaitLimitSeconds = "attendedWaitLimitSeconds"
+    case roundingStepMinutes = "roundingStepMinutes"
+    case roundingMode = "roundingMode"
+  }
+
   public let rate: Rate?
   public let agentBilled: Bool
   /// nil: the client's rate.
@@ -93,6 +105,32 @@ public struct BillingTerms: Sendable, Equatable, Codable {
     self.attendedWaitLimitSeconds = attendedWaitLimitSeconds
     self.roundingStepMinutes = roundingStepMinutes
     self.roundingMode = roundingMode
+  }
+
+  /// Every key is needed: a missing one is an error, never a missing value.
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    rate = try container.decode(Rate?.self, forKey: .rate)
+    agentBilled = try container.decode(Bool.self, forKey: .agentBilled)
+    agentRate = try container.decode(Rate?.self, forKey: .agentRate)
+    agentGrouping = try container.decode(AgentGrouping.self, forKey: .agentGrouping)
+    attendedWaitBilled = try container.decode(Bool.self, forKey: .attendedWaitBilled)
+    attendedWaitLimitSeconds = try container.decode(Int?.self, forKey: .attendedWaitLimitSeconds)
+    roundingStepMinutes = try container.decode(Int?.self, forKey: .roundingStepMinutes)
+    roundingMode = try container.decode(RoundingMode?.self, forKey: .roundingMode)
+  }
+
+  /// A missing value is written as null.
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(rate, forKey: .rate)
+    try container.encode(agentBilled, forKey: .agentBilled)
+    try container.encode(agentRate, forKey: .agentRate)
+    try container.encode(agentGrouping, forKey: .agentGrouping)
+    try container.encode(attendedWaitBilled, forKey: .attendedWaitBilled)
+    try container.encode(attendedWaitLimitSeconds, forKey: .attendedWaitLimitSeconds)
+    try container.encode(roundingStepMinutes, forKey: .roundingStepMinutes)
+    try container.encode(roundingMode, forKey: .roundingMode)
   }
 }
 
