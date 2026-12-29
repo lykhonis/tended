@@ -13,6 +13,22 @@ pnpm check
 
 `pnpm check` runs lint, typecheck, and test for every project. CI runs the same targets on every pull request, limited to the projects the change affects, and runs `pnpm check` and the release bundle on `main`.
 
+## Commands
+
+One-time setup: `cp apps/mac/local.env.example apps/mac/local.env`, then set `BUNDLE_ID_PREFIX` in it.
+
+The app is an empty shell today: `mac:run` and `mac:run-sandbox` build it, start it, and it quits at once.
+
+| Command                               | What it does                                                      |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `pnpm check`                          | Lint, typecheck, and test every project.                          |
+| `pnpm format`                         | Format every project.                                             |
+| `pnpm nx run mac:run`                 | Build the debug app and run it in the terminal; Ctrl-C ends it.   |
+| `pnpm nx run mac:run:release`         | Build the release app and run it in the terminal; Ctrl-C ends it. |
+| `pnpm nx run mac:run-sandbox`         | Run the debug app inside the separate opencode, not your own.     |
+| `pnpm nx run mac:bundle:release`      | Build the release app bundle.                                     |
+| `pnpm nx run opencode-sandbox:verify` | Check that the separate opencode stays apart from your own.       |
+
 ## License
 
 [MIT](LICENSE)

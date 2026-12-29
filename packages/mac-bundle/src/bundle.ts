@@ -25,11 +25,20 @@ export interface Dependencies {
   readonly copyPlugin: (destination: string) => void;
 }
 
-export function createBundle(
+export interface Bundle {
+  readonly path: string;
+  readonly executablePath: string;
+}
+
+export function createBundle(configuration: Configuration, appFolder: string, dependencies: Dependencies): string {
+  return assembleBundle(configuration, appFolder, dependencies).path;
+}
+
+export function assembleBundle(
   configuration: Configuration,
   appFolder: string,
   { prefix, run, capture, files, copyPlugin }: Dependencies,
-): string {
+): Bundle {
   const readRequired = (name: string): string => {
     const text = files.read(join(appFolder, name));
     if (text === undefined) throw new Error(`apps/mac/${name} is missing`);
@@ -49,7 +58,8 @@ export function createBundle(
   const infoFile = join(contents, "Info.plist");
   files.remove(bundle);
   files.createFolder(join(contents, "MacOS"));
-  files.copy(join(binaries, executable), join(contents, "MacOS", executable));
+  const executablePath = join(contents, "MacOS", executable);
+  files.copy(join(binaries, executable), executablePath);
   files.write(
     infoFile,
     fillTemplate(readRequired("Info.plist.template"), {
@@ -62,5 +72,5 @@ export function createBundle(
   run("plutil", ["-lint", "-s", infoFile]);
   copyPlugin(join(contents, "Resources", "plugin"));
   run("codesign", ["--force", "--sign", "-", bundle]);
-  return bundle;
+  return { path: bundle, executablePath };
 }
