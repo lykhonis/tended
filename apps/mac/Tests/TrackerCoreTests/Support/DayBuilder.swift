@@ -21,9 +21,11 @@ struct Moment: ExpressibleByStringLiteral {
 
 /// Invented days, written as what happened on them.
 struct DayBuilder {
+  var config = ConfigHistory(versions: [])
   /// The app runs through all invented days, unless a test says otherwise.
   var appRuns = [DayBuilder.run(from: "00:00", stopped: "01-31 00:00")]
   private(set) var observations: [Observation] = []
+  private(set) var corrections: [Correction] = []
 
   static func run(from start: Moment, alive: Moment? = nil, stopped: Moment? = nil) -> AppRun {
     AppRun(
@@ -56,5 +58,24 @@ struct DayBuilder {
 
   mutating func pin(_ clientID: String, project: String? = nil, at moment: Moment, id: String? = nil) {
     add(.pinStarted(clientID: clientID, projectID: project), from: .manual, at: moment, id: id)
+  }
+
+  /// Gives the client, or excludes when there is none.
+  mutating func correct(
+    _ id: String, to clientID: String?, project: String? = nil, session: String? = nil, from start: Moment? = nil,
+    until end: Moment? = nil, created: Moment, reverted: Moment? = nil
+  ) {
+    corrections.append(
+      Correction(
+        id: id, kind: clientID == nil ? .exclude : .assign, sessionID: session, startAt: start?.milliseconds,
+        endAt: end?.milliseconds, clientID: clientID, projectID: project, createdAt: created.milliseconds,
+        revertedAt: reverted?.milliseconds))
+  }
+
+  func targets(now: Moment = "01-31 00:00") -> TargetMap {
+    Assignment.resolve(
+      observations: observations, sessions: Facts.sessions(observations: observations), config: config,
+      corrections: corrections, coverage: Facts.coverage(appRuns: appRuns, now: now.milliseconds),
+      zones: Facts.zones(observations: observations))
   }
 }
