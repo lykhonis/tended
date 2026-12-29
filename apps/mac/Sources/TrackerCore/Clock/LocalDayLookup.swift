@@ -7,6 +7,8 @@ struct LocalDayLookup {
 
   private let zones: ZoneHistory
   private var latest: Part?
+  /// Of every day that was looked up.
+  private(set) var starts: Set<Int64> = []
 
   init(zones: ZoneHistory) {
     self.zones = zones
@@ -19,6 +21,7 @@ struct LocalDayLookup {
     let range = zones.range(of: day).first { $0.contains(moment) }
     let part = Part(day: day, range: range ?? TimeRange(start: moment, end: .max))
     latest = part
+    starts.insert(part.range.start)
     return part
   }
 
