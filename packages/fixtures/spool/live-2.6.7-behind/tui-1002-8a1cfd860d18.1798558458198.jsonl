@@ -1,0 +1,4 @@
+{"v":1,"id":"opened-8a1cfd860d18","source":"opencode.tui","kind":"spool.opened","at":1798558458198,"data":{}}
+{"v":1,"id":"tui-8a1cfd860d18-1","source":"opencode.tui","at":1798558458198,"kind":"view.changed","data":{"instanceID":"8a1cfd860d18","focus":"unknown"}}
+{"v":1,"id":"tui-8a1cfd860d18-2","source":"opencode.tui","at":1798558506711,"kind":"view.closed","data":{"instanceID":"8a1cfd860d18"}}
+{"v":1,"id":"closed-8a1cfd860d18","source":"opencode.tui","kind":"spool.closed","at":1798558506712,"data":{}}

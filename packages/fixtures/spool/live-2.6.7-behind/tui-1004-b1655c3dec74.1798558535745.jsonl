@@ -1,0 +1,7 @@
+{"v":1,"id":"opened-b1655c3dec74","source":"opencode.tui","kind":"spool.opened","at":1798558535744,"data":{}}
+{"v":1,"id":"tui-b1655c3dec74-1","source":"opencode.tui","at":1798558535745,"kind":"view.changed","data":{"instanceID":"b1655c3dec74","focus":"unknown"}}
+{"v":1,"id":"tui-b1655c3dec74-2","source":"opencode.tui","at":1798558558671,"kind":"view.changed","data":{"instanceID":"b1655c3dec74","focus":"focused"}}
+{"v":1,"id":"tui-b1655c3dec74-3","source":"opencode.tui","at":1798558562286,"kind":"view.changed","data":{"instanceID":"b1655c3dec74","focus":"notFocused"}}
+{"v":1,"id":"tui-b1655c3dec74-4","source":"opencode.tui","at":1798558567375,"kind":"view.changed","data":{"instanceID":"b1655c3dec74","focus":"focused"}}
+{"v":1,"id":"tui-b1655c3dec74-5","source":"opencode.tui","at":1798558571424,"kind":"view.closed","data":{"instanceID":"b1655c3dec74"}}
+{"v":1,"id":"closed-b1655c3dec74","source":"opencode.tui","kind":"spool.closed","at":1798558571425,"data":{}}

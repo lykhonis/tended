@@ -19,10 +19,33 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { readServerFile } from "../../../opencode-sandbox/src/server-file.ts";
-import { field, text } from "../../src/map.ts";
-import { DROP_REASONS, type DropReason, type ServerObservation, type SpoolObservation } from "../../src/observation.ts";
+import { field } from "../../src/map.ts";
+import { DROP_REASONS, type DropReason } from "../../src/observation.ts";
 import { PAGE_SIZE } from "../../src/sessions.ts";
+import {
+  api,
+  createSession,
+  needList,
+  needNumber,
+  needText,
+  pluginWithStatus as pluginAt,
+  seconds,
+  until,
+} from "./opencode.ts";
 import { proofFolders, sandboxFolder } from "./proof-setup.ts";
+import {
+  isClosed,
+  isOfKind,
+  type Kind,
+  type Line,
+  lastLine,
+  type Observation,
+  type OfKind,
+  readLines,
+  readWriters as readWritersIn,
+  stored as storedOf,
+  type Writer,
+} from "./spool-lines.ts";
 
 const CROWD = PAGE_SIZE + 10;
 const SAVED_CROWD = 3;
@@ -35,116 +58,9 @@ const sandbox = sandboxFolder();
 const folders = proofFolders(sandbox);
 const [one, two, three] = folders.locations;
 
-type Observation = ServerObservation | SpoolObservation;
-type Kind = Observation["kind"];
-type OfKind<Name extends Kind> = Observation & { readonly kind: Name };
-
-interface Line {
-  readonly raw: string;
-  readonly observation: Observation;
-}
-
-interface Writer {
-  readonly name: string;
-  readonly processID: number;
-  readonly lines: readonly Line[];
-}
-
-interface Call {
-  readonly params?: Readonly<Record<string, string>>;
-  readonly body?: object;
-}
-
-const seconds = (milliseconds: number): string => `${(milliseconds / 1000).toFixed(1)} s`;
-
-async function until<Value>(what: string, probe: () => Value | undefined | Promise<Value | undefined>, limit = 15_000) {
-  const deadline = Date.now() + limit;
-  while (true) {
-    const value = await probe();
-    if (value !== undefined) return value;
-    if (Date.now() >= deadline) throw new Error(`no ${what} within ${seconds(limit)}`);
-    await sleep(200);
-  }
-}
-
-function needText(value: unknown, ...path: readonly string[]): string {
-  const found = text(field(value, ...path));
-  if (found === undefined) throw new Error(`opencode's answer has no text ${path.join(".")}: ${JSON.stringify(value)}`);
-  return found;
-}
-
-function needNumber(value: unknown, ...path: readonly string[]): number {
-  const found = field(value, ...path);
-  if (typeof found !== "number") throw new Error(`opencode's answer has no number ${path.join(".")}`);
-  return found;
-}
-
-function needList(value: unknown, ...path: readonly string[]): readonly unknown[] {
-  const found = field(value, ...path);
-  if (!Array.isArray(found)) throw new Error(`opencode's answer has no list ${path.join(".")}`);
-  return found;
-}
-
-const isText = (value: unknown): boolean => typeof value === "string";
-const isInteger = (value: unknown): boolean => Number.isSafeInteger(value);
-const isOneOf =
-  (...allowed: readonly string[]) =>
-  (value: unknown): boolean =>
-    allowed.some((name) => name === value);
-
-const request = { requestID: isText, type: isOneOf("permission", "form") };
-const dataOf: Readonly<Record<Kind, Readonly<Record<string, (value: unknown) => boolean>>>> = {
-  "session.seen": { directory: isText, projectID: isText, parentID: isText, title: isText, createdAt: isInteger },
-  "session.removed": {},
-  "prompt.sent": { messageID: isText, automation: (value) => typeof value === "boolean" },
-  "run.started": {},
-  "run.alive": {},
-  "run.ended": { outcome: isOneOf("succeeded", "failed", "interrupted") },
-  "response.finished": { outputTokens: isInteger },
-  "owner.asked": request,
-  "owner.answered": request,
-  "result.viewed": { finishedAt: isInteger },
-  "spool.opened": {},
-  "spool.closed": {},
-  "spool.dropped": { count: isInteger, reason: isOneOf(...DROP_REASONS) },
-};
-const isKind = (value: unknown): value is Kind => typeof value === "string" && Object.hasOwn(dataOf, value);
-
-function isObservation(value: unknown): value is Observation {
-  const kind = field(value, "kind");
-  const data = field(value, "data");
-  if (!isKind(kind) || typeof data !== "object" || data === null) return false;
-  const checks = dataOf[kind];
-  const names = kind === "session.seen" ? Object.keys(data) : Object.keys(checks);
-  return (
-    field(value, "v") === 1 &&
-    field(value, "source") === "opencode.server" &&
-    isText(field(value, "id")) &&
-    isInteger(field(value, "at")) &&
-    isText(field(value, "sessionID")) !== kind.startsWith("spool.") &&
-    names.length === Object.keys(data).length &&
-    names.every((name) => checks[name]?.(field(data, name)) === true)
-  );
-}
-
-function readObservation(raw: string, file: string): Observation {
-  const value: unknown = JSON.parse(raw);
-  if (!isObservation(value)) throw new Error(`${file} holds a line that is no observation: ${raw}`);
-  return value;
-}
-
-async function api(operation: string, { params = {}, body }: Call = {}): Promise<unknown> {
-  const given = Object.entries(params).flatMap(([name, value]) => ["--param", `${name}=${value}`]);
-  const data = body === undefined ? [] : ["--data", JSON.stringify(body)];
-  const { stdout } = await run("opencode", ["api", operation, ...given, ...data], {
-    maxBuffer: Number.POSITIVE_INFINITY,
-  });
-  return stdout.trim() === "" ? undefined : JSON.parse(stdout);
-}
-
-async function createSession(directory: string, title?: string): Promise<unknown> {
-  return field(await api("session.create", { body: { location: { directory }, title } }), "data");
-}
+const readWriters = () => readWritersIn(folders.spool);
+const stored = () => storedOf(readWriters());
+const pluginWithStatus = (location: string, status: "active" | "failed") => pluginAt(folders.plugin, location, status);
 
 async function getSession(sessionID: string): Promise<unknown> {
   return field(await api("session.get", { params: { sessionID } }), "data");
@@ -190,20 +106,6 @@ async function promptResult(prompt: string): Promise<object> {
       content: field(message, "content"),
     })),
   };
-}
-
-async function pluginWithStatus(location: string, status: "active" | "failed"): Promise<unknown> {
-  let added: readonly unknown[] = [];
-  const probe = async () => {
-    const entries = needList(await api("plugin.list", { params: { "location[directory]": location } }), "data");
-    added = entries.filter((entry) => field(entry, "source", "type") !== "builtin");
-    return added.find(
-      (entry) => field(entry, "source", "path") === folders.plugin && field(entry, "state", "status") === status,
-    );
-  };
-  return until(`${status} plugin in ${location}`, probe).catch((error: Error) => {
-    throw new Error(`${error.message}; opencode lists beside its own plugins ${JSON.stringify(added)}`);
-  });
 }
 
 function touchPlugin(): void {
@@ -255,33 +157,12 @@ async function restartServer(): Promise<number> {
   return startServer();
 }
 
-function readLines(file: string): readonly Line[] {
-  const raws = readFileSync(join(folders.spool, file), "utf8").split("\n");
-  assert.equal(raws.pop(), "", `${file} ends in a line that was cut off`);
-  return raws.map((raw) => ({ raw, observation: readObservation(raw, file) }));
-}
-
-function readWriters(): readonly Writer[] {
-  const writers = new Map<string, Line[]>();
-  const files = readdirSync(folders.spool)
-    .map((file) => ({ file, match: file.match(/^(server-\d+-[0-9a-f]{12})\.(\d+)\.jsonl$/) }))
-    .sort((left, right) => Number(left.match?.[2]) - Number(right.match?.[2]));
-  for (const { file, match } of files) {
-    const name = match?.[1];
-    if (name === undefined) throw new Error(`unexpected file in the spool: ${file}`);
-    writers.set(name, [...(writers.get(name) ?? []), ...readLines(file)]);
-  }
-  return [...writers].map(([name, lines]) => ({ name, processID: Number(name.split("-")[1]), lines }));
-}
-
 function openedAt({ name, lines }: Writer): number {
   const [first] = lines;
   assert.equal(first?.observation.kind, "spool.opened", `the first line of ${name}`);
   return first.observation.at;
 }
 
-const lastLine = ({ lines }: Writer): Observation | undefined => lines.at(-1)?.observation;
-const isClosed = (writer: Writer): boolean => lastLine(writer)?.kind === "spool.closed";
 const writersOfThisServer = () => readWriters().filter(({ processID }) => processID === serverProcess());
 const liveWriters = () => writersOfThisServer().filter((writer) => !isClosed(writer));
 
@@ -296,18 +177,6 @@ const signsOfLife = ({ lines }: Writer, sessionID: string): readonly Observation
   lines
     .map(({ observation }) => observation)
     .filter((observation) => observation.kind === "run.alive" && observation.sessionID === sessionID);
-
-const isOfKind =
-  <Name extends Kind>(kind: Name) =>
-  (observation: Observation): observation is OfKind<Name> =>
-    observation.kind === kind;
-
-function stored(): readonly Observation[] {
-  const byID = new Map<string, Observation>();
-  for (const { lines } of readWriters())
-    for (const { observation } of lines) if (!byID.has(observation.id)) byID.set(observation.id, observation);
-  return [...byID.values()].sort((left, right) => left.at - right.at || (left.id < right.id ? -1 : 1));
-}
 
 function recorded<Name extends Kind>(kind: Name, sessionID: string): readonly OfKind<Name>[] {
   return stored()
@@ -756,7 +625,8 @@ function linesToSave(): (line: Line) => boolean {
       .filter(isOfKind("session.seen"))
       .flatMap(({ sessionID, data }) => (data.title !== undefined && titles.has(data.title) ? [sessionID] : [])),
   );
-  return ({ observation }) => !("sessionID" in observation && leftOut.has(observation.sessionID));
+  return ({ observation }) =>
+    !("sessionID" in observation && observation.sessionID !== undefined && leftOut.has(observation.sessionID));
 }
 
 function replaceFolder(target: string, files: readonly { readonly name: string; readonly content: string }[]): void {
@@ -783,7 +653,7 @@ async function saveFixtures(): Promise<string> {
   const isSaved = linesToSave();
   const files = readdirSync(folders.spool).map((name) => ({
     name,
-    content: readLines(name)
+    content: readLines(folders.spool, name)
       .filter(isSaved)
       .map(({ raw }) => `${raw.replaceAll(sandbox, "/sandbox")}\n`)
       .join(""),
