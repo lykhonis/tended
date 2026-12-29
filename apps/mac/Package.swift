@@ -9,7 +9,8 @@ let package = Package(
   platforms: [.macOS("27.0")],
   products: [.executable(name: "TrackerAppMain", targets: ["TrackerAppMain"])],
   dependencies: [
-    .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1")
+    .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
+    .package(url: "https://github.com/jpsim/Yams", exact: "6.4.1"),
   ],
   targets: [
     .target(name: "TrackerCore", swiftSettings: strict),
@@ -21,13 +22,29 @@ let package = Package(
     .target(name: "TrackerCollect", dependencies: ["TrackerCore"], swiftSettings: strict),
     .target(name: "TrackerSetup", dependencies: ["TrackerCore"], swiftSettings: strict),
     .target(
+      name: "TrackerConfig",
+      dependencies: ["TrackerCore", .product(name: "Yams", package: "Yams")],
+      swiftSettings: strict
+    ),
+    .target(name: "TrackerReport", dependencies: ["TrackerCore"], swiftSettings: strict),
+    .target(
       name: "TrackerApp",
-      dependencies: ["TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup"],
+      dependencies: [
+        "TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup", "TrackerConfig", "TrackerReport",
+      ],
       swiftSettings: strict
     ),
     .executableTarget(
       name: "TrackerAppMain",
-      dependencies: ["TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup", "TrackerApp"],
+      dependencies: [
+        "TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup", "TrackerConfig", "TrackerReport",
+        "TrackerApp",
+      ],
+      swiftSettings: strict
+    ),
+    .executableTarget(
+      name: "TrackerDevTool",
+      dependencies: ["TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup"],
       swiftSettings: strict
     ),
     .target(name: "TrackerTestSupport", swiftSettings: strict),
@@ -54,6 +71,21 @@ let package = Package(
     .testTarget(
       name: "TrackerAppTests",
       dependencies: ["TrackerApp", "TrackerTestSupport"],
+      swiftSettings: strict
+    ),
+    .testTarget(
+      name: "TrackerConfigTests",
+      dependencies: ["TrackerConfig", "TrackerTestSupport"],
+      swiftSettings: strict
+    ),
+    .testTarget(
+      name: "TrackerReportTests",
+      dependencies: ["TrackerReport", "TrackerTestSupport"],
+      swiftSettings: strict
+    ),
+    .testTarget(
+      name: "TrackerDevToolTests",
+      dependencies: ["TrackerDevTool", "TrackerStore", "TrackerTestSupport"],
       swiftSettings: strict
     ),
     .testTarget(

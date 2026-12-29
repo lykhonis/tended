@@ -79,6 +79,22 @@
       "defaultConfiguration": "debug",
       "cache": false
     },
+    "dev-tool": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "swift run TrackerDevTool",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "run-sandbox-sample": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/opencode-sandbox/src/main.ts --serve swift run TrackerDevTool sample-data --then node ../../packages/mac-bundle/src/run.ts debug",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
     "run-sandbox": {
       "executor": "nx:run-commands",
       "options": {
