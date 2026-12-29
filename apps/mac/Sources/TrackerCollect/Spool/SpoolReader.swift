@@ -39,8 +39,8 @@ public actor SpoolReader {
     self.onFailure = onFailure
   }
 
-  /// Reads what is there, then reads again after every change, until the task is cancelled. Throws when the folder
-  /// cannot be watched.
+  /// Reads what is there, then reads again after every change, until the task is cancelled. Then it finishes only the
+  /// batch it is storing. Throws when the folder cannot be watched.
   public func run() async throws {
     let changes = try watcher.changes()
     if let found = list() {
@@ -78,14 +78,14 @@ public actor SpoolReader {
 
   private func forgetPositions(except found: [SpoolFile]) {
     let names = Set(found.map(\.name.text))
-    for file in attempt(files.folder, store.spoolFiles)?.subtracting(names) ?? [] {
+    for file in attempt(files.folder, store.spoolFiles)?.subtracting(names) ?? [] where !Task.isCancelled {
       attempt(file) { try store.forgetSpoolFile(file) }
     }
   }
 
   private func read(_ found: [SpoolFile]) {
     let latest = latestStarts(found)
-    for file in found.sorted(by: { $0.name.text < $1.name.text }) {
+    for file in found.sorted(by: { $0.name.text < $1.name.text }) where !Task.isCancelled {
       attempt(file.name.text) { try read(file, latest) }
     }
   }
@@ -97,6 +97,7 @@ public actor SpoolReader {
     while let batch = try autoreleasepool(invoking: { try nextBatch(file, from: position, isAbandoned) }) {
       _ = try store.store(batch)
       position = batch.position
+      if Task.isCancelled { return }
     }
     guard try isAbandoned || lastLine(file, end: position) == .closed else { return }
     if try files.delete(file, ifSizeIs: position) { try store.forgetSpoolFile(file.name.text) }
