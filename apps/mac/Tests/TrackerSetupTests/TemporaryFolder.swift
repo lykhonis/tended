@@ -1,18 +1,27 @@
 import CryptoKit
 import Foundation
+import TrackerSetup
 
 /// A folder of its own below the temporary folder, removed with this value. Its path goes through no symbolic link.
 final class TemporaryFolder: Sendable {
   let path: String
+  private let isOwned: Bool
 
   init() throws {
+    isOwned = true
     let folder = FileManager.default.temporaryDirectory.appending(path: "tracker-setup-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     path = try Self.resolved(folder.path(percentEncoded: false))
   }
 
+  /// The folder of another process, which removes it.
+  init(of path: String) {
+    self.path = path
+    isOwned = false
+  }
+
   deinit {
-    try? FileManager.default.removeItem(atPath: path)
+    if isOwned { try? SystemSetupFiles().remove(path) }
   }
 
   static func resolved(_ path: String) throws -> String {
@@ -49,6 +58,8 @@ struct Snapshot: Equatable {
   private init(entries: [String: Entry]) {
     self.entries = entries
   }
+
+  static let empty = Snapshot(entries: [:])
 
   var names: Set<String> { Set(entries.keys) }
 
