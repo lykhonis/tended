@@ -1,0 +1,148 @@
+import AppKit
+import Synchronization
+import Testing
+import TrackerCore
+
+@testable import TrackerApp
+
+@MainActor @Suite struct AppModelTests {
+  private let bench = HealthBench()
+  private let steps = SharedValue<[String]>([])
+
+  private func part(_ name: String, failing error: SampleError? = nil) -> @Sendable () async throws -> Void {
+    { [steps] in
+      steps.update { $0.append("\(name) runs") }
+      if let error { throw error }
+      while !Task.isCancelled { try? await Task.sleep(for: .seconds(600)) }
+      // Something the part still has to do after it was cancelled.
+      await Task { try? await Task.sleep(for: .milliseconds(50)) }.value
+      steps.update { $0.append("\(name) stopped") }
+    }
+  }
+
+  private func model(
+    reader: SampleError? = nil, open: @escaping @Sendable () throws -> Void = {}
+  ) -> AppModel {
+    let services = AppServices(
+      store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
+      activity: bench.activity, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
+    let now: @Sendable () -> Int64 = { [now = bench.now] in now.value }
+    return AppModel(
+      name: "Tended Dev", paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
+      build: BuildMode(isDebug: true, isInSandbox: false),
+      login: LoginItemModel(service: NoLoginItem(), isAvailable: false), preferences: MemoryPreferences(),
+      now: now
+    ) {
+      try open()
+      return services
+    }
+  }
+
+  @Test func startingRunsBothPartsAndChecks() async {
+    let model = model()
+    #expect(model.overview.indicator == .checking)
+    await model.start()
+    await until { model.overview.indicator == .recording && steps.value.count == 2 }
+    #expect(model.overview.indicator == .recording)
+    #expect(Set(steps.value) == ["reader runs", "monitor runs"])
+    #expect(bench.installer.calls == [.check])
+    await model.stop()
+  }
+
+  @Test func openingThePopoverReadsTheRecordsThenChecksTheInstallation() async {
+    // 15 January 2026, 23:50 UTC.
+    bench.now.value = 1_768_521_000_000
+    bench.store.inputMinutes.withLock { $0 = [1_768_521_000_000 - 3_600_000 * 36] }
+    let model = model()
+    await model.start()
+    await until { model.overview.indicator == .recording }
+    let reads = bench.store.queries.withLock { $0.count }
+
+    bench.now.value += 86_400_000
+    bench.installer.set { $0.checkNeverEnds = true }
+    let opened = Task { await model.popoverOpened() }
+    await until { bench.installer.calls.count == 2 }
+    #expect(bench.installer.calls == [.check, .check])
+    let ranges = bench.store.queries.withLock { $0.dropFirst(reads).compactMap(\.range) }
+    #expect(ranges.count == 1 && ranges.allSatisfy { $0.start <= bench.now.value && bench.now.value < $0.end })
+    opened.cancel()
+    await model.stop()
+  }
+
+  @Test func theMenuBarWarnsWhileStoringFailsAndWithoutADatabase() async {
+    let model = model()
+    #expect(model.menuBarIndicator == .checking)
+    await model.start()
+    await until { model.menuBarIndicator == .recording }
+    #expect(model.menuBarIndicator == .recording)
+    bench.activity.failed(SampleError("database is locked"), .presence(.storage))
+    await until { model.menuBarIndicator == .notRecording }
+    #expect(model.menuBarIndicator == .notRecording)
+    #expect(model.overview.title == "Recording")
+    await model.stop()
+
+    let closed = self.model { throw SampleError("the file is not a database") }
+    await closed.start()
+    #expect(closed.menuBarIndicator == .notRecording)
+  }
+
+  @Test func stoppingWaitsForBothParts() async {
+    let model = model()
+    await model.start()
+    await until { steps.value.count == 2 }
+    await model.stop()
+    #expect(Set(steps.value.suffix(2)) == ["reader stopped", "monitor stopped"])
+  }
+
+  @Test func aStoreThatCannotBeOpenedShowsTheErrorAndRecordsNothing() async {
+    let model = model { throw SampleError("the file is not a database") }
+    await model.start()
+    guard case .failed(let summary) = model.phase else {
+      Issue.record("the start did not fail")
+      return
+    }
+    #expect(summary.detail?.technical == "the file is not a database")
+    #expect(model.overview.problem == Overview.Problem(text: "The records could not be opened", action: .details))
+    #expect(model.overview.indicator == .notRecording)
+    #expect(steps.value.isEmpty)
+    #expect(bench.installer.calls.isEmpty)
+    await model.stop()
+  }
+
+  @Test func aPartThatEndsWithAnErrorIsShownAndTheOtherGoesOn() async {
+    let model = model(reader: SampleError("cannot watch"))
+    await model.start()
+    await until { !bench.activity.failures.isEmpty && steps.value.count == 2 }
+    #expect(bench.activity.failures.map(\.technical) == ["cannot watch"])
+    #expect(steps.value.contains("monitor runs"))
+    await model.stop()
+    #expect(steps.value.contains("monitor stopped"))
+  }
+
+  @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {
+    let all: [RecordingIndicator] = [.checking, .recording, .notRecording]
+    #expect(Set(all.map(\.symbol)).count == all.count)
+    #expect(Set(all.map(\.label)).count == all.count)
+    for indicator in all {
+      #expect(NSImage(systemSymbolName: indicator.symbol, accessibilityDescription: nil) != nil)
+    }
+  }
+
+  @Test func anyStateButRecordingShowsAsNotRecording() async {
+    for state in [PluginHealth.notInstalled, .notLoaded, .loadFailed(message: "no such export")] {
+      let bench = HealthBench(state: state)
+      await bench.model.check()
+      #expect(RecordingIndicator(bench.model.status) == .notRecording)
+    }
+    #expect(RecordingIndicator(.unknown) == .notRecording)
+    #expect(RecordingIndicator(.known(.notWriting)) == .notRecording)
+    #expect(RecordingIndicator(.known(.recording)) == .recording)
+  }
+}
+
+private struct NoLoginItem: LoginItemService {
+  func status() -> LoginItemStatus { .off }
+  func register() throws {}
+  func unregister() throws {}
+  func openSettings() {}
+}

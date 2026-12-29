@@ -1,0 +1,309 @@
+import Foundation
+import Observation
+import TrackerSetup
+
+// Imported one by one: the type `Observation` of this module would hide the module of the same name from `@Observable`.
+import struct TrackerCore.ActivityDay
+import struct TrackerCore.AppPaths
+import enum TrackerCore.ClockMinute
+import struct TrackerCore.DayActivity
+import struct TrackerCore.IngestHealth
+import enum TrackerCore.ObservationKind
+import struct TrackerCore.ObservationQuery
+import protocol TrackerCore.ObservationStoring
+import enum TrackerCore.PluginHealth
+import enum TrackerCore.RecordingHealth
+import enum TrackerCore.RecordingState
+import struct TrackerCore.SpoolStatus
+
+/// Everything the health view shows, and what its buttons do.
+@MainActor @Observable
+final class HealthModel {
+  enum Status: Equatable {
+    case checking
+    /// opencode could not be asked.
+    case unknown
+    case known(RecordingState)
+  }
+
+  /// An install that waits for the owner's word.
+  struct Confirmation: Equatable {
+    let action: PluginAction
+    let plan: InstallPlan
+  }
+
+  private struct Records {
+    let ingest: IngestHealth
+    let today: DayActivity
+    let currentHalfHour: Int?
+  }
+
+  private(set) var confirmation: Confirmation?
+  /// Whether the plugin is being installed or removed, or that is being prepared.
+  private(set) var isChangingPlugin = false
+  /// Whether this build may change the plugin at all.
+  let isPluginChangeEnabled: Bool
+
+  private var foreignFolder: String?
+  private var plugin: Result<PluginHealth, any Error>?
+  private var spool: SpoolStatus?
+  private var records: Result<Records, any Error>?
+  /// How many missing events the owner has already seen.
+  private var reviewedLosses: Int
+  private var failures: [Explanation] = []
+  private var isStoring = true
+  private var notice: Banner?
+  private var runningCheck: Task<Void, Never>?
+  private var automaticCheck: Task<Void, Never>?
+  private var lastAutomaticCheckAt: Int64?
+  private var lastRefresh: Task<Void, Never>?
+
+  private let store: any ObservationStoring
+  private let installer: any PluginInstalling
+  private let spoolStatus: @Sendable () -> SpoolStatus
+  private let activity: RecordingActivity
+  private let paths: AppPaths
+  private let preferences: any Preferences
+  private let now: @Sendable () -> Int64
+  private let time: LocalTime
+
+  init(
+    store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
+    activity: RecordingActivity, paths: AppPaths, preferences: any Preferences, canChangePlugin: Bool,
+    now: @escaping @Sendable () -> Int64, time: LocalTime = LocalTime()
+  ) {
+    self.store = store
+    self.installer = installer
+    self.spoolStatus = spoolStatus
+    self.activity = activity
+    self.paths = paths
+    self.isPluginChangeEnabled = canChangePlugin
+    self.preferences = preferences
+    self.now = now
+    self.time = time
+    reviewedLosses = preferences.string(for: .reviewedLosses).flatMap(Int.init) ?? 0
+  }
+
+  // MARK: What is shown
+
+  var status: Status {
+    switch (plugin, spool) {
+    case (.failure, _): .unknown
+    case (.success(let plugin), let spool?): .known(RecordingHealth.state(plugin: plugin, spool: spool))
+    case (nil, _), (.success, nil): .checking
+    }
+  }
+
+  /// `nil` until the state is known.
+  var summary: RecordingSummary? {
+    switch (status, plugin) {
+    case (.known(let state), _): .of(state, paths: paths, foreignFolder: foreignFolder)
+    case (.unknown, .failure(let error)): RecordingSummary(title: "Not checked", detail: .of(error))
+    case (.unknown, _), (.checking, _): nil
+    }
+  }
+
+  var isBusy: Bool { isChecking || isChangingPlugin }
+  var isChecking: Bool { runningCheck != nil }
+  var pluginAction: PluginAction? { summary?.action }
+  var canRemovePlugin: Bool { summary?.canRemove ?? false }
+
+  /// `nil` while it is not known.
+  var lastActivity: String? {
+    guard case .success(let records) = records else { return nil }
+    return records.ingest.lastObservationAt.map { "Last activity \(time.dayAndTime($0))" } ?? "No activity yet"
+  }
+
+  /// `nil` when nothing is missing, as far as it is known.
+  var missingEvents: MissingEvents? {
+    guard case .success(let records) = records else { return nil }
+    return MissingEvents(records.ingest, locale: time.locale)
+  }
+
+  var banners: [Banner] {
+    var failures = failures
+    if case .failure(let error) = records {
+      failures.insert(.of(error, otherwise: "The records could not be read."), at: 0)
+    }
+    return [notice].compactMap(\.self) + failures.map { Banner(explanation: $0, isError: true) }
+  }
+
+  /// What the popover shows of all this: the state, the day, and the first thing that is wrong.
+  var overview: Overview {
+    guard let summary else { return .checking }
+    let indicator = RecordingIndicator(status)
+    let title = if case .known = status { indicator.label } else { summary.title }
+    return Overview(
+      indicator: indicator, title: title, detail: lastActivity, problem: problem(summary), ribbon: ribbon)
+  }
+
+  /// The menu bar has no room for words, so a failure to store shows there like any other reason not to record.
+  var menuBarIndicator: RecordingIndicator { isStoring ? overview.indicator : .notRecording }
+
+  private func problem(_ summary: RecordingSummary) -> Overview.Problem? {
+    guard status == .known(.recording) else {
+      let text = status == .unknown ? summary.detail?.text : nil
+      return Overview.Problem(
+        text: text ?? summary.title, action: summary.action.map(Overview.Action.change) ?? .details)
+    }
+    if let failure = banners.first(where: \.isError) {
+      return Overview.Problem(text: failure.explanation.text, action: .details)
+    }
+    guard losses > reviewedLosses else { return nil }
+    return Overview.Problem(text: "Some activity was not recorded", action: .review)
+  }
+
+  private var ribbon: Ribbon {
+    guard case .success(let records) = records else { return .resting(time: time) }
+    return Ribbon(records.today, current: records.currentHalfHour, time: time)
+  }
+
+  // MARK: Checking
+
+  /// Asks opencode about the plugin and reads the rest again. A second call joins a check under way.
+  func check() async {
+    guard !isChangingPlugin else { return }
+    let check = runningCheck ?? Task { await runCheck() }
+    runningCheck = check
+    await check.value
+  }
+
+  /// Reads again after every change of what is recorded, until the task is cancelled. Then it also asks opencode again if
+  /// that failed, so a failure that does not last goes without the owner.
+  func follow() async {
+    for await _ in activity.changes {
+      await refresh()
+      checkAfterFailure()
+    }
+    await automaticCheck?.value
+  }
+
+  private func checkAfterFailure() {
+    guard case .failure = plugin, !isBusy, automaticCheck == nil, !Task.isCancelled else { return }
+    // The clock of the computer can also be set back.
+    if let last = lastAutomaticCheckAt, abs(now() - last) < ClockMinute.milliseconds { return }
+    automaticCheck = Task {
+      await check()
+      lastAutomaticCheckAt = now()
+      automaticCheck = nil
+    }
+  }
+
+  private func runCheck() async {
+    defer { runningCheck = nil }
+    let found: Result<PluginHealth, any Error>
+    do {
+      let health = try await installer.check()
+      foreignFolder = health == .foreignFolder ? try await installer.folder() : nil
+      found = .success(health)
+    } catch is CancellationError {
+      return
+    } catch {
+      found = .failure(error)
+    }
+    // Before the plugin is shown, or a new plugin would for a moment stand beside the old state of the spool.
+    await refresh()
+    plugin = found
+  }
+
+  /// Reads what is recorded, without asking opencode. One read follows the other, so an older one never wins.
+  func refresh() async {
+    let previous = lastRefresh
+    let refresh = Task {
+      await previous?.value
+      await read()
+    }
+    lastRefresh = refresh
+    await refresh.value
+  }
+
+  private func read() async {
+    failures = activity.failures
+    isStoring = activity.isStoring
+    let day = ActivityDay(containing: now(), timeZone: time.timeZone)
+    let currentHalfHour = day.halfHour(at: now())
+    let read = await Blocking.run { [store, spoolStatus] in
+      let records = Result {
+        let minutes = try store.observations(
+          ObservationQuery(range: day.range, kinds: [ObservationKind.inputMinute.rawValue]))
+        return Records(
+          ingest: try store.ingestHealth(), today: day.activity(inputMinutes: minutes.map(\.at)),
+          currentHalfHour: currentHalfHour)
+      }
+      return (records: records, spool: spoolStatus())
+    }
+    records = read.records
+    spool = read.spool
+    // The count is smaller only when the database is a new one, and of that one nothing was reviewed yet.
+    if case .success = read.records, losses < reviewedLosses { rememberReviewed(0) }
+  }
+
+  /// The owner looks at what is missing, so the popover no longer tells it.
+  func review() async {
+    await refresh()
+    if losses > reviewedLosses { rememberReviewed(losses) }
+  }
+
+  private var losses: Int { missingEvents?.total ?? 0 }
+
+  private func rememberReviewed(_ losses: Int) {
+    reviewedLosses = losses
+    preferences.store(String(losses), for: .reviewedLosses)
+  }
+
+  // MARK: Changing the plugin
+
+  /// Shows what an install would create.
+  func prepareInstall() async {
+    guard let action = pluginAction else { return }
+    await changePlugin { confirmation = Confirmation(action: action, plan: try await installer.plan()) }
+  }
+
+  /// An install under way can no longer be cancelled.
+  func cancelInstall() {
+    if !isChangingPlugin { confirmation = nil }
+  }
+
+  /// Installs exactly what is shown.
+  func confirmInstall() async {
+    guard let plan = confirmation?.plan, !isChangingPlugin else { return }
+    await changePlugin { try await installer.install(plan) }
+    confirmation = nil
+    await checkAnew()
+  }
+
+  func removePlugin() async {
+    guard isPluginChangeEnabled, canRemovePlugin else { return }
+    await changePlugin {
+      let result = try await installer.remove()
+      let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
+      notice = Banner(
+        explanation: Explanation(text: "Plugin removed. What was recorded stays.\(kept)"), isError: false,
+        canDismiss: true)
+    }
+    await checkAnew()
+  }
+
+  func dismissNotice() { notice = nil }
+
+  private func changePlugin(_ change: () async throws -> Void) async {
+    guard isPluginChangeEnabled, !isChangingPlugin else { return }
+    isChangingPlugin = true
+    defer { isChangingPlugin = false }
+    notice = nil
+    // A check can take 20 seconds, and the installer does one thing at a time.
+    runningCheck?.cancel()
+    await runningCheck?.value
+    do {
+      try await change()
+    } catch {
+      notice = Banner(
+        explanation: .of(error, otherwise: "The plugin could not be changed."), isError: true, canDismiss: true)
+    }
+  }
+
+  private func checkAnew() async {
+    plugin = nil
+    await check()
+  }
+}
