@@ -42,7 +42,7 @@ let package = Package(
     ),
     .testTarget(
       name: "TrackerCollectTests",
-      dependencies: ["TrackerCollect", "TrackerTestSupport"],
+      dependencies: ["TrackerCollect", "TrackerStore", "TrackerTestSupport"],
       swiftSettings: strict
     ),
     .testTarget(
