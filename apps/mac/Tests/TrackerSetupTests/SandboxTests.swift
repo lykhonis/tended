@@ -19,7 +19,7 @@ private let sandbox = ProcessInfo.processInfo.environment["TRACKER_SANDBOX"]
     let folder = try TemporaryFolder()
     let bundled = "\(folder.path)/plugin"
     try copyPlugin(to: bundled)
-    let paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "\(sandbox)/app-home", environment: [:])
+    let paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "\(sandbox)/app-home")
     let installer = PluginInstaller(
       opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundled,
       environment: ProcessInfo.processInfo.environment, wait: { try await Task.sleep(for: $0) })

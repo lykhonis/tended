@@ -34,7 +34,7 @@ final class SetupBench: Sendable {
     self.folder = folder
     config = "\(folder.path)/config/opencode"
     bundled = "\(folder.path)/bundle/plugin"
-    paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "\(folder.path)/home", environment: [:])
+    paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "\(folder.path)/home")
     opencode = FakeOpencode(config: config)
   }
 

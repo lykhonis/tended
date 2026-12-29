@@ -14,6 +14,7 @@ import TrackerSetup
   @Test func itChangesNothingWithoutTheSeparateOpencode() async throws {
     try await expectRefused([:])
     try await expectRefused(["TRACKER_SANDBOX": ""])
+    try await expectRefused(["TRACKER_SANDBOX": "missing"])
     try await expectRefused(["TRACKER_SANDBOX": "\(bench.root)/missing"])
   }
 
