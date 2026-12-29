@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/nx/schemas/project-schema.json",
+  "name": "workspace",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "biome check .", "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": { "command": "biome check --write .", "cwd": "{projectRoot}" },
+      "cache": false
+    }
+  }
+}

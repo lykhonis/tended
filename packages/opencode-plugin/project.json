@@ -1,0 +1,60 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "opencode-plugin",
+  "implicitDependencies": ["fixtures", "opencode-sandbox"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "biome check .",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "biome check --write .",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --test \"test/**/*.test.ts\"",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "proof": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../opencode-sandbox/src/main.ts --setup test/support/proof-setup.ts --serve node test/support/proof-plugin.ts",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "proof-live": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../opencode-sandbox/src/main.ts --setup test/support/proof-setup.ts --serve --keep node test/support/proof-live.ts",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "proof-live-report": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node test/support/proof-live.ts",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    }
+  }
+}

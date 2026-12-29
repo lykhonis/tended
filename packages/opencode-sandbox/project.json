@@ -1,0 +1,30 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "opencode-sandbox",
+  "implicitDependencies": [],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "biome check .", "cwd": "{projectRoot}" }
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": { "command": "biome check --write .", "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": { "command": "tsc --noEmit", "cwd": "{projectRoot}" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "node --test \"test/**/*.test.ts\"", "cwd": "{projectRoot}" },
+      "cache": false
+    },
+    "verify": {
+      "executor": "nx:run-commands",
+      "options": { "command": "node --test \"verify/**/*.test.ts\"", "cwd": "{projectRoot}" },
+      "cache": false
+    }
+  }
+}

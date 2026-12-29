@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import {
+  bundleIdentifier,
+  bundleName,
+  fillTemplate,
+  identifierPrefix,
+  parseConfiguration,
+  readPackageDescription,
+} from "../src/parts.ts";
+
+interface Description {
+  readonly executables?: readonly string[];
+  readonly platforms?: readonly { readonly platformName: string; readonly version: string }[];
+}
+
+const macos = { platformName: "macos", version: "27.0" };
+const describePackage = ({ executables = ["SampleMain"], platforms = [macos] }: Description): string =>
+  JSON.stringify({
+    platforms,
+    targets: [
+      { name: "SampleCore", type: "regular" },
+      ...executables.map((name) => ({ name, type: "executable" })),
+      { name: "SampleCoreTests", type: "test" },
+    ],
+  });
+
+test("only debug and release are configurations", () => {
+  assert.equal(parseConfiguration(["debug"]), "debug");
+  assert.equal(parseConfiguration(["release"]), "release");
+  for (const args of [[], ["Debug"], ["fast"], ["debug", "release"]])
+    assert.equal(parseConfiguration(args), undefined, args.join(" "));
+});
+
+test("the name and the identifier differ between debug and release", () => {
+  assert.equal(bundleName("Sample", "debug"), "Sample Dev");
+  assert.equal(bundleName("Sample", "release"), "Sample");
+  assert.equal(bundleIdentifier("com.example", "Sample Dev"), "com.example.sample-dev");
+  assert.equal(bundleIdentifier("com.example", "Sample"), "com.example.sample");
+});
+
+describe("the identifier prefix", () => {
+  test("comes from the variable before the file", () => {
+    assert.equal(identifierPrefix("dev.variable", "BUNDLE_ID_PREFIX=dev.file\n"), "dev.variable");
+    assert.equal(identifierPrefix(undefined, "BUNDLE_ID_PREFIX=dev.file\n"), "dev.file");
+    assert.equal(identifierPrefix("", "BUNDLE_ID_PREFIX=dev.file\n"), "dev.file");
+  });
+
+  test("is required, and the message names both places", () => {
+    for (const file of [undefined, "", "BUNDLE_ID_PREFIX=\n"])
+      assert.throws(() => identifierPrefix(undefined, file), /BUNDLE_ID_PREFIX.*apps\/mac\/local\.env/);
+  });
+
+  test("may hold only letters, digits, dots and hyphens", () => {
+    assert.equal(identifierPrefix("dev.Example-1", undefined), "dev.Example-1");
+    for (const prefix of ["dev example", "dev/example", "dev&example", "dev.example\n"])
+      assert.throws(() => identifierPrefix(prefix, undefined), /letters, digits, dots and hyphens/);
+  });
+});
+
+describe("the package description", () => {
+  test("gives the executable and the macOS version", () => {
+    const ios = { platformName: "ios", version: "26.0" };
+    assert.deepEqual(readPackageDescription(describePackage({ platforms: [ios, macos] })), {
+      executable: "SampleMain",
+      minimumSystemVersion: "27.0",
+    });
+  });
+
+  for (const [state, description, message] of [
+    ["two executables", { executables: ["SampleMain", "OtherMain"] }, /one executable target.*SampleMain, OtherMain/],
+    ["no executable", { executables: [] }, /one executable target/],
+    ["no macos entry", { platforms: [] }, /macos/],
+  ] satisfies [string, Description, RegExp][]) {
+    test(`fails with ${state}`, () => {
+      assert.throws(() => readPackageDescription(describePackage(description)), message);
+    });
+  }
+});
+
+describe("the template", () => {
+  test("is filled with escaped values, and no placeholder is left", () => {
+    assert.equal(
+      fillTemplate("<a>@NAME@</a><b>@ID@</b><c>@NAME@</c>", { NAME: `A & B <"'> @ID@`, ID: "$&" }),
+      "<a>A &amp; B &lt;&quot;&apos;&gt; @ID@</a><b>$&amp;</b><c>A &amp; B &lt;&quot;&apos;&gt; @ID@</c>",
+    );
+  });
+
+  test("fails on a placeholder without a value", () => {
+    assert.throws(() => fillTemplate("<a>@OTHER@</a>", { NAME: "Sample" }), /@OTHER@/);
+  });
+});

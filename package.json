@@ -1,0 +1,31 @@
+{
+  "name": "tracker-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "check": "nx run-many -t lint typecheck test",
+    "format": "nx run-many -t format",
+    "prepare": "husky"
+  },
+  "nx": {
+    "includedScripts": []
+  },
+  "lint-staged": {
+    "*.{ts,json,jsonc}": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true",
+    "*.swift": "swift format format --in-place"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@opencode/plugin": "2.6.7",
+    "@opentui/core": "0.9.18",
+    "@types/node": "24.12.2",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.1",
+    "nx": "24.2.1",
+    "typescript": "7.1.2"
+  }
+}
