@@ -1,0 +1,6 @@
+{"v":1,"id":"opened-ea17ce18e112","source":"opencode.tui","kind":"spool.opened","at":1798557484933,"data":{}}
+{"v":1,"id":"tui-ea17ce18e112-1","source":"opencode.tui","at":1798557484934,"kind":"view.changed","data":{"instanceID":"ea17ce18e112","focus":"unknown"}}
+{"v":1,"id":"tui-ea17ce18e112-2","source":"opencode.tui","at":1798557499279,"kind":"view.changed","data":{"instanceID":"ea17ce18e112","focus":"notFocused"}}
+{"v":1,"id":"tui-ea17ce18e112-3","source":"opencode.tui","at":1798557503200,"kind":"view.changed","data":{"instanceID":"ea17ce18e112","focus":"focused"}}
+{"v":1,"id":"tui-ea17ce18e112-4","source":"opencode.tui","at":1798557508236,"kind":"view.closed","data":{"instanceID":"ea17ce18e112"}}
+{"v":1,"id":"closed-ea17ce18e112","source":"opencode.tui","kind":"spool.closed","at":1798557508237,"data":{}}

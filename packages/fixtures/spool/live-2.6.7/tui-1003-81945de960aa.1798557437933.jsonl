@@ -1,0 +1,12 @@
+{"v":1,"id":"opened-81945de960aa","source":"opencode.tui","kind":"spool.opened","at":1798557437933,"data":{}}
+{"v":1,"id":"tui-81945de960aa-1","source":"opencode.tui","at":1798557437934,"kind":"view.changed","data":{"instanceID":"81945de960aa","focus":"unknown"}}
+{"v":1,"id":"tui-81945de960aa-2","source":"opencode.tui","at":1798557450929,"kind":"view.changed","data":{"instanceID":"81945de960aa","focus":"focused"}}
+{"v":1,"id":"tui-81945de960aa-3","source":"opencode.tui","at":1798557452872,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"focused"}}
+{"v":1,"id":"tui-81945de960aa-4","source":"opencode.tui","at":1798557460719,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"notFocused"}}
+{"v":1,"id":"tui-81945de960aa-5","source":"opencode.tui","at":1798557472649,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"focused"}}
+{"v":1,"id":"tui-81945de960aa-6","source":"opencode.tui","at":1798557473712,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"notFocused"}}
+{"v":1,"id":"tui-81945de960aa-7","source":"opencode.tui","at":1798557511406,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"focused"}}
+{"v":1,"id":"tui-81945de960aa-8","source":"opencode.tui","at":1798557511899,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"notFocused"}}
+{"v":1,"id":"tui-81945de960aa-9","source":"opencode.tui","at":1798557577405,"kind":"view.changed","sessionID":"ses_d3da12319ffeVhOd5rYmLHFhVf","data":{"instanceID":"81945de960aa","focus":"focused"}}
+{"v":1,"id":"tui-81945de960aa-10","source":"opencode.tui","at":1798557578856,"kind":"view.closed","data":{"instanceID":"81945de960aa"}}
+{"v":1,"id":"closed-81945de960aa","source":"opencode.tui","kind":"spool.closed","at":1798557578857,"data":{}}

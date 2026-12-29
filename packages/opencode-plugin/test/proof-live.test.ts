@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { RunOutcome, TerminalFocus } from "../src/observation.ts";
 
 const script = fileURLToPath(new URL("./support/proof-live.ts", import.meta.url));
+const fixtures = fileURLToPath(new URL("../../fixtures/spool/", import.meta.url));
 const start = 1_768_467_600_000;
 
 const ALPHA = "ses_sample0000000000000000001";
@@ -356,6 +357,14 @@ test("only the rows asked for are printed and count", () => {
     assert.deepEqual(only("g").stdout.match(/^(pass|FAIL) {2}\(\w\)/gm), ["pass  (g)"]);
   } finally {
     rmSync(folder, { recursive: true });
+  }
+});
+
+test("the sessions recorded in a real terminal pass their rows", () => {
+  const recordings = { "live-2.6.7": "abcdef", "live-2.6.7-behind": "g" };
+  for (const [folder, rows] of Object.entries(recordings)) {
+    const { status, stdout } = runScript(`--report=${join(fixtures, folder)}`, `--rows=${rows}`);
+    assert.equal(status, 0, stdout);
   }
 });
 

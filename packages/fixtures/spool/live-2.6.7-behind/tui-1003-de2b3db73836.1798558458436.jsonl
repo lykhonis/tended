@@ -1,0 +1,13 @@
+{"v":1,"id":"opened-de2b3db73836","source":"opencode.tui","kind":"spool.opened","at":1798558458436,"data":{}}
+{"v":1,"id":"tui-de2b3db73836-1","source":"opencode.tui","at":1798558458437,"kind":"view.changed","data":{"instanceID":"de2b3db73836","focus":"unknown"}}
+{"v":1,"id":"tui-de2b3db73836-2","source":"opencode.tui","at":1798558461688,"kind":"view.changed","data":{"instanceID":"de2b3db73836","focus":"focused"}}
+{"v":1,"id":"tui-de2b3db73836-3","source":"opencode.tui","at":1798558463580,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"focused"}}
+{"v":1,"id":"tui-de2b3db73836-4","source":"opencode.tui","at":1798558471920,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"notFocused"}}
+{"v":1,"id":"tui-de2b3db73836-5","source":"opencode.tui","at":1798558516185,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"focused"}}
+{"v":1,"id":"tui-de2b3db73836-6","source":"opencode.tui","at":1798558518438,"kind":"view.alive","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836"}}
+{"v":1,"id":"tui-de2b3db73836-7","source":"opencode.tui","at":1798558549267,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"notFocused"}}
+{"v":1,"id":"tui-de2b3db73836-8","source":"opencode.tui","at":1798558551475,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"focused"}}
+{"v":1,"id":"tui-de2b3db73836-9","source":"opencode.tui","at":1798558558671,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"notFocused"}}
+{"v":1,"id":"tui-de2b3db73836-10","source":"opencode.tui","at":1798558562288,"kind":"view.changed","sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","data":{"instanceID":"de2b3db73836","focus":"focused"}}
+{"v":1,"id":"tui-de2b3db73836-11","source":"opencode.tui","at":1798558566346,"kind":"view.closed","data":{"instanceID":"de2b3db73836"}}
+{"v":1,"id":"closed-de2b3db73836","source":"opencode.tui","kind":"spool.closed","at":1798558566346,"data":{}}

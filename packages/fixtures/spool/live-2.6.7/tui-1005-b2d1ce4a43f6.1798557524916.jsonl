@@ -1,0 +1,6 @@
+{"v":1,"id":"opened-b2d1ce4a43f6","source":"opencode.tui","kind":"spool.opened","at":1798557524916,"data":{}}
+{"v":1,"id":"tui-b2d1ce4a43f6-1","source":"opencode.tui","at":1798557524917,"kind":"view.changed","data":{"instanceID":"b2d1ce4a43f6","focus":"unknown"}}
+{"v":1,"id":"tui-b2d1ce4a43f6-2","source":"opencode.tui","at":1798557544300,"kind":"view.changed","data":{"instanceID":"b2d1ce4a43f6","focus":"notFocused"}}
+{"v":1,"id":"tui-b2d1ce4a43f6-3","source":"opencode.tui","at":1798557580596,"kind":"view.changed","data":{"instanceID":"b2d1ce4a43f6","focus":"focused"}}
+{"v":1,"id":"tui-b2d1ce4a43f6-4","source":"opencode.tui","at":1798557582171,"kind":"view.closed","data":{"instanceID":"b2d1ce4a43f6"}}
+{"v":1,"id":"closed-b2d1ce4a43f6","source":"opencode.tui","kind":"spool.closed","at":1798557582172,"data":{}}

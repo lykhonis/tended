@@ -1,0 +1,10 @@
+{"v":1,"id":"opened-9d0c76ba74b5","source":"opencode.server","kind":"spool.opened","at":1798558419533,"data":{}}
+{"v":1,"id":"evt_2c26f8cab001dz2ulBKfNOxhlE","source":"opencode.server","at":1798558420139,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"88e37e15dc541bf8f15947be8e37b3fc43d0d2e6","title":"ALPHA","createdAt":1798558420139}}
+{"v":1,"id":"evt_2c26f8d52001NiBLj54W3Xsd93","source":"opencode.server","at":1798558420306,"sessionID":"ses_d3d9072afffeZzLX5LkctZjatb","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"88e37e15dc541bf8f15947be8e37b3fc43d0d2e6","title":"BETA","createdAt":1798558420306}}
+{"v":1,"id":"evt_2c26f8df2001VZMc1EpJjSf2xK","source":"opencode.server","at":1798558420466,"sessionID":"ses_d3d90720fffeIp33TgiOlqmpct","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"88e37e15dc541bf8f15947be8e37b3fc43d0d2e6","title":"GAMMA","createdAt":1798558420466}}
+{"v":1,"id":"evt_2c2704107001cyC9FbGnGXnufa","source":"opencode.server","at":1798558466311,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"prompt.sent","data":{"messageID":"msg_2c27040f8001HFlxTLAbQFARG2","automation":false}}
+{"v":1,"id":"evt_2c270410b001JAv7JIVPxqB3Ov","source":"opencode.server","at":1798558466315,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"run.started","data":{}}
+{"v":1,"id":"evt_2c270413b00193LDcpWS00GLrI","source":"opencode.server","at":1798558466363,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"response.finished","data":{"outputTokens":3}}
+{"v":1,"id":"evt_2c270413f001ZcsDXtbM3WMWvA","source":"opencode.server","at":1798558466367,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"run.ended","data":{"outcome":"succeeded"}}
+{"v":1,"id":"evt_2c2704163001wa5jQDQ8YJImuf","source":"opencode.server","at":1798558466403,"sessionID":"ses_d3d907356ffer6BoV4G1i1Qj4o","kind":"result.viewed","data":{"finishedAt":1798558466367}}
+{"v":1,"id":"closed-9d0c76ba74b5","source":"opencode.server","kind":"spool.closed","at":1798558573674,"data":{}}
