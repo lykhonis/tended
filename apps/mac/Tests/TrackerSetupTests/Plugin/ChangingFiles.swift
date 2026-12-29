@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import Testing
 import TrackerSetup
 
 struct StopError: Error {}
@@ -67,4 +68,42 @@ final class ChangingFiles: SetupFiles {
     try work()
     try onChange(change, .after)
   }
+}
+
+/// Makes the attempt on a new bench for each change it makes, and stops it there. The last attempt runs to its end,
+/// with at least `fewest` changes.
+func stopAtEveryStep(
+  _ moment: ChangingFiles.Moment, fewest: Int, _ attempt: (SetupBench, ChangingFiles) async throws -> Void
+) async throws {
+  var step = 1
+  while true {
+    let files = ChangingFiles.stopping(at: step, moment)
+    try await attempt(SetupBench(), files)
+    if files.changes.count < step { break }
+    step += 1
+    try #require(step < 100, "the operation never ends")
+  }
+  #expect(step > fewest, "the operation has fewer steps than it needs")
+}
+
+func stops(_ operation: () async throws -> Void) async -> Bool {
+  do {
+    try await operation()
+    return false
+  } catch is StopError {
+    return true
+  } catch {
+    Issue.record(error)
+    return false
+  }
+}
+
+/// Where the operation kept a folder that is not ours.
+func keptPath(_ operation: () async throws -> Void) async throws -> String {
+  do {
+    try await operation()
+  } catch InstallError.foreignFolderKept(let path) {
+    return path
+  }
+  throw CocoaError(.featureUnsupported)
 }

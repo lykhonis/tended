@@ -39,7 +39,7 @@ public actor PluginInstaller {
   public func plan() async throws -> InstallPlan {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
-      return try await looking { try changeablePlace(in: config).plan }
+      return try await looking { try installPlan(for: changeablePlace(of: plugin(in: config))) }
     }
   }
 
@@ -48,21 +48,21 @@ public actor PluginInstaller {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
       func plannedPlace() throws -> Place {
-        let place = try changeablePlace(in: config)
-        guard Set(place.plan.paths).isSubset(of: plan.paths) else { throw InstallError.planChanged }
+        let place = try changeablePlace(of: plugin(in: config))
+        guard try Set(installPlan(for: place).paths).isSubset(of: plan.paths) else { throw InstallError.planChanged }
         return place
       }
       // A refusal creates nothing, not even the file of the lock.
       _ = try await looking(plannedPlace)
       try await whileLocked {
         let place = try plannedPlace()
-        let staging = StagingFolder(files: files, paths: paths, owned: place.owned)
-        try staging.empty(folder: place.folder)
+        let staging = StagingFolder(files: files, paths: paths, owned: [place.owned])
+        try staging.empty()
         let built = staging.newPath()
         try place.owned.build(built)
-        if place.found != .absent { try staging.takeAway(place.folder) }
-        try files.createMissingFolders(to: place.parent)
-        try staging.move(built, to: place.folder)
+        if place.found != .absent { try staging.takeAway(place.owned) }
+        try files.createMissingFolders(to: place.owned.parent)
+        try staging.move(built, to: place.owned.path)
       }
     }
   }
@@ -71,13 +71,12 @@ public actor PluginInstaller {
   public func check() async throws -> PluginHealth {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
-      let place = try await looking { try self.place(in: config) }
-      if let problem = place.problem { return problem }
+      if let problem = try await looking({ try problem(in: config) }) { return problem }
       try files.createMissingFolders(to: paths.checkLocation)
       let check = PluginCheck(opencode: opencode, files: files, location: paths.checkLocation, wait: wait)
-      let health = try await check.health(ofPluginAt: place.folder)
+      let health = try await check.health(ofPluginAt: plugin(in: config).path)
       // Another copy of the app can have changed the plugin while opencode was asked.
-      return try await looking { try self.place(in: config).problem } ?? health
+      return try await looking { try problem(in: config) } ?? health
     }
   }
 
@@ -86,13 +85,13 @@ public actor PluginInstaller {
   public func remove() async throws -> RemovalResult {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
-      _ = try await looking { try changeablePlace(in: config) }
+      _ = try await looking { try changeablePlace(of: plugin(in: config)) }
       return try await whileLocked {
-        let place = try changeablePlace(in: config)
-        let staging = StagingFolder(files: files, paths: paths, owned: place.owned)
+        let place = try changeablePlace(of: plugin(in: config))
+        let staging = StagingFolder(files: files, paths: paths, owned: [place.owned])
         let wasChecked = try files.kind(of: paths.checkLocation) == .folder
-        try staging.empty(folder: place.folder)
-        if place.found != .absent { try staging.takeAway(place.folder) }
+        try staging.empty()
+        if place.found != .absent { try staging.takeAway(place.owned) }
         if wasChecked { try files.removeFolderIfEmpty(paths.checkLocation) }
         return RemovalResult(projectLeftInOpencode: wasChecked ? paths.checkLocation : nil)
       }
@@ -130,40 +129,41 @@ public actor PluginInstaller {
 
   private struct Place {
     let owned: OwnedFolder
-    /// The folder that holds it. It can be missing.
-    let parent: String
-    let folder: String
     let found: InstalledFolder
-    let plan: InstallPlan
+    /// What an install would create there.
+    let created: [String]
+  }
 
-    /// `nil` when the folder is whole and of the version the app carries.
-    var problem: PluginHealth? {
-      switch found {
-      case .absent: .notInstalled
-      case .foreign: .foreignFolder
-      case .damaged: .damaged
-      case .whole(let version): version == owned.version ? nil : .outdated
-      }
+  private func plugin(in config: String) throws -> OwnedFolder {
+    .plugin(try BundledPlugin(folder: bundledPlugin, files: files), in: config, paths: paths, files: files)
+  }
+
+  /// `nil` when the plugin's folder is whole and of the version the app carries.
+  private func problem(in config: String) throws -> PluginHealth? {
+    switch try place(of: plugin(in: config)).found {
+    case .absent: .notInstalled
+    case .foreign: .foreignFolder
+    case .damaged: .damaged
+    case .whole(let isCurrent): isCurrent ? nil : .outdated
     }
   }
 
-  private func place(in config: String) throws -> Place {
-    let owned = try OwnedFolder.plugin(bundledPlugin, paths: paths, files: files)
-    let parent = "\(config)/\(owned.parent)"
-    let folder = "\(parent)/\(owned.name)"
-    let content = owned.content.sorted().map { "\(folder)/\($0)" }
+  private func installPlan(for plugin: Place) throws -> InstallPlan {
     let ofTheApp = try files.missingFolders(to: paths.staging) + (files.kind(of: lock.path) == nil ? [lock.path] : [])
-    let created = try ofTheApp + files.missingFolders(to: parent) + [folder] + content
-    return Place(
-      owned: owned, parent: parent, folder: folder,
-      found: try InstalledFolder(at: folder, as: owned, files: files),
-      plan: InstallPlan(pluginFolder: folder, paths: created))
+    return InstallPlan(pluginFolder: plugin.owned.path, paths: ofTheApp + plugin.created)
+  }
+
+  private func place(of owned: OwnedFolder) throws -> Place {
+    Place(
+      owned: owned, found: try InstalledFolder(at: owned.path, as: owned, files: files),
+      created: try files.missingFolders(to: owned.parent) + [owned.path]
+        + owned.content.sorted().map { "\(owned.path)/\($0)" })
   }
 
   /// The place, when the app may change it and can do so in one step.
-  private func changeablePlace(in config: String) throws -> Place {
-    let place = try place(in: config)
-    let changed = try files.nearestExisting(to: place.parent)
+  private func changeablePlace(of owned: OwnedFolder) throws -> Place {
+    let place = try place(of: owned)
+    let changed = try files.nearestExisting(to: owned.parent)
     guard SandboxRule.allowsChanging(changed, environment: environment, files: files) else {
       throw InstallError.outsideSandbox
     }

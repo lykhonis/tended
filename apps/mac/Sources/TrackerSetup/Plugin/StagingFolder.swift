@@ -6,18 +6,17 @@ import TrackerCore
 struct StagingFolder {
   let files: any SetupFiles
   let paths: AppPaths
-  let owned: OwnedFolder
-
-  /// A folder that was taken away and is not known to be ours. Only what has another name here is ever deleted.
-  private var unjudged: String { "\(paths.staging)/unjudged" }
+  /// Every folder of ours that an operation takes away. Its unjudged name here is the only one that is not deleted.
+  let owned: [OwnedFolder]
 
   /// Something that an earlier operation left and that cannot be deleted may stay, so a new entry needs a new name.
   func newPath() -> String { "\(paths.staging)/new-\(UUID().uuidString)" }
 
-  /// `folder` is where our folder goes. A folder that an earlier operation took from there and that is not ours goes
-  /// back.
-  func empty(folder: String) throws {
-    if try files.kind(of: paths.staging) == .folder { _ = try judge(takenFrom: folder) }
+  /// A folder that an earlier operation took from the place of ours, and that is not ours, goes back.
+  func empty() throws {
+    if try files.kind(of: paths.staging) == .folder {
+      for folder in owned { _ = try judge(folder) }
+    }
     if try files.kind(of: paths.staging) != nil {
       // What cannot be deleted was reported by the operation that left it, and must not block every later one.
       try? files.remove(paths.staging)
@@ -31,16 +30,18 @@ struct StagingFolder {
 
   /// Takes a folder of ours away in one step, then deletes it. Another program can put its own folder there at any
   /// moment, so whose it is counts only once nobody else can change it any more.
-  func takeAway(_ folder: String) throws {
+  func takeAway(_ folder: OwnedFolder) throws {
     do {
-      try move(folder, to: unjudged)
+      try move(folder.path, to: unjudged(folder))
     } catch Errno.permissionDenied {
-      guard try whose(folder) != .foreign else { throw InstallError.foreignFolder }
+      guard try InstalledFolder(at: folder.path, as: folder, files: files) != .foreign else {
+        throw InstallError.foreignFolder
+      }
       // A folder that its owner cannot write to cannot be moved to another one.
-      try files.allowWriting(folder)
-      try move(folder, to: unjudged)
+      try files.allowWriting(folder.path)
+      try move(folder.path, to: unjudged(folder))
     }
-    if let removed = try judge(takenFrom: folder) { try files.remove(removed) }
+    if let removed = try judge(folder) { try files.remove(removed) }
   }
 
   func move(_ path: String, to target: String) throws {
@@ -51,11 +52,14 @@ struct StagingFolder {
     }
   }
 
+  private func unjudged(_ folder: OwnedFolder) -> String { "\(paths.staging)/\(folder.unjudgedName)" }
+
   /// Gives a folder of ours a name under which it may be deleted, and gives that name. Anything else goes back.
-  private func judge(takenFrom folder: String) throws -> String? {
-    switch try whose(unjudged) {
+  private func judge(_ folder: OwnedFolder) throws -> String? {
+    let unjudged = unjudged(folder)
+    switch try InstalledFolder(at: unjudged, as: folder, files: files) {
     case .absent: return nil
-    case .foreign: throw giveBack(to: folder)
+    case .foreign: throw giveBack(folder)
     case .damaged, .whole:
       let removed = "\(paths.staging)/removed-\(UUID().uuidString)"
       try move(unjudged, to: removed)
@@ -63,8 +67,9 @@ struct StagingFolder {
     }
   }
 
-  private func giveBack(to folder: String) -> InstallError {
-    if moves(unjudged, to: folder) { return .foreignFolder }
+  private func giveBack(_ folder: OwnedFolder) -> InstallError {
+    let unjudged = unjudged(folder)
+    if moves(unjudged, to: folder.path) { return .foreignFolder }
     let kept = "\(paths.applicationSupport)/kept-\(UUID().uuidString)"
     return .foreignFolderKept(path: moves(unjudged, to: kept) ? kept : unjudged)
   }
@@ -76,9 +81,5 @@ struct StagingFolder {
     } catch {
       return false
     }
-  }
-
-  private func whose(_ folder: String) throws -> InstalledFolder {
-    try InstalledFolder(at: folder, as: owned, files: files)
   }
 }
