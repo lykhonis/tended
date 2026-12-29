@@ -56,6 +56,26 @@ struct DayBuilder {
     add(.promptSent(messageID: message, automation: automation), session: session, at: moment, id: id)
   }
 
+  /// Without an end the run stays open.
+  mutating func agentRun(
+    _ session: String, from start: Moment, until end: Moment? = nil, outcome: RunOutcome = .succeeded
+  ) {
+    add(.runStarted, session: session, at: start)
+    if let end { add(.runEnded(outcome: outcome), session: session, at: end) }
+  }
+
+  /// Without an answer the wait stays open.
+  mutating func wait(_ session: String, request: String = "req-1", from asked: Moment, until answered: Moment? = nil) {
+    add(.ownerAsked(requestID: request, type: .form), session: session, at: asked)
+    if let answered { add(.ownerAnswered(requestID: request, type: .form), session: session, at: answered) }
+  }
+
+  /// Without a wake only the sleep is recorded.
+  mutating func sleep(from slept: Moment, until woke: Moment? = nil) {
+    add(.systemSlept, from: .presence, at: slept)
+    if let woke { add(.systemWoke, from: .presence, at: woke) }
+  }
+
   mutating func pin(_ clientID: String, project: String? = nil, at moment: Moment, id: String? = nil) {
     add(.pinStarted(clientID: clientID, projectID: project), from: .manual, at: moment, id: id)
   }
@@ -77,5 +97,14 @@ struct DayBuilder {
       observations: observations, sessions: Facts.sessions(observations: observations), config: config,
       corrections: corrections, coverage: Facts.coverage(appRuns: appRuns, now: now.milliseconds),
       zones: Facts.zones(observations: observations))
+  }
+
+  func agentRuns(
+    from start: Moment = "00:00", until end: Moment = "01-31 00:00", now: Moment = "01-31 00:00"
+  ) -> [AgentRun] {
+    Timeline.agentRuns(
+      observations: observations, sessions: Facts.sessions(observations: observations), targets: targets(now: now),
+      settings: config.settings, zones: Facts.zones(observations: observations),
+      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
   }
 }
