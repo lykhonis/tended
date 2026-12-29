@@ -56,12 +56,12 @@ public actor PluginInstaller {
       _ = try await looking(plannedPlace)
       try await whileLocked {
         let place = try plannedPlace()
-        let staging = StagingFolder(files: files, paths: paths, pluginName: place.plugin.name)
+        let staging = StagingFolder(files: files, paths: paths, owned: place.owned)
         try staging.empty(folder: place.folder)
         let built = staging.newPath()
-        try place.plugin.build(at: built, spoolDirectory: paths.spool, files: files)
+        try place.owned.build(built)
         if place.found != .absent { try staging.takeAway(place.folder) }
-        try files.createMissingFolders(to: place.plugins)
+        try files.createMissingFolders(to: place.parent)
         try staging.move(built, to: place.folder)
       }
     }
@@ -89,7 +89,7 @@ public actor PluginInstaller {
       _ = try await looking { try changeablePlace(in: config) }
       return try await whileLocked {
         let place = try changeablePlace(in: config)
-        let staging = StagingFolder(files: files, paths: paths, pluginName: place.plugin.name)
+        let staging = StagingFolder(files: files, paths: paths, owned: place.owned)
         let wasChecked = try files.kind(of: paths.checkLocation) == .folder
         try staging.empty(folder: place.folder)
         if place.found != .absent { try staging.takeAway(place.folder) }
@@ -126,44 +126,44 @@ public actor PluginInstaller {
     try files.kind(of: lock.path) == nil ? look() : await whileLocked(look)
   }
 
-  // MARK: Where the plugin goes
+  // MARK: Where a folder of ours goes
 
   private struct Place {
-    let plugin: BundledPlugin
-    /// The folder of opencode that holds a folder for each plugin. It can be missing.
-    let plugins: String
+    let owned: OwnedFolder
+    /// The folder that holds it. It can be missing.
+    let parent: String
     let folder: String
     let found: InstalledFolder
     let plan: InstallPlan
 
-    /// `nil` when the plugin is whole and of the version the app carries.
+    /// `nil` when the folder is whole and of the version the app carries.
     var problem: PluginHealth? {
       switch found {
       case .absent: .notInstalled
       case .foreign: .foreignFolder
       case .damaged: .damaged
-      case .whole(let version): version == plugin.version ? nil : .outdated
+      case .whole(let version): version == owned.version ? nil : .outdated
       }
     }
   }
 
   private func place(in config: String) throws -> Place {
-    let plugins = "\(config)/plugins"
-    let folder = "\(plugins)/\(paths.pluginFolderName)"
-    let plugin = try BundledPlugin(folder: bundledPlugin, files: files)
-    let content = (plugin.entries.map(\.path) + [InstallFile.name]).sorted().map { "\(folder)/\($0)" }
+    let owned = try OwnedFolder.plugin(bundledPlugin, paths: paths, files: files)
+    let parent = "\(config)/\(owned.parent)"
+    let folder = "\(parent)/\(owned.name)"
+    let content = owned.content.sorted().map { "\(folder)/\($0)" }
     let ofTheApp = try files.missingFolders(to: paths.staging) + (files.kind(of: lock.path) == nil ? [lock.path] : [])
-    let created = try ofTheApp + files.missingFolders(to: plugins) + [folder] + content
+    let created = try ofTheApp + files.missingFolders(to: parent) + [folder] + content
     return Place(
-      plugin: plugin, plugins: plugins, folder: folder,
-      found: try InstalledFolder(at: folder, pluginName: plugin.name, files: files),
+      owned: owned, parent: parent, folder: folder,
+      found: try InstalledFolder(at: folder, as: owned, files: files),
       plan: InstallPlan(pluginFolder: folder, paths: created))
   }
 
   /// The place, when the app may change it and can do so in one step.
   private func changeablePlace(in config: String) throws -> Place {
     let place = try place(in: config)
-    let changed = try files.nearestExisting(to: place.plugins)
+    let changed = try files.nearestExisting(to: place.parent)
     guard SandboxRule.allowsChanging(changed, environment: environment, files: files) else {
       throw InstallError.outsideSandbox
     }
