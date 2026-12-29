@@ -1,0 +1,10 @@
+{"v":1,"id":"opened-49e4011800c2","source":"opencode.server","kind":"spool.opened","at":1798552602690,"data":{}}
+{"v":1,"id":"seen-ses_d3de9adf7ffeo8g6tE46cG3cAv-1798552583921","source":"opencode.server","kind":"session.seen","at":1798552602695,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","data":{"directory":"/sandbox/locations/one","projectID":"d22615571a5778ea2d55629366fe381b0347de61","title":"Long run","createdAt":1798552572425}}
+{"v":1,"id":"alive-ses_d3de9adf7ffeo8g6tE46cG3cAv-29975876","source":"opencode.server","kind":"run.alive","at":1798552602695,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","data":{}}
+{"v":1,"id":"alive-ses_d3de9adf7ffeo8g6tE46cG3cAv-29975877","source":"opencode.server","kind":"run.alive","at":1798552662691,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","data":{}}
+{"v":1,"id":"evt_2c21853d2002QdpsDaSdpUlVtc","source":"opencode.server","at":1798552703954,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","kind":"response.finished","data":{"outputTokens":3}}
+{"v":1,"id":"evt_2c21853e3001AX740ti7pX7CGL","source":"opencode.server","at":1798552703971,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","kind":"run.ended","data":{"outcome":"succeeded"}}
+{"v":1,"id":"evt_2c21966d8001OGKFFnpDeDg3ma","source":"opencode.server","at":1798552774360,"sessionID":"ses_d3de69930ffe5QhR2tmthP1gvv","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"d22615571a5778ea2d55629366fe381b0347de61","title":"Settled","createdAt":1798552774360}}
+{"v":1,"id":"evt_2c2196841001qDvlsOR2ntHxrN","source":"opencode.server","at":1798552774721,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","kind":"prompt.sent","data":{"messageID":"msg_2c219683f001IQyuiRv7ycLjl8","automation":false}}
+{"v":1,"id":"evt_2c2196848001NPCHFO2wzHjiOK","source":"opencode.server","at":1798552774728,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","kind":"run.started","data":{}}
+{"v":1,"id":"closed-49e4011800c2","source":"opencode.server","kind":"spool.closed","at":1798552780011,"data":{}}
