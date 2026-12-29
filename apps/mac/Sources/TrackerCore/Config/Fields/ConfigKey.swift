@@ -7,10 +7,12 @@ indirect enum ConfigType: Sendable, Equatable {
   case amount(maximumDecimals: Int)
   /// A code that `Money.fractionDigits` knows.
   case currency
-  /// `length` counts characters.
-  case text(length: ClosedRange<Int>, pattern: String?)
-  /// An absolute path with no `.` or `..` part and no trailing slash.
-  case path
+  /// Lengths count Unicode scalars, as JSON Schema does.
+  case text(length: ClosedRange<Int>, pattern: String)
+  /// Text without `RefusedCharacters`.
+  case line(length: ClosedRange<Int>)
+  /// An absolute path with no `.` or `..` part, no trailing slash and no `RefusedCharacters`.
+  case path(maximumLength: Int)
   case list(ConfigType)
   case map([ConfigKey])
 }

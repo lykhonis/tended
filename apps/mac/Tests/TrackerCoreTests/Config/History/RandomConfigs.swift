@@ -8,9 +8,9 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
   private static var clientIDs: [String] { ["client-a", "client-b", "client-c"] }
   private static var projectIDs: [String] { ["website", "app"] }
   private static var paths: [String] {
-    ["/work", "/work/a", "/work/a/site", "/work/a/site/docs", "/work/ab", "/work/b", "/play", "/play/ü \"x\"\n~"]
+    ["/work", "/work/a", "/work/a/site", "/work/a/site/docs", "/work/ab", "/work/b", "/play", "/play/ü \"x\" ~"]
   }
-  private static var names: [String] { ["no", "1e3", "Ünï \u{1F600}", "a \"quoted\" \\ name", "line\nbreak", "日本"] }
+  private static var names: [String] { ["no", "1e3", "Ünï \u{1F600}", "a \"quoted\" \\ name", "tab\\t", "日本"] }
 
   static func day(_ number: Int) -> LocalDay {
     "2026-01-" + (number < 10 ? "0" : "") + String(number)
