@@ -1,0 +1,10 @@
+{"v":1,"id":"opened-3f9cf7f1de6a","source":"opencode.server","kind":"spool.opened","at":1798552571929,"data":{}}
+{"v":1,"id":"evt_2c216504b001DI7mau3lhLCEYk","source":"opencode.server","at":1798552571979,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","kind":"prompt.sent","data":{"messageID":"msg_2c2164c5c001xoqymVkxCgKjfp","automation":false}}
+{"v":1,"id":"seen-evt_2c216504b001DI7mau3lhLCEYk","source":"opencode.server","kind":"session.seen","at":1798552571979,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","data":{"directory":"/sandbox/locations/one","projectID":"d22615571a5778ea2d55629366fe381b0347de61","createdAt":1798552568359}}
+{"v":1,"id":"evt_2c216504f001M56fyTk2zlO9ue","source":"opencode.server","at":1798552571983,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","kind":"run.started","data":{}}
+{"v":1,"id":"evt_2c2165065002ODQuJZnEroTrCq","source":"opencode.server","at":1798552572005,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","kind":"session.seen","data":{"title":"ok"}}
+{"v":1,"id":"evt_2c216506e001SEeGVB9NN5m10g","source":"opencode.server","at":1798552572014,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","kind":"response.finished","data":{"outputTokens":3}}
+{"v":1,"id":"evt_2c2165071001D43ldoM621qdpA","source":"opencode.server","at":1798552572017,"sessionID":"ses_d3de9bddaffeyXJJ61irnyOf6Z","kind":"run.ended","data":{"outcome":"succeeded"}}
+{"v":1,"id":"evt_2c216517f001MNafzEKORu9Hj7","source":"opencode.server","at":1798552572287,"sessionID":"ses_d3de9ae81ffe7zSMw3drFiGNaz","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"d22615571a5778ea2d55629366fe381b0347de61","title":"Settled","createdAt":1798552572287}}
+{"v":1,"id":"evt_2c2165209001x2ywvYS7wqhXJv","source":"opencode.server","at":1798552572425,"sessionID":"ses_d3de9adf7ffeo8g6tE46cG3cAv","kind":"session.seen","data":{"directory":"/sandbox/locations/one","projectID":"d22615571a5778ea2d55629366fe381b0347de61","title":"Long run","createdAt":1798552572425}}
+{"v":1,"id":"closed-3f9cf7f1de6a","source":"opencode.server","kind":"spool.closed","at":1798552572441,"data":{}}
