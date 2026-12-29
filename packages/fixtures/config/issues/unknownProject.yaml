@@ -1,0 +1,7 @@
+version: 1
+clients:
+  - id: client-a
+    name: "Client A"
+    folders:
+      - path: /Users/example/work
+        project: website

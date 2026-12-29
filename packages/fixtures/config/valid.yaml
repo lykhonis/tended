@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./config.schema.json
+version: 1
+
+settings:
+  idleAfterSeconds: 240
+
+clients:
+  - id: client-a
+    name: "Client A"
+    rate: "100.00"
+    currency: EUR
+    agentRate: "50.00"
+    roundingMode: nearest
+    projects:
+      - id: website
+        name: "Website"
+    folders:
+      - path: /Users/example/work/client-a
+      - path: /Users/example/work/client-a/site
+        project: website
+  - id: client-b
+    name: "Client B"
+    archived: true
+
+ignoredFolders:
+  - /Users/example/play
