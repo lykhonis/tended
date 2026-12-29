@@ -1,0 +1,60 @@
+import Foundation
+import TrackerCore
+
+/// A time written as `10:30` or `10:30:15` on the first invented day, or as `01-06 10:30` on another. All are in GMT.
+struct Moment: ExpressibleByStringLiteral {
+  static let firstDay = "2026-01-05"
+
+  let milliseconds: Int64
+
+  init(stringLiteral text: String) {
+    let parts = text.split(separator: " ")
+    let day = parts.count == 2 ? "2026-\(parts[0])" : Self.firstDay
+    let time = parts[parts.count - 1]
+    let seconds = time.count == 5 ? ":00" : ""
+    guard let date = try? Date("\(day)T\(time)\(seconds)Z", strategy: .iso8601) else {
+      preconditionFailure("not a time: \(text)")
+    }
+    milliseconds = Int64(date.timeIntervalSince1970) * 1000
+  }
+}
+
+/// Invented days, written as what happened on them.
+struct DayBuilder {
+  /// The app runs through all invented days, unless a test says otherwise.
+  var appRuns = [DayBuilder.run(from: "00:00", stopped: "01-31 00:00")]
+  private(set) var observations: [Observation] = []
+
+  static func run(from start: Moment, alive: Moment? = nil, stopped: Moment? = nil) -> AppRun {
+    AppRun(
+      startedAt: start.milliseconds, lastAliveAt: (alive ?? stopped ?? start).milliseconds,
+      stoppedAt: stopped?.milliseconds)
+  }
+
+  /// Without an identifier, observations of one moment come in the order in which they were added.
+  mutating func add(
+    _ data: ObservationData, from source: ObservationSource = .server, session: String? = nil, at moment: Moment,
+    id: String? = nil
+  ) {
+    let next = String(format: "id-%05d", observations.count)
+    observations.append(
+      Observation(id: id ?? next, source: source, at: moment.milliseconds, sessionID: session, data: data))
+  }
+
+  mutating func seen(
+    _ session: String, folder: String? = nil, parent: String? = nil, title: String? = nil, created: Moment? = nil,
+    at moment: Moment, id: String? = nil
+  ) {
+    let facts = SessionFacts(directory: folder, parentID: parent, title: title, createdAt: created?.milliseconds)
+    add(.sessionSeen(facts), session: session, at: moment, id: id)
+  }
+
+  mutating func prompt(_ session: String, at moment: Moment, automation: Bool = false, id: String? = nil) {
+    let message = "msg-\(observations.count)"
+    add(.promptSent(messageID: message, automation: automation), session: session, at: moment, id: id)
+  }
+
+  mutating func pin(_ clientID: String, project: String? = nil, at moment: Moment, id: String? = nil) {
+    add(.pinStarted(clientID: clientID, projectID: project), from: .manual, at: moment, id: id)
+  }
+}
