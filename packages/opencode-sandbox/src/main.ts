@@ -68,9 +68,9 @@ function pidsFromFiles(folder: string): readonly number[] {
 }
 
 async function cleanUp(folder: string, keep: boolean, running: ReadonlySet<ChildProcess>): Promise<void> {
-  const children = [...running].flatMap((child) => child.pid ?? []);
+  const started = new Set([...running].flatMap((child) => child.pid ?? []));
   try {
-    const left = await stopProcesses(folder, new Set([...children, ...pidsFromFiles(folder)]));
+    const left = await stopProcesses(folder, { started, named: new Set(pidsFromFiles(folder)) });
     if (left.size > 0) report(`could not stop: ${[...left].join(" ")}`);
   } finally {
     if (keep) report(`kept ${folder}`);
