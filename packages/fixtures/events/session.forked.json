@@ -1,0 +1,18 @@
+{
+  "id": "evt_sample00000000000000000004",
+  "created": 1768467604000,
+  "type": "session.forked",
+  "durable": {
+    "aggregateID": "ses_sample0000000000000000003",
+    "seq": 4,
+    "version": 2
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000003",
+    "parentID": "ses_sample0000000000000000001",
+    "boundary": {
+      "type": "through",
+      "messageID": "msg_sample000000000000000001"
+    }
+  }
+}

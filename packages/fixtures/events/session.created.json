@@ -1,0 +1,25 @@
+{
+  "id": "evt_sample00000000000000000001",
+  "created": 1768467601000,
+  "type": "session.created",
+  "durable": {
+    "aggregateID": "ses_sample0000000000000000002",
+    "seq": 1,
+    "version": 1
+  },
+  "location": {
+    "directory": "/work/sample"
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000002",
+    "projectID": "prj_sample000000000000000001",
+    "location": {
+      "directory": "/work/sample"
+    },
+    "parentID": "ses_sample0000000000000000001",
+    "slug": "sample-slug",
+    "title": "Sample subagent",
+    "agent": "explore",
+    "version": "2.6.7"
+  }
+}
