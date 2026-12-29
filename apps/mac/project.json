@@ -79,6 +79,14 @@
       "defaultConfiguration": "debug",
       "cache": false
     },
+    "install": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/mac-bundle/src/install.ts /Applications",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
     "dev-tool": {
       "executor": "nx:run-commands",
       "options": {
