@@ -1,14 +1,17 @@
 /// The one place that decides when tracking is paused: from a `pause.started` to the next `pause.ended`.
 public struct PauseHistory: Sendable {
+  /// The kinds of observation that decide it. Every other kind is ignored.
+  public static let kinds: Set<ObservationKind> = [.pauseStarted, .pauseEnded]
+
   private static let open = Int64.max
 
   private let pauses: [TimeRange]
 
-  /// Reads `pause.started` and `pause.ended`, and no other kind, by time and then by identifier.
+  /// Reads the observations of `kinds` by time and then by identifier.
   public init(observations: [Observation]) {
     var pauses: [TimeRange] = []
     var started: Int64?
-    let ordered = observations.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+    let ordered = observations.filter { Self.kinds.contains($0.data.kind) }.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
     for observation in ordered {
       switch (observation.data.kind, started) {
       case (.pauseStarted, nil):

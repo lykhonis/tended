@@ -2,6 +2,7 @@ import Foundation
 import TrackerCore
 
 /// Records when the owner used the computer, when it was locked or asleep, its time zone, and when the app was running.
+/// Input the owner made while tracking was paused is not recorded; everything else is.
 public actor PresenceMonitor {
   private let system: any PresenceSystem
   private let store: any ObservationStoring
@@ -54,7 +55,9 @@ public actor PresenceMonitor {
       if let runID { attempt { try runs.runAlive(id: runID, at: event.at) } }
       if let sinceWake = attempt(secondsSinceWake.get),
         let minute = PresenceSampling.inputMinute(
-          at: event.at, secondsSinceInput: secondsSinceInput, secondsSinceWake: sinceWake)
+          at: event.at, secondsSinceInput: secondsSinceInput, secondsSinceWake: sinceWake),
+        case .inputMinute(let lastInputAt) = minute.data,
+        !isPaused(at: lastInputAt)
       {
         insert(minute)
       } else {
@@ -66,6 +69,14 @@ public actor PresenceMonitor {
     case .systemWoke: insert(.systemWoke, at: event.at)
     case .timeZoneChanged(let identifier): recordTimeZone(identifier, at: event.at)
     }
+  }
+
+  // Reads the store each time, so it is asked only for a minute that would be written.
+  // Input that is not recorded cannot be recorded later, so a failed read counts as no pause.
+  private func isPaused(at: Int64) -> Bool {
+    let query = ObservationQuery(kinds: Set(PauseHistory.kinds.map(\.rawValue)))
+    guard let observations = attempt({ try store.observations(query) }) else { return false }
+    return PauseHistory(observations: observations).isPaused(at: at)
   }
 
   private func startRun(at: Int64) {
