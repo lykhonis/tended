@@ -41,11 +41,11 @@ jobs:
 
       - name: Check affected projects
         if: github.event_name == 'pull_request'
-        run: pnpm nx affected -t lint typecheck test --base=${{ github.event.pull_request.base.sha }}
+        run: pnpm nx affected -t lint typecheck test --base=${{ github.event.pull_request.base.sha }} --output-style=static
 
       - name: Check everything
         if: github.event_name == 'push'
-        run: pnpm check
+        run: pnpm check --output-style=static
 
       - name: Build the app bundle
         if: github.event_name == 'push'
