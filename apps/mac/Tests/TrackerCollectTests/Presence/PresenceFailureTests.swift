@@ -72,13 +72,35 @@ import TrackerCore
     #expect(try bench.runRows() == ["\(start)|\(time("10:02:00"))|"])
   }
 
+  @Test func eachWorkIsReportedAsItsOwn() async throws {
+    try await bench.run(
+      from: start, store: FailingStore(bench.store, failingReads: [1]),
+      runs: FailingRuns(bench.runs, failingCalls: [2, 3, 4]),
+      .sample(at: time("10:01:00"), lastInput: time("10:00:35")),
+      .check { [bench] in
+        #expect(bench.failure(.runningTime) == "WriteError()")
+        #expect(bench.failure(.pauses) == "ReadError()")
+        #expect(bench.failure(.storage) == nil)
+      },
+      .sampleWithoutWakeTime(at: time("10:02:00"), lastInput: time("10:01:35")),
+      .check { [bench] in
+        #expect(bench.failure(.runningTime) == "WriteError()")
+        #expect(bench.failure(.wakeTime) != nil)
+      },
+      .sample(at: time("10:03:00"), lastInput: time("10:02:35")))
+    #expect(bench.failure(.runningTime) == nil)
+    #expect(bench.failure(.pauses) == nil)
+    #expect(bench.failure(.wakeTime) == nil)
+    #expect(try bench.observations(.inputMinute).count == 2)
+  }
+
   @Test func eventsThatCannotBeObservedAreAnError() async throws {
     struct Broken: PresenceSystem {
       func events() throws -> AsyncStream<PresenceEvent> { throw WriteError() }
       func timeZone() -> String { "Europe/Madrid" }
     }
     let monitor = PresenceMonitor(
-      system: Broken(), store: bench.store, runs: bench.runs, now: { 0 }, onFailure: { _ in })
+      system: Broken(), store: bench.store, runs: bench.runs, now: { 0 }, report: { _, _ in })
     await #expect(throws: WriteError.self) { try await monitor.run() }
     #expect(try bench.runRows().isEmpty)
   }

@@ -15,92 +15,136 @@ public actor SpoolReader {
   private let watcher: any FolderWatching
   private let processExists: @Sendable (Int32) -> Bool
   private let now: @Sendable () -> Int64
-  private let onFailure: @Sendable (any Error, String) -> Void
+  private let untilRetry: @Sendable () async throws -> Void
+  private let onStored: @Sendable () -> Void
+  private let report: @Sendable (SpoolWork, Result<Void, any Error>) -> Void
+
+  /// What failed last time, for the retry.
+  private var failing: Set<SpoolWork> = []
 
   // Reading files and writing to the database block, so they get a queue of their own.
   private let queue = DispatchSerialQueue(label: "spool-reader")
   public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-  /// `now` gives milliseconds since 1970 in UTC. `onFailure` gets every error with the name of the file it concerns,
-  /// or with the path of the folder when that could not be listed. A failed file is tried again at the next change.
+  /// `now` gives milliseconds since 1970 in UTC. `report` gets how each work went each time it is done. After a failure
+  /// everything is done again at the next change, or when `untilRetry` returns. `onStored` is called after each batch.
   public init(
     files: any SpoolFiles,
     store: any ObservationStoring,
     watcher: any FolderWatching,
     processExists: @escaping @Sendable (Int32) -> Bool,
     now: @escaping @Sendable () -> Int64,
-    onFailure: @escaping @Sendable (any Error, String) -> Void
+    untilRetry: @escaping @Sendable () async throws -> Void,
+    onStored: @escaping @Sendable () -> Void,
+    report: @escaping @Sendable (SpoolWork, Result<Void, any Error>) -> Void
   ) {
     self.files = files
     self.store = store
     self.watcher = watcher
     self.processExists = processExists
     self.now = now
-    self.onFailure = onFailure
+    self.untilRetry = untilRetry
+    self.onStored = onStored
+    self.report = report
   }
 
   /// Reads what is there, then reads again after every change, until the task is cancelled. Then it finishes only the
   /// batch it is storing. Throws when the folder cannot be watched.
   public func run() async throws {
     let changes = try watcher.changes()
-    if let found = list() {
-      forgetPositions(except: found)
-      read(found)
-    }
-    for await _ in changes {
-      if let found = list() { read(found) }
+    readAll()
+    // Cancelled when the changes end.
+    async let _ = retryFailures()
+    for await _ in changes { readAll() }
+  }
+
+  private func retryFailures() async {
+    while (try? await untilRetry()) != nil, !Task.isCancelled {
+      if !failing.isEmpty { readAll() }
     }
   }
 
   public nonisolated func status() -> SpoolStatus {
     let folder = files.folderState()
-    guard folder != .missing, let found = list() else { return SpoolStatus(folder: folder, liveServerWriters: 0) }
+    var outcome: Result<Void, any Error> = .success(())
+    defer { report(.status, outcome) }
+    guard folder != .missing else { return SpoolStatus(folder: folder, liveServerWriters: 0) }
+    let found: [SpoolFile]
+    do {
+      found = try files.list()
+    } catch {
+      outcome = .failure(error)
+      return SpoolStatus(folder: folder, liveServerWriters: 0)
+    }
     let latest = latestStarts(found)
     let live = found.filter { file in
       guard file.name.part == .server, !isAbandoned(file, latest) else { return false }
-      return attempt(file.name.text) { try lastLine(file, end: file.size) == .open } ?? true
+      do {
+        return try lastLine(file, end: file.size) == .open
+      } catch {
+        outcome = .failure(error)
+        return true
+      }
     }
     return SpoolStatus(folder: folder, liveServerWriters: live.count)
   }
 
-  private nonisolated func list() -> [SpoolFile]? {
-    attempt(files.folder) { try files.list() }
-  }
-
-  private nonisolated func attempt<Value>(_ file: String, _ work: () throws -> Value) -> Value? {
+  @discardableResult
+  private func attempt<Value>(_ work: SpoolWork, _ action: () throws -> Value) -> Value? {
     do {
-      return try work()
+      let value = try action()
+      succeeded(work)
+      return value
     } catch {
-      onFailure(error, file)
+      failing.insert(work)
+      report(work, .failure(error))
       return nil
     }
   }
 
-  private func forgetPositions(except found: [SpoolFile]) {
-    let names = Set(found.map(\.name.text))
-    for file in attempt(files.folder, store.spoolFiles)?.subtracting(names) ?? [] where !Task.isCancelled {
-      attempt(file) { try store.forgetSpoolFile(file) }
-    }
+  private func succeeded(_ work: SpoolWork) {
+    failing.remove(work)
+    report(work, .success(()))
   }
 
-  private func read(_ found: [SpoolFile]) {
+  private func readAll() {
+    guard let found = attempt(.listing, files.list) else { return }
+    forgetFiles(except: Set(found.map(\.name.text)))
     let latest = latestStarts(found)
-    for file in found.sorted(by: { $0.name.text < $1.name.text }) where !Task.isCancelled {
-      attempt(file.name.text) { try read(file, latest) }
+    for file in found.sorted(by: { $0.name.text < $1.name.text }) where !Task.isCancelled { read(file, latest) }
+  }
+
+  /// A file that failed and is gone may have no position, so it is not only the store that knows of such files.
+  private func forgetFiles(except found: Set<String>) {
+    let known = (attempt(.positions, store.spoolFiles) ?? []).union(failing.compactMap(\.file))
+    for file in known.subtracting(found) where !Task.isCancelled {
+      succeeded(.reading(file))
+      attempt(.cleaning(file)) { try store.forgetSpoolFile(file) }
     }
   }
 
-  private func read(_ file: SpoolFile, _ latest: [String: Int64]) throws {
+  private func read(_ file: SpoolFile, _ latest: [String: Int64]) {
     // Asked before reading, so a line the writer added just before it was done is still read.
     let isAbandoned = isAbandoned(file, latest)
+    let name = file.name.text
+    guard let end = attempt(.reading(name), { try storeLines(file, isAbandoned) }), !Task.isCancelled else { return }
+    attempt(.cleaning(name)) {
+      guard try isAbandoned || lastLine(file, end: end) == .closed else { return }
+      if try files.delete(file, ifSizeIs: end) { try store.forgetSpoolFile(name) }
+    }
+  }
+
+  /// Returns the position up to which the file is stored.
+  private func storeLines(_ file: SpoolFile, _ isAbandoned: Bool) throws -> Int64 {
     var position = try store.spoolPosition(file: file.name.text) ?? 0
-    while let batch = try autoreleasepool(invoking: { try nextBatch(file, from: position, isAbandoned) }) {
+    while !Task.isCancelled,
+      let batch = try autoreleasepool(invoking: { try nextBatch(file, from: position, isAbandoned) })
+    {
       _ = try store.store(batch)
       position = batch.position
-      if Task.isCancelled { return }
+      onStored()
     }
-    guard try isAbandoned || lastLine(file, end: position) == .closed else { return }
-    if try files.delete(file, ifSizeIs: position) { try store.forgetSpoolFile(file.name.text) }
+    return position
   }
 
   // MARK: Whether the writer of a file can add nothing more

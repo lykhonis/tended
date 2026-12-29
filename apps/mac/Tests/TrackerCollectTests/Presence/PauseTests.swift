@@ -151,7 +151,7 @@ import TrackerCore
     let system = FakePresence(startingAt: start, steps)
     try await PresenceMonitor(
       system: system, store: bench.store, runs: bench.runs, now: { system.now + 20_000 },
-      onFailure: { Issue.record($0) }
+      report: { if case .failure(let error) = $1 { Issue.record(error) } }
     ).run()
   }
 
