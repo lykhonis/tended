@@ -61,6 +61,31 @@
         }
       },
       "cache": false
+    },
+    "run": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/mac-bundle/src/run.ts",
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "debug": {
+          "args": ["debug"]
+        },
+        "release": {
+          "args": ["release"]
+        }
+      },
+      "defaultConfiguration": "debug",
+      "cache": false
+    },
+    "run-sandbox": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/opencode-sandbox/src/main.ts --serve node ../../packages/mac-bundle/src/run.ts debug",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
     }
   }
 }
