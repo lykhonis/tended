@@ -17,6 +17,10 @@ struct Moment: ExpressibleByStringLiteral {
     }
     milliseconds = Int64(date.timeIntervalSince1970) * 1000
   }
+
+  init(milliseconds: Int64) {
+    self.milliseconds = milliseconds
+  }
 }
 
 /// Invented days, written as what happened on them.
@@ -80,6 +84,64 @@ struct DayBuilder {
     add(.pinStarted(clientID: clientID, projectID: project), from: .manual, at: moment, id: id)
   }
 
+  /// The last input of the minute that each moment lies in.
+  mutating func input(_ moments: Moment...) {
+    for moment in moments {
+      let minute = Moment(milliseconds: moment.milliseconds - moment.milliseconds % 60_000)
+      add(.inputMinute(lastInputAt: moment.milliseconds), from: .presence, at: minute)
+    }
+  }
+
+  /// An input every minute, at both ends too.
+  mutating func busy(from start: Moment, until end: Moment) {
+    for minute in stride(from: start.milliseconds, through: end.milliseconds, by: 60_000) {
+      input(Moment(milliseconds: minute))
+    }
+  }
+
+  mutating func view(
+    _ session: String?, _ focus: TerminalFocus = .focused, in window: String = "win-1", at moment: Moment,
+    id: String? = nil
+  ) {
+    add(.viewChanged(instanceID: window, focus: focus), from: .terminal, session: session, at: moment, id: id)
+  }
+
+  /// A sign of life every minute, at both ends too.
+  mutating func viewAlive(
+    _ session: String?, in window: String = "win-1", from start: Moment, until end: Moment? = nil
+  ) {
+    for minute in stride(from: start.milliseconds, through: (end ?? start).milliseconds, by: 60_000) {
+      let moment = Moment(milliseconds: minute)
+      add(.viewAlive(instanceID: window), from: .terminal, session: session, at: moment)
+    }
+  }
+
+  /// Focused on the session all the time.
+  mutating func inFront(_ session: String?, in window: String = "win-1", from start: Moment, until end: Moment) {
+    view(session, in: window, at: start)
+    viewAlive(session, in: window, from: start, until: end)
+  }
+
+  mutating func response(_ session: String, tokens: Int, at moment: Moment) {
+    add(.responseFinished(outputTokens: tokens), session: session, at: moment)
+  }
+
+  mutating func look(_ session: String, at moment: Moment) {
+    add(.resultViewed(finishedAt: moment.milliseconds), session: session, at: moment)
+  }
+
+  /// Without an end the screen stays locked.
+  mutating func lock(from locked: Moment, until unlocked: Moment? = nil) {
+    add(.screenLocked, from: .presence, at: locked)
+    if let unlocked { add(.screenUnlocked, from: .presence, at: unlocked) }
+  }
+
+  /// Without an end the pause stays on.
+  mutating func pause(from start: Moment, until end: Moment? = nil) {
+    add(.pauseStarted, from: .manual, at: start)
+    if let end { add(.pauseEnded, from: .manual, at: end) }
+  }
+
   /// Gives the client, or excludes when there is none.
   mutating func correct(
     _ id: String, to clientID: String?, project: String? = nil, session: String? = nil, from start: Moment? = nil,
@@ -90,6 +152,14 @@ struct DayBuilder {
         id: id, kind: clientID == nil ? .exclude : .assign, sessionID: session, startAt: start?.milliseconds,
         endAt: end?.milliseconds, clientID: clientID, projectID: project, createdAt: created.milliseconds,
         revertedAt: reverted?.milliseconds))
+  }
+
+  /// A form that the store refuses.
+  mutating func assignToNoClient(_ id: String, from start: Moment, until end: Moment, created: Moment) {
+    corrections.append(
+      Correction(
+        id: id, kind: .assign, sessionID: nil, startAt: start.milliseconds, endAt: end.milliseconds, clientID: nil,
+        projectID: nil, createdAt: created.milliseconds, revertedAt: nil))
   }
 
   func targets(now: Moment = "01-31 00:00") -> TargetMap {
@@ -105,6 +175,16 @@ struct DayBuilder {
     Timeline.agentRuns(
       observations: observations, sessions: Facts.sessions(observations: observations), targets: targets(now: now),
       settings: config.settings, zones: Facts.zones(observations: observations),
+      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
+  }
+
+  func attention(
+    from start: Moment = "00:00", until end: Moment = "01-31 00:00", now: Moment = "01-31 00:00"
+  ) -> [AttentionSegment] {
+    Timeline.attention(
+      observations: observations, coverage: Facts.coverage(appRuns: appRuns, now: now.milliseconds),
+      agentRuns: agentRuns(now: now), corrections: corrections, targets: targets(now: now),
+      settings: config.settings, terms: config.terms, zones: Facts.zones(observations: observations),
       range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
   }
 }
