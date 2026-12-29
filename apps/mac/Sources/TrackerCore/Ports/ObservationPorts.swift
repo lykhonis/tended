@@ -76,6 +76,9 @@ public protocol ObservationStoring: Sendable {
 
   func spoolPosition(file: String) throws -> Int64?
 
+  /// The spool files with a stored position.
+  func spoolFiles() throws -> Set<String>
+
   /// For a spool file that was deleted.
   func forgetSpoolFile(_ file: String) throws
 

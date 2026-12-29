@@ -142,6 +142,16 @@ import TrackerStore
     #expect(try store.spoolPosition(file: "other.jsonl") == 7)
   }
 
+  @Test func theSpoolFilesAreThoseWithAPosition() throws {
+    #expect(try store.spoolFiles().isEmpty)
+    _ = try store.store(Samples.batch([], position: 100))
+    _ = try store.store(Samples.batch([], position: 200))
+    _ = try store.store(SpoolBatch(file: "other.jsonl", observations: [], issues: [], position: 7, receivedAt: 1))
+    #expect(try store.spoolFiles() == [Samples.spoolFile, "other.jsonl"])
+    try store.forgetSpoolFile(Samples.spoolFile)
+    #expect(try store.spoolFiles() == ["other.jsonl"])
+  }
+
   @Test func healthOfAnEmptyDatabaseHasEveryReasonAtZero() throws {
     let expected = IngestHealth(
       issues: [.damaged: 0, .notJSON: 0, .unsupportedVersion: 0, .unknownKind: 0, .wrongShape: 0, .oversized: 0],
