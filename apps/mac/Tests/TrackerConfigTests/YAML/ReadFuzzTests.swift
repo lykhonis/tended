@@ -65,6 +65,12 @@ import Yams
     }
   }
 
+  @Test(arguments: 0..<1000 as Range<UInt64>)
+  func aRandomDocumentGivesTheTreeOfYams(seed: UInt64) {
+    var random = RandomDocuments(generator: SeededGenerator(seed: seed))
+    expectAResult(Data(YAMLConfigCodec.write(Config.write(random.document()), firstLine: "#").utf8))
+  }
+
   private func expectAResult(_ data: Data) {
     let clock = ThreadClock()
     let result = YAMLConfigCodec.read(data)
