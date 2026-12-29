@@ -4,7 +4,11 @@ import TrackerTestSupport
 
 enum SpoolLines {
   static func valid() throws -> [Data] {
-    try Data(contentsOf: Fixtures.url("spool/v1/valid.jsonl")).split(separator: newline).map { Data($0) }
+    try all(in: Fixtures.url("spool/v1/valid.jsonl"))
+  }
+
+  static func all(in file: URL) throws -> [Data] {
+    try Data(contentsOf: file).split(separator: newline).map { Data($0) }
   }
 
   static func invalid(_ name: String) throws -> Data {
