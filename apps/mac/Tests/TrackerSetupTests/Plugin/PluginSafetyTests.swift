@@ -146,15 +146,6 @@ import TrackerSetup
     }
   }
 
-  private func keptPath(_ operation: () async throws -> Void) async throws -> String {
-    do {
-      try await operation()
-    } catch InstallError.foreignFolderKept(let path) {
-      return path
-    }
-    throw CocoaError(.featureUnsupported)
-  }
-
   private static func putForeign(_ bench: SetupBench) throws {
     try bench.putFolder(["notes.txt": "kept"])
   }

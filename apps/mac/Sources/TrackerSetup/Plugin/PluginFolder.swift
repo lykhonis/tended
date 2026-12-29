@@ -2,21 +2,21 @@ import Foundation
 import TrackerCore
 
 extension OwnedFolder {
-  /// The folder of the plugin. `bundledPlugin` is the folder of the plugin the app carries.
-  static func plugin(_ bundledPlugin: String, paths: AppPaths, files: any SetupFiles) throws -> OwnedFolder {
+  /// The folder of the plugin in the configuration folder `config`.
+  static func plugin(
+    _ plugin: BundledPlugin, in config: String, paths: AppPaths, files: any SetupFiles
+  ) -> OwnedFolder {
     struct Manifest: Decodable { let name: String }
-    let plugin = try BundledPlugin(folder: bundledPlugin, files: files)
     return OwnedFolder(
-      parent: "plugins", name: paths.pluginFolderName, version: plugin.version,
+      parent: "\(config)/plugins", name: paths.pluginFolderName, unjudgedName: "unjudged",
       content: plugin.entries.map(\.path) + [InstallFile.name],
       build: { try plugin.build(at: $0, spoolDirectory: paths.spool, files: files) },
       signs: { folder in
-        func read<Sign: Decodable>(_ type: Sign.Type, _ name: String) -> Sign? {
-          try? JSONDecoder().decode(type, from: files.read("\(folder)/\(name)"))
-        }
+        let install = files.readJSON(InstallFile.self, "\(folder)/\(InstallFile.name)")
+        let manifest = files.readJSON(Manifest.self, "\(folder)/\(BundledPlugin.manifestName)")
         return Signs(
-          installedVersion: read(InstallFile.self, InstallFile.name)?.version,
-          isNamedAsOurs: read(Manifest.self, BundledPlugin.manifestName)?.name == plugin.name)
+          hasInstallFile: install != nil, isNamedAsOurs: manifest?.name == plugin.name,
+          isCurrent: install?.version == plugin.version)
       })
   }
 }

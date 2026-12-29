@@ -41,18 +41,11 @@ struct BundledPlugin {
         try files.createFolder(path)
         folders.append(path)
       } else {
-        try create(path, files.read("\(folder)/\(entry.path)"), files)
+        try files.createLasting(path, files.read("\(folder)/\(entry.path)"))
       }
     }
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     let install = InstallFile(spoolDirectory: spoolDirectory, version: version)
-    try create("\(target)/\(InstallFile.name)", encoder.encode(install), files)
+    try files.createLastingJSON("\(target)/\(InstallFile.name)", install)
     for folder in folders { try files.writeThrough(folder) }
-  }
-
-  private func create(_ path: String, _ content: Data, _ files: any SetupFiles) throws {
-    try files.createFile(path, content)
-    try files.writeThrough(path)
   }
 }

@@ -8,7 +8,7 @@ private let sandbox = ProcessInfo.processInfo.environment["TRACKER_SANDBOX"]
 
 /// The real plugin in the separate opencode, whose server runs before the plugin is there.
 @Suite(.enabled(if: sandbox != nil, "runs only inside the separate opencode")) struct SandboxTests {
-  @Test func theInstalledPluginIsLoadedByARunningServer() async throws {
+  @Test func theInstalledPluginAndSkillAreListedByARunningServer() async throws {
     let sandbox = try #require(sandbox)
     let opencode = OpencodeCommand(
       environment: ProcessInfo.processInfo.environment, loginShell: "/usr/bin/false")
@@ -28,19 +28,53 @@ private let sandbox = ProcessInfo.processInfo.environment["TRACKER_SANDBOX"]
         at: Fixtures.url("opencode-config/\(file)"), to: URL(filePath: "\(config)/\(file)"))
     }
     let before = try Snapshot(config)
-    let name = "plugins/\(paths.pluginFolderName)"
+    let (plugin, skill) = ("plugins/\(paths.pluginFolderName)", "skills/\(paths.pluginFolderName)")
+    let body = "# Sample guide\n"
+    let listed = SkillList.Entry(
+      id: paths.pluginFolderName, name: "Tended configuration",
+      description: "Read or change the Tended time tracking configuration: "
+        + "clients, projects, folder rules, rates and limits.",
+      path: "\(try TemporaryFolder.resolved(config))/\(skill)/SKILL.md", content: body)
 
     // The second round finds the check location loaded, without the plugin.
     for round in 1...2 {
       #expect(try await installer.check() == .notInstalled)
-      try await installer.install(installer.plan())
+      #expect(try await installer.skillState(body: body) == .notInstalled)
+      try await installer.install(installer.plan(skillBody: body))
       #expect(try await installer.check() == .installed, "round \(round)")
+      #expect(try await installer.skillState(body: body) == .installed)
+      #expect(try await Self.isListed(listed, true, opencode), "round \(round)")
       #expect(try FileManager.default.contentsOfDirectory(atPath: paths.checkLocation).isEmpty)
-      #expect(try Snapshot(config).leavingOut(name).leavingOut("plugins") == before)
+      #expect(
+        try Snapshot(config).leavingOut(plugin).leavingOut("plugins").leavingOut(skill).leavingOut("skills") == before)
       try await installer.remove()
       #expect(try await installer.check() == .notInstalled)
-      #expect(try Snapshot(config).leavingOut("plugins") == before)
+      #expect(try await Self.isListed(listed, false, opencode), "round \(round)")
+      let after = try Snapshot(config)
+      #expect(after.only("plugins").names.isEmpty && after.only("skills").names.isEmpty)
+      #expect(after.leavingOut("plugins").leavingOut("skills") == before)
     }
+  }
+
+  private struct SkillList: Decodable {
+    struct Entry: Decodable, Equatable { let id, name, description, path, content: String }
+    let data: [Entry]
+  }
+
+  /// Whether opencode lists the skill, or no longer does, within some seconds.
+  private static func isListed(
+    _ skill: SkillList.Entry, _ expected: Bool, _ opencode: OpencodeCommand
+  ) async throws -> Bool {
+    let location = FileManager.default.temporaryDirectory.path(percentEncoded: false)
+    for _ in 1...20 {
+      let answer = try await opencode.run(["api", "skill.list", "--param", "location[directory]=\(location)"])
+      let list = try JSONDecoder().decode(SkillList.self, from: answer.stdout).data
+      // An empty list says that opencode has not loaded the location yet: it always lists skills of its own.
+      let isListed = list.contains { $0.id == skill.id }
+      if !list.isEmpty, isListed == expected { return !expected || list.contains(skill) }
+      try await Task.sleep(for: .seconds(1))
+    }
+    return false
   }
 
   /// Copies what the plugin ships, as the app bundle does.

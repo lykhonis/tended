@@ -9,6 +9,7 @@ import TrackerTestSupport
 final class SetupBench: Sendable {
   static let version = "0.1.0"
   static let pluginFiles = ["package.json", "src/index.ts", "src/views/view.ts"]
+  static let skillBody = "# Sample guide\n\nEdit `config.yaml`: é, 時間.\n"
 
   let paths: AppPaths
   let config: String
@@ -22,6 +23,10 @@ final class SetupBench: Sendable {
   var installed: String { "\(plugins)/\(paths.pluginFolderName)" }
   /// Relative to the configuration folder, as in a snapshot of it.
   var installedName: String { "plugins/\(paths.pluginFolderName)" }
+  var skills: String { "\(config)/skills" }
+  var skill: String { "\(skills)/\(paths.pluginFolderName)" }
+  /// Relative to the configuration folder, as in a snapshot of it.
+  var skillName: String { "skills/\(paths.pluginFolderName)" }
   var lockFile: String { "\(paths.applicationSupport)/installer.lock" }
   var waits: [Duration] { waited.withLock { $0 } }
 
@@ -72,6 +77,11 @@ final class SetupBench: Sendable {
     try await installer.install(installer.plan())
   }
 
+  func installWithSkill(_ body: String = SetupBench.skillBody) async throws {
+    let installer = installer()
+    try await installer.install(installer.plan(skillBody: body))
+  }
+
   func write(_ path: String, _ content: String) throws {
     try FileManager.default.createDirectory(
       atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
@@ -79,10 +89,12 @@ final class SetupBench: Sendable {
   }
 
   /// Puts a folder with these files in the place of the plugin.
-  func putFolder(_ files: [String: String]) throws {
-    try? FileManager.default.removeItem(atPath: installed)
-    try FileManager.default.createDirectory(atPath: installed, withIntermediateDirectories: true)
-    for (name, content) in files { try write("\(installed)/\(name)", content) }
+  func putFolder(_ files: [String: String]) throws { try putFolder(files, at: installed) }
+
+  func putFolder(_ files: [String: String], at folder: String) throws {
+    try? FileManager.default.removeItem(atPath: folder)
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    for (name, content) in files { try write("\(folder)/\(name)", content) }
   }
 
   /// Installs, and gives what a whole plugin folder of this bench holds.

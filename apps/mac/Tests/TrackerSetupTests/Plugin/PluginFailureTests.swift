@@ -11,7 +11,7 @@ import TrackerSetup
 
   @Test(arguments: Start.allCases, [ChangingFiles.Moment.before, .after])
   func anInstallThatStopsAtAnyStepLeavesNoPart(start: Start, moment: ChangingFiles.Moment) async throws {
-    try await stopAtEveryStep(moment) { bench, files in
+    try await stopAtEveryStep(moment, fewest: 4) { bench, files in
       let whole = try await prepare(bench, start)
       let before = try bench.configuration()
       let installer = bench.installer(files: files)
@@ -30,7 +30,7 @@ import TrackerSetup
 
   @Test(arguments: [Start.whole, .damaged], [ChangingFiles.Moment.before, .after])
   func aRemoveThatStopsAtAnyStepLeavesNoPart(start: Start, moment: ChangingFiles.Moment) async throws {
-    try await stopAtEveryStep(moment) { bench, files in
+    try await stopAtEveryStep(moment, fewest: 4) { bench, files in
       _ = try await prepare(bench, start)
       let before = try bench.configuration()
       let didStop = await stops { _ = try await bench.installer(files: files).remove() }
@@ -117,20 +117,6 @@ import TrackerSetup
 
   // MARK: Steps
 
-  private func stopAtEveryStep(
-    _ moment: ChangingFiles.Moment, _ attempt: (SetupBench, ChangingFiles) async throws -> Void
-  ) async throws {
-    var step = 1
-    while true {
-      let files = ChangingFiles.stopping(at: step, moment)
-      try await attempt(SetupBench(), files)
-      if files.changes.count < step { break }
-      step += 1
-      try #require(step < 100, "the operation never ends")
-    }
-    #expect(step > 4, "the operation has fewer steps than it needs")
-  }
-
   /// Gives what the plugin folder holds when it is whole.
   private func prepare(_ bench: SetupBench, _ start: Start) async throws -> Snapshot {
     let files = FileManager.default
@@ -147,17 +133,5 @@ import TrackerSetup
       try files.createDirectory(atPath: bench.paths.checkLocation, withIntermediateDirectories: false)
     }
     return whole
-  }
-
-  private func stops(_ operation: () async throws -> Void) async -> Bool {
-    do {
-      try await operation()
-      return false
-    } catch is StopError {
-      return true
-    } catch {
-      Issue.record(error)
-      return false
-    }
   }
 }

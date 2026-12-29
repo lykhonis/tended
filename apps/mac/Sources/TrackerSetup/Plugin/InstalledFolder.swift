@@ -5,7 +5,7 @@ enum InstalledFolder: Equatable {
   case foreign
   /// It has one of the two signs of ours: a valid install file, and our name.
   case damaged
-  case whole(version: String)
+  case whole(isCurrent: Bool)
 
   init(at path: String, as owned: OwnedFolder, files: any SetupFiles) throws {
     switch try files.kind(of: path) {
@@ -13,9 +13,9 @@ enum InstalledFolder: Equatable {
     case .file, .other: self = .foreign
     case .folder:
       let signs = owned.signs(path)
-      switch (signs.installedVersion, signs.isNamedAsOurs) {
-      case (let version?, true): self = .whole(version: version)
-      case (nil, false): self = .foreign
+      switch (signs.hasInstallFile, signs.isNamedAsOurs) {
+      case (true, true): self = .whole(isCurrent: signs.isCurrent)
+      case (false, false): self = .foreign
       default: self = .damaged
       }
     }
