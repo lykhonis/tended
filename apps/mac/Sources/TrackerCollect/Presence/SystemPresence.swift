@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import TrackerCore
 import notify
 
 public struct TimeZoneWatchError: Error, Equatable {
@@ -51,7 +52,7 @@ public struct SystemPresence: PresenceSystem {
     wake.observe(NSWorkspace.didWakeNotification, in: workspace)
     lock.observeOtherProcesses(screenLocked)
     unlock.observeOtherProcesses(screenUnlocked)
-    let timer = BoundaryTimer(every: PresenceSampling.minute, now: now) { [now] in
+    let timer = BoundaryTimer(every: ClockMinute.milliseconds, now: now) { [now] in
       // Read in this order, a sleep between two of the calls makes the input look older than the wake, never newer.
       let at = now()
       let sinceInput = Self.secondsSinceInput()

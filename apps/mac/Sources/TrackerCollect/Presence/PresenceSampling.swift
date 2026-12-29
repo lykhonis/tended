@@ -5,13 +5,12 @@ public enum PresenceSampling {
   /// How long after the end of a minute a sample still counts for it.
   public static let toleranceSeconds = 5
 
-  static let minute: Int64 = 60_000
-
   /// The minute that ended last before `now`, in milliseconds since 1970 in UTC, or `nil` when it had no input or the
   /// sample is late. Input after the end of the minute counts for its last millisecond.
   ///
   /// Neither number of seconds counts time asleep, so input from before the last wake has no known time and gives `nil`.
   public static func inputMinute(at now: Int64, secondsSinceInput: Double, secondsSinceWake: Double) -> Observation? {
+    let minute = ClockMinute.milliseconds
     let end = now - now % minute
     let start = end - minute
     guard now - end <= Int64(toleranceSeconds) * 1000 else { return nil }
