@@ -21,6 +21,12 @@ import Testing
     "The app writes the other three files",
     "Corrections and tracked time are not in this folder and cannot be changed here.",
     "`fileSHA256`",
+    "the app is not running, cannot read its data, or `config.yaml` is a link. "
+      + "Tell the owner that the edit applies from the day the app next reads it |",
+    "| Your hash, `state` is `current`, `fileInForce` is `true` | Accepted and in force |",
+    "| Your hash, `state` is `current`, `fileInForce` is `false` | Not in force. ",
+    "When `state` is `current` and `fileInForce` is `false`, ",
+    "After an edit of comments or order alone, `changes` and `appliesFrom` stay those of the last version that changed a value",
     "```sh\nshasum -a 256 < '/Users/example/.config/sample/config.yaml'\n```",
     "Correct them only when the owner asks for it",
     "no line breaks and no other control, direction or invisible characters",

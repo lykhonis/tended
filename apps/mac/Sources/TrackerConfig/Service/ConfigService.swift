@@ -1,0 +1,462 @@
+import Foundation
+import TrackerCore
+
+/// The only code that accepts a change of the configuration, from the file and from the app alike. The store is the
+/// record, and the file follows it: a change of the app is stored before it is written.
+///
+/// A look and a restore wait between two reads. Whatever comes in during such a wait is done before they go on, and
+/// they then decide anew from the file and the store. No other call waits, and nothing waits between the read that
+/// decides and the last write that follows from it, so calls that meet are done one after the other.
+public actor ConfigService {
+  private static let quietTime = Duration.milliseconds(300)
+  /// A save that replaces the file can leave a gap, and a file that is still being written can be valid.
+  private static let timeToSecondRead = Duration.seconds(2)
+  /// Of one look, so that a file that never rests does not hold up the start of the app.
+  private static let mostReadings = 5
+
+  private let store: any ConfigStoring
+  private let files: any ConfigFiles
+  private let productName: String
+  private let now: @Sendable () -> Int64
+  private let timeZone: @Sendable () -> TimeZone
+  private let wait: @Sendable (Duration) async throws -> Void
+  private let onFailure: @Sendable (any Error) -> Void
+
+  /// What the service shows now.
+  public private(set) var overview = ConfigOverview(
+    state: .current, issues: [], notice: nil, conflict: nil, fileWriteFailed: false, fileDiffersFromAppLayout: false)
+  /// Gives the overview each time it has changed, to one listener. One that is slow gets the latest.
+  public nonisolated let updates: AsyncStream<ConfigOverview>
+  private let continuation: AsyncStream<ConfigOverview>.Continuation
+
+  /// The file as it was when the overview was made.
+  private var shownFile: ConfigFileContent?
+  private var shownStatus: ConfigStatus?
+  /// The last version that was accepted since the start and changed a value.
+  private var noticedVersion: Int?
+  private var fileWriteFailed = false
+
+  private var watching: Task<Void, Never>?
+  private var changeCount = 0
+  /// Waits until the folder is quiet, and looks. nil when no change is left to look at.
+  private(set) var following: Task<Void, Never>?
+
+  // Reading and writing files and the store blocks, so it gets a queue of its own.
+  private let queue = DispatchSerialQueue(label: "config-service")
+  public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+  /// `now` gives milliseconds since 1970 in UTC, and `wait` returns after the given time. `onFailure` gets every error
+  /// that no call throws.
+  public init(
+    store: any ConfigStoring, files: any ConfigFiles, productName: String, now: @escaping @Sendable () -> Int64,
+    timeZone: @escaping @Sendable () -> TimeZone, wait: @escaping @Sendable (Duration) async throws -> Void,
+    onFailure: @escaping @Sendable (any Error) -> Void = ConfigFailureLog.report
+  ) {
+    self.store = store
+    self.files = files
+    self.productName = productName
+    self.now = now
+    self.timeZone = timeZone
+    self.wait = wait
+    self.onFailure = onFailure
+    (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+  }
+
+  deinit {
+    watching?.cancel()
+    continuation.finish()
+  }
+
+  // MARK: Looking at the file
+
+  /// Watches the folder from now on, for as long as the service exists, and returns after the first look. When it throws,
+  /// nothing is watched, and it can be called again.
+  public func start() async throws {
+    watching?.cancel()
+    try files.prepareFolder()
+    write(.schema, Config.jsonSchema())
+    write(.guide, Data(Config.guide(paths: files.paths, productName: productName).utf8))
+    let changes = try files.changes()
+    let watching = Task { [weak self] in
+      for await names in changes where Self.concernsConfig(names) {
+        await self?.followChange()
+      }
+    }
+    self.watching = watching
+    do {
+      try storeStarterText()
+      try await look()
+    } catch {
+      watching.cancel()
+      throw error
+    }
+  }
+
+  /// A disk that ignores letter case finds the file under other names too, and no name means any file.
+  private static func concernsConfig(_ names: Set<String>) -> Bool {
+    names.isEmpty || names.contains { $0.lowercased() == ConfigFile.config.rawValue }
+  }
+
+  /// Also to be called after a wake. Changes of the folder cause a look by themselves.
+  public func look() async throws {
+    try await look(isRestoring: false, givingUp: nil)
+  }
+
+  /// Looks without waiting for a missing file, and puts the text in force in the place of the invalid file that the
+  /// overview shows at the moment of the call. In a conflict it only shows it.
+  public func restoreFile() async throws {
+    try await look(isRestoring: true, givingUp: invalidFileShown)
+  }
+
+  private func look(isRestoring: Bool, givingUp givenUp: ConfigFileContent?) async throws {
+    var seenBefore: ConfigFileContent?
+    var readings = 0
+    while true {
+      let found = try situationForLook()
+      readings += 1
+      let isGivenUp = found.file == givenUp
+      if !isGivenUp, seenBefore != found.file, needsSecondRead(found.fileCase, isRestoring: isRestoring) {
+        guard readings < Self.mostReadings else { return show(found, .fileKeepsChanging) }
+        seenBefore = found.file
+        try await wait(Self.timeToSecondRead)
+        continue
+      }
+      switch found.fileCase {
+      case .agrees, .behind:
+        bringFile(found)
+      case .missing:
+        show(found)
+        bringFile(found)
+      case .edited(let document):
+        do {
+          try accept(document, from: found)
+        } catch {
+          show(found, .storeFailed)
+          throw error
+        }
+      case .refused:
+        if isGivenUp { bringFile(found) } else { show(found) }
+      case .conflict:
+        show(found)
+      }
+      return
+    }
+  }
+
+  private func situationForLook() throws -> FileSituation {
+    do {
+      return try situation()
+    } catch {
+      showAgain(notice: overview.notice, .storeFailed)
+      throw error
+    }
+  }
+
+  private func needsSecondRead(_ fileCase: FileCase, isRestoring: Bool) -> Bool {
+    switch fileCase {
+    case .agrees, .behind: false
+    case .missing: !isRestoring
+    case .edited, .refused: true
+    case .conflict(let conflict): !conflict.issues.isEmpty
+    }
+  }
+
+  private var invalidFileShown: ConfigFileContent? {
+    overview.state == .invalid ? shownFile : nil
+  }
+
+  private func followChange() {
+    changeCount += 1
+    guard following == nil else { return }
+    following = Task { await lookAfterChanges() }
+  }
+
+  private func lookAfterChanges() async {
+    defer { following = nil }
+    var seen = 0
+    while seen != changeCount {
+      seen = changeCount
+      do {
+        try await wait(Self.quietTime)
+        guard seen == changeCount else { continue }
+        try await look()
+      } catch {
+        onFailure(error)
+      }
+    }
+  }
+
+  // MARK: Changes made in the app
+
+  /// Throws the error of the store when nothing was stored.
+  public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
+    let found = try situation()
+    if let refusal = refusal(of: found) { return refusal.submitResult }
+    let current = found.history.current
+    let issues = Config.validate(document, current: current)
+    guard issues.isEmpty else { return .invalid(issues) }
+    // What is stored is what the text says, so that text and values can never differ.
+    let text = ConfigText(of: document)
+    switch text.read(current: current) {
+    case .issues(let issues):
+      // The lines are those of a text that nobody has seen.
+      return .invalid(
+        issues.map { ConfigIssue(code: $0.code, path: $0.path, mark: nil, detail: $0.detail) })
+    case .document(let document):
+      try keepHashOfFile(found)
+      let version = try append(text, document, .app, replacing: current, appliesFrom: appliesFrom)
+      finish(found)
+      return .accepted(version: version)
+    }
+  }
+
+  /// Throws the error of the store when nothing was stored.
+  public func undo(version: Int) async throws -> UndoResult {
+    let found = try situation()
+    if let refusal = refusal(of: found) { return refusal.undoResult }
+    guard found.history.inForce?.version == version else { return .notLatest }
+    let blockers = Config.undoBlockers(
+      history: found.history, version: version, references: try store.configReferences())
+    guard blockers.isEmpty else { return .referenced(blockers) }
+    try keepHashOfFile(found)
+    try store.appendConfigAction(version: version, kind: .undo, day: nil, at: now())
+    finish(found)
+    return .undone
+  }
+
+  /// Only for the latest version that is not undone. Throws the error of the store when nothing was stored.
+  public func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
+    guard try store.configHistory().inForce?.version == version else { return .notLatest }
+    try store.appendConfigAction(version: version, kind: .applyFrom, day: day, at: now())
+    afterStoring {
+      if let shownFile { show(try situation(of: shownFile), overview.lookProblem) }
+    }
+    // Only a look can tell whether the file is still the one that is shown.
+    if overview.lookProblem != nil { followChange() }
+    return .applied
+  }
+
+  /// `fileSHA256` is that of the conflict the owner was shown. Throws the error of the store when nothing was stored; the
+  /// conflict stays then.
+  public func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult {
+    let found = try situation()
+    guard case .conflict(let conflict) = found.fileCase, conflict.fileSHA256 == fileSHA256,
+      // A file that cannot be read has no hash, so the choice is for the one that is shown.
+      !fileSHA256.isEmpty || found.file == shownFile
+    else {
+      followChange()
+      return .fileChanged
+    }
+    switch side {
+    case .app:
+      return switch bringFile(found) {
+      case .written: .resolved
+      case .fileChanged: .fileChanged
+      case .failed: .writeFailed
+      }
+    case .file:
+      guard conflict.issues.isEmpty, case .text(let data, _) = found.file,
+        case .document(let document) = ConfigText(data).read(current: found.history.current)
+      else { return .fileInvalid }
+      try accept(document, from: found)
+      return .resolved
+    }
+  }
+
+  private enum Refusal {
+    case fileChanged, fileInvalid, fileConflict
+
+    var submitResult: SubmitResult {
+      switch self {
+      case .fileChanged: .fileChanged
+      case .fileInvalid: .fileInvalid
+      case .fileConflict: .fileConflict
+      }
+    }
+
+    var undoResult: UndoResult {
+      switch self {
+      case .fileChanged: .fileChanged
+      case .fileInvalid: .fileInvalid
+      case .fileConflict: .fileConflict
+      }
+    }
+  }
+
+  /// Why the app may change nothing now. nil when the file holds no edit.
+  private func refusal(of found: FileSituation) -> Refusal? {
+    switch found.fileCase {
+    case .agrees, .behind, .missing: return nil
+    case .conflict: return .fileConflict
+    case .refused where found.file == invalidFileShown: return .fileInvalid
+    case .edited, .refused:
+      // The change may have been reported before a look that failed, or not at all.
+      followChange()
+      return .fileChanged
+    }
+  }
+
+  // MARK: Store, then file
+
+  private func situation() throws -> FileSituation {
+    try situation(of: files.read(.config))
+  }
+
+  private func situation(of file: ConfigFileContent) throws -> FileSituation {
+    let history = try store.configHistory()
+    let inForce = try history.inForce.map { ConfigText(Data(try store.configSource(version: $0.version).utf8)) }
+    return FileSituation(
+      file: file, history: history, inForce: inForce ?? .starter, keptHash: try store.configFileHash())
+  }
+
+  private func storeStarterText() throws {
+    guard files.read(.config) == .missing, try store.configHistory() == ConfigHistory(versions: []) else { return }
+    _ = try append(.starter, Config.empty, .app, replacing: Config.empty, appliesFrom: nil)
+  }
+
+  private func accept(_ document: ConfigDocument, from found: FileSituation) throws {
+    guard case .text(let data, _) = found.file else { return }
+    _ = try append(ConfigText(data), document, .file, replacing: found.history.current, appliesFrom: nil)
+    finish(found)
+  }
+
+  private func append(
+    _ text: ConfigText, _ document: ConfigDocument, _ origin: ConfigOrigin, replacing current: ConfigDocument,
+    appliesFrom: LocalDay?
+  ) throws -> Int {
+    let acceptedAt = now()
+    let day = Date(timeIntervalSince1970: TimeInterval(acceptedAt) / 1_000)
+      .formatted(Date.ISO8601FormatStyle(timeZone: timeZone()).year().month().day())
+    let version = try store.appendConfigVersion(
+      source: text.string, document: document, origin: origin, acceptedAt: acceptedAt, acceptedDay: day,
+      applyFrom: appliesFrom, fileSHA256: origin == .file ? text.sha256 : nil)
+    if !Config.changes(from: current, to: document).isEmpty { noticedVersion = version }
+    return version
+  }
+
+  /// Without it, the text in the file could later equal the text in force again and be taken for an edit.
+  private func keepHashOfFile(_ found: FileSituation) throws {
+    guard found.fileCase == .agrees, found.keptHash != found.inForce.sha256 else { return }
+    try store.setConfigFileHash(found.inForce.sha256)
+  }
+
+  /// After a row was stored: brings the file to the text now in force.
+  private func finish(_ found: FileSituation) {
+    afterStoring(found) { bringFile(try situation(of: found.file)) }
+  }
+
+  /// Nothing is thrown, because the row counts. When the store cannot be read, nobody knows whether what was shown is
+  /// still in force, so it is taken back, and one look does the rest later. When that one fails too, no other follows
+  /// from it.
+  private func afterStoring(_ found: FileSituation? = nil, _ work: () throws -> Void) {
+    do {
+      try work()
+    } catch {
+      onFailure(error)
+      // Without a status of its own, the one of an earlier run is still there.
+      if shownStatus == nil, let found { show(found, overview.lookProblem) }
+      showAgain(notice: nil, overview.lookProblem)
+      if var status = shownStatus {
+        status.fileInForce = false
+        write(status)
+      }
+      followChange()
+    }
+  }
+
+  private enum WriteResult { case written, fileChanged, failed }
+
+  /// Makes the file the text in force, when it is still what was found, and keeps its hash.
+  @discardableResult
+  private func bringFile(_ found: FileSituation) -> WriteResult {
+    if found.fileCase != .agrees {
+      do {
+        guard try files.replace(.config, with: found.inForce.data, ifStill: found.file) else {
+          followChange()
+          show(found)
+          return .fileChanged
+        }
+      } catch {
+        onFailure(error)
+        fileWriteFailed = true
+        show(found)
+        return .failed
+      }
+    }
+    fileWriteFailed = false
+    if found.keptHash != found.inForce.sha256 {
+      reporting { try store.setConfigFileHash(found.inForce.sha256) }
+    }
+    show(
+      FileSituation(
+        file: .text(found.inForce.data), history: found.history, inForce: found.inForce,
+        keptHash: found.inForce.sha256))
+    return .written
+  }
+
+  private func reporting(_ work: () throws -> Void) {
+    do { try work() } catch { onFailure(error) }
+  }
+
+  // MARK: What the service shows
+
+  private func show(_ found: FileSituation, _ lookProblem: ConfigLookProblem? = nil) {
+    shownFile = found.file
+    var (state, issues, conflict) = (ConfigFileState.current, [ConfigIssue](), ConfigConflict?.none)
+    switch found.fileCase {
+    // An edit is shown only once it is accepted.
+    case .agrees, .behind, .edited: break
+    // The issues could be those of a part.
+    case .refused where lookProblem == .fileKeepsChanging: break
+    case .missing: state = .missing
+    case .refused(let found): (state, issues) = (.invalid, found)
+    case .conflict(let found): (state, conflict) = (.conflict, found)
+    }
+    let inForce = found.history.inForce
+    // A version that changed only comments or order leaves the changes before it to be shown.
+    let latest = found.history.latestChange
+    let notice = latest.flatMap { version, changes in
+      version.version == noticedVersion
+        ? ConfigNotice(version: version.version, changes: changes, appliesFrom: version.appliesFrom) : nil
+    }
+    show(
+      ConfigOverview(
+        state: state, issues: issues, notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
+        fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
+        lookProblem: lookProblem))
+    write(
+      ConfigStatus(
+        state: state, fileSHA256: found.fileSHA256, fileInForce: found.fileCase == .agrees,
+        isFileLinked: found.isFileLinked, version: inForce?.version,
+        appliesFrom: (latest?.version ?? inForce)?.appliesFrom, changes: latest?.changes ?? [],
+        issues: issues + (conflict?.issues ?? []), conflict: conflict?.changes ?? []))
+  }
+
+  /// The rest stays as the last look that could read the store has found it.
+  private func showAgain(notice: ConfigNotice?, _ lookProblem: ConfigLookProblem?) {
+    show(
+      ConfigOverview(
+        state: overview.state, issues: overview.issues, notice: notice, conflict: overview.conflict,
+        fileWriteFailed: overview.fileWriteFailed, fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout,
+        lookProblem: lookProblem))
+  }
+
+  private func show(_ new: ConfigOverview) {
+    guard new != overview else { return }
+    overview = new
+    continuation.yield(new)
+  }
+
+  private func write(_ status: ConfigStatus) {
+    guard status != shownStatus else { return }
+    reporting {
+      _ = try files.replace(.status, with: status.text(checkedAt: now()), ifStill: nil)
+      shownStatus = status
+    }
+  }
+
+  private func write(_ file: ConfigFile, _ content: Data) {
+    guard files.read(file) != .text(content) else { return }
+    reporting { _ = try files.replace(file, with: content, ifStill: nil) }
+  }
+}

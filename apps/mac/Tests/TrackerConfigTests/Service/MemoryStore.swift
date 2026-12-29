@@ -1,0 +1,142 @@
+import Foundation
+import Synchronization
+import TrackerCore
+
+struct StoreFailure: Error, Equatable {}
+
+struct StoredVersion: Equatable {
+  let source: String
+  let document: ConfigDocument
+  let origin: ConfigOrigin
+  let acceptedAt: Int64
+  let acceptedDay: LocalDay
+  /// As given with the version, in the same call.
+  let applyFrom: LocalDay?
+  let fileSHA256: String?
+}
+
+/// The rows of the store in memory, with a record of every write.
+final class MemoryStore: Sendable {
+  enum Write: Equatable {
+    case version(Int)
+    case action(version: Int, ConfigActionKind, day: LocalDay?)
+    case hash(String)
+  }
+
+  enum Call: CaseIterable {
+    case appendVersion, appendAction, keepHash, read
+    /// Each read from the next row on.
+    case readAfterRow
+  }
+
+  private struct State {
+    var versions: [StoredVersion] = []
+    var days: [Int: LocalDay] = [:]
+    var undone: Set<Int> = []
+    var hash: String?
+    var references = ConfigReferences(clientIDs: [], projectIDs: [:])
+    var writes: [Write] = []
+    var failing: Set<Call> = []
+  }
+
+  private let state = Mutex(State())
+  /// Is told of every row, before anything can follow from it.
+  private let onChange: @Sendable (Journal.Event) -> Void
+
+  init(onChange: @escaping @Sendable (Journal.Event) -> Void = { _ in }) { self.onChange = onChange }
+
+  var versions: [StoredVersion] { state.withLock { $0.versions } }
+  var writes: [Write] { state.withLock { $0.writes } }
+  var hash: String? { state.withLock { $0.hash } }
+
+  func fail(_ calls: Set<Call>) { state.withLock { $0.failing = calls } }
+  func name(_ references: ConfigReferences) { state.withLock { $0.references = references } }
+  func forgetWrites() { state.withLock { $0.writes = [] } }
+
+  /// What `ConfigStoring` offers, for one running service.
+  func connection(_ power: Power) -> any ConfigStoring { Connection(store: self, power: power) }
+
+  private func call<Value>(_ call: Call, _ work: (inout sending State) throws -> sending Value) throws -> sending Value
+  {
+    try state.withLock { state in
+      guard !state.failing.contains(call) else { throw StoreFailure() }
+      if state.failing.contains(.readAfterRow), call == .appendVersion || call == .appendAction {
+        state.failing.insert(.read)
+      }
+      return try work(&state)
+    }
+  }
+
+  private struct Connection: ConfigStoring {
+    let store: MemoryStore
+    let power: Power
+
+    func appendConfigVersion(
+      source: String, document: ConfigDocument, origin: ConfigOrigin, acceptedAt: Int64, acceptedDay: LocalDay,
+      applyFrom: LocalDay?, fileSHA256: String?
+    ) throws -> Int {
+      try power.run("store version") {
+        try store.call(.appendVersion) { state in
+          state.versions.append(
+            StoredVersion(
+              source: source, document: document, origin: origin, acceptedAt: acceptedAt, acceptedDay: acceptedDay,
+              applyFrom: applyFrom, fileSHA256: fileSHA256))
+          let number = state.versions.count
+          state.days[number] = applyFrom
+          state.hash = fileSHA256 ?? state.hash
+          state.writes.append(.version(number))
+          store.onChange(.stored(source, document, origin, day: applyFrom ?? acceptedDay))
+          return number
+        }
+      }
+    }
+
+    func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws {
+      try power.run("store \(kind.rawValue)") {
+        try store.call(.appendAction) { state in
+          switch kind {
+          case .undo:
+            state.undone.insert(version)
+            store.onChange(.undone(version))
+          case .applyFrom:
+            state.days[version] = day
+            store.onChange(.applied(version, day: day ?? ""))
+          }
+          state.writes.append(.action(version: version, kind, day: day))
+        }
+      }
+    }
+
+    func configHistory() throws -> ConfigHistory {
+      try read { state in
+        ConfigHistory(
+          versions: state.versions.enumerated().map { index, stored in
+            ConfigVersion(
+              version: index + 1, document: stored.document, origin: stored.origin, acceptedAt: stored.acceptedAt,
+              appliesFrom: state.days[index + 1] ?? stored.acceptedDay, undone: state.undone.contains(index + 1))
+          })
+      }
+    }
+
+    func configSource(version: Int) throws -> String { try read { $0.versions[version - 1].source } }
+
+    func configFileHash() throws -> String? { try read { $0.hash } }
+
+    func setConfigFileHash(_ sha256: String) throws {
+      try power.run("keep hash") {
+        try store.call(.keepHash) { state in
+          state.hash = sha256
+          store.onChange(.kept(sha256))
+          state.writes.append(.hash(sha256))
+        }
+      }
+    }
+
+    func configReferences() throws -> ConfigReferences { try read { $0.references } }
+
+    private func read<Value: Sendable>(_ work: (State) -> Value) throws -> Value {
+      guard power.isOn else { throw Stopped() }
+      return try store.call(.read) { work($0) }
+    }
+  }
+}
