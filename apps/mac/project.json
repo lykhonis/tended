@@ -98,7 +98,7 @@
     "run-sandbox": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node ../../packages/opencode-sandbox/src/main.ts --serve node ../../packages/mac-bundle/src/run.ts debug",
+        "command": "node ../../packages/opencode-sandbox/src/main.ts --setup ../../packages/opencode-plugin/test/support/model-setup.ts --serve node ../../packages/mac-bundle/src/run.ts debug",
         "cwd": "{projectRoot}"
       },
       "cache": false
