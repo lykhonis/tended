@@ -28,6 +28,7 @@ struct DayBuilder {
   var config = ConfigHistory(versions: [])
   /// The app runs through all invented days, unless a test says otherwise.
   var appRuns = [DayBuilder.run(from: "00:00", stopped: "01-31 00:00")]
+  var imports: [ImportRecord] = []
   private(set) var observations: [Observation] = []
   private(set) var corrections: [Correction] = []
 
@@ -186,5 +187,17 @@ struct DayBuilder {
       agentRuns: agentRuns(now: now), corrections: corrections, targets: targets(now: now),
       settings: config.settings, terms: config.terms, zones: Facts.zones(observations: observations),
       range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
+  }
+
+  func input(from start: Moment, until end: Moment, now: Moment = "01-31 00:00") -> CalculationInput {
+    CalculationInput(
+      observations: observations, imports: imports, appRuns: appRuns, corrections: corrections, config: config,
+      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
+  }
+
+  func result(
+    from start: Moment = "00:00", until end: Moment = "01-31 00:00", now: Moment = "01-31 00:00"
+  ) -> CalculationResult {
+    Calculation.run(input(from: start, until: end, now: now))
   }
 }

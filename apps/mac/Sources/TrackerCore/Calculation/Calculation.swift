@@ -1,0 +1,91 @@
+/// The one entry point. It runs the steps in their order and holds no rule of its own.
+public enum Calculation {
+  private static let always = TimeRange(start: .min, end: .max)
+  /// An input is stored under the start of its minute, up to this much before it.
+  private static let inputMinuteSeconds = 60
+
+  /// Calculates over everything it is given and returns what lies in the range.
+  public static func run(_ input: CalculationInput) -> CalculationResult {
+    let (settings, terms) = (input.config.settings, input.config.terms)
+    let observations = Facts.effective(observations: input.observations, imports: input.imports)
+    let sessions = Facts.sessions(observations: observations)
+    let zones = Facts.zones(observations: observations)
+    let coverage = Facts.coverage(appRuns: input.appRuns, now: input.now)
+    let targets = Assignment.resolve(
+      observations: observations, sessions: sessions, config: input.config, corrections: input.corrections,
+      coverage: coverage, zones: zones)
+    let allRuns = Timeline.agentRuns(
+      observations: observations, sessions: sessions, targets: targets, settings: settings, zones: zones,
+      range: always, now: input.now)
+    let allAttention = Timeline.attention(
+      observations: observations, coverage: coverage, agentRuns: allRuns, corrections: input.corrections,
+      targets: targets, settings: settings, terms: terms, zones: zones, range: always, now: input.now)
+    let allClock = BillableClock.build(
+      attention: allAttention, agentRuns: allRuns, settings: settings, terms: terms, zones: zones
+    ).estimatingAgentTime(outside: coverage)
+
+    let attention = allAttention.within(input.range)
+    // Cutting, to the range or where the app stopped, changes what starts first.
+    let agentRuns = allRuns.within(input.range).inOrder()
+    let clock = allClock.within(input.range).inOrder()
+    let pauses = PauseHistory(observations: observations)
+    return CalculationResult(
+      sessions: sessions.behind(attention, agentRuns), attention: attention, agentRuns: agentRuns, clock: clock,
+      lines: Billing.lines(clock: clock, sessions: sessions, settings: settings, terms: terms, zones: zones),
+      unassigned: UnassignedTime(attention: attention, agentRuns: agentRuns),
+      now: NowState(attention: allAttention, isPaused: pauses.isPaused(at: input.now), now: input.now))
+  }
+
+  /// How far outside a range observations can still change what is inside it: the longest limit of any day.
+  public static func marginSeconds(config: ConfigHistory) -> Int {
+    // A value changes only where a version starts. Before the first one the defaults apply.
+    let days = ["0000-01-01"] + config.versions.map(\.appliesFrom)
+    let clientIDs = Set(config.versions.flatMap(\.document.clients).map(\.id))
+    let settings = days.map { (day: $0, settings: config.settings.value(on: $0)) }
+    let waits = settings.flatMap { day, settings in
+      [settings.attendedWaitLimitSeconds]
+        + clientIDs.map { config.terms.value(clientID: $0, on: day, settings: settings).attendedWaitLimitSeconds }
+    }
+    let idle = settings.map(\.settings.idleAfterSeconds).max() ?? 0
+    let reading = settings.map(\.settings.readingLimitSeconds).max() ?? 0
+    return max(idle, reading, SignOfLife.timeoutSeconds, (waits.max() ?? 0) + idle) + inputMinuteSeconds
+  }
+}
+
+/// A stretch of a result that can be cut to a range.
+private protocol Stretch {
+  var range: TimeRange { get }
+  func with(range: TimeRange) -> Self
+}
+
+extension Array where Element: Stretch {
+  fileprivate func within(_ range: TimeRange) -> [Element] {
+    compactMap { element in element.range.intersection(range).map { element.with(range: $0) } }
+  }
+}
+
+extension AttentionSegment: Stretch {
+  fileprivate func with(range: TimeRange) -> AttentionSegment {
+    AttentionSegment(
+      range: range, kind: kind, sessionID: sessionID, target: target, basis: basis, reason: reason, evidence: evidence)
+  }
+}
+
+extension AgentRun: Stretch {
+  fileprivate func with(range: TimeRange) -> AgentRun {
+    AgentRun(sessionID: sessionID, range: range, target: target, automation: automation, evidence: evidence)
+  }
+}
+
+extension ClockSegment: Stretch {
+  fileprivate func with(range: TimeRange) -> ClockSegment { with(range: range, basis: nil) }
+}
+
+extension [SessionInfo] {
+  /// The sessions that have attention or a run, and their top-level sessions.
+  fileprivate func behind(_ attention: [AttentionSegment], _ agentRuns: [AgentRun]) -> [SessionInfo] {
+    let used = Set(attention.compactMap(\.sessionID) + agentRuns.map(\.sessionID))
+    let topLevel = Set(filter { used.contains($0.id) }.map(\.topLevelID))
+    return filter { used.contains($0.id) || topLevel.contains($0.id) }
+  }
+}
