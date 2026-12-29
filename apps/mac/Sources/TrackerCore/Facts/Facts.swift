@@ -28,7 +28,7 @@ public enum Facts {
     // The app never runs twice at once, so only the run that started last can still be running.
     let lastStart = appRuns.map(\.startedAt).max()
     return appRuns.map { run in
-      let isAlive = run.startedAt == lastStart && now - run.lastAliveAt <= Int64(SignOfLife.timeoutSeconds) * 1000
+      let isAlive = run.startedAt == lastStart && SignOfLife.isFresh(run.lastAliveAt, now: now)
       return TimeRange(start: run.startedAt, end: run.stoppedAt ?? (isAlive ? now : run.lastAliveAt))
     }
     .filter { $0.start < $0.end }
