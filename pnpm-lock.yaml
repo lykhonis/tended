@@ -33,6 +33,8 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
 
+  packages/opencode-plugin: {}
+
 packages:
 
   '@ai-sdk/provider@3.0.19':
