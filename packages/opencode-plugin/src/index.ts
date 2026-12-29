@@ -1,4 +1,54 @@
+import { randomBytes } from "node:crypto";
 import { Plugin } from "@opencode/plugin";
-import manifest from "../package.json" with { type: "json" };
+import { startRunAlive, systemEvery } from "./alive.ts";
+import { installFilePath, PLUGIN_ID, readFileIfPresent, readSpoolDirectory } from "./install.ts";
+import { EVENT_TYPES } from "./map.ts";
+import { createSessions } from "./sessions.ts";
+import { openSpool, systemFiles } from "./spool.ts";
 
-export default Plugin.define({ id: manifest.name, setup() {} });
+export default Plugin.define({
+  id: PLUGIN_ID,
+  setup({ event, options, session }) {
+    const directory = readSpoolDirectory({ path: installFilePath(), options, readFile: readFileIfPresent });
+    const subscription = new AbortController();
+    const events = event.subscribe({ types: EVENT_TYPES, signal: subscription.signal });
+
+    const now = Date.now;
+    const spool = openSpool({
+      directory,
+      part: "server",
+      processID: process.pid,
+      now,
+      randomBytes,
+      files: systemFiles,
+    });
+    const sessions = createSessions({
+      get: (input) => session.get(input),
+      list: (input) => session.list(input),
+      now,
+      processStartedAt: now() - process.uptime() * 1000,
+      recorder: spool,
+    });
+    const stopRunAlive = startRunAlive({ openSessions: sessions.open, every: systemEvery, now, write: spool.write });
+
+    function stop(): void {
+      stopRunAlive();
+      spool.close();
+      subscription.abort();
+    }
+
+    async function receiveEvents(): Promise<void> {
+      try {
+        for await (const received of events) sessions.receive(received);
+      } catch {
+        // The app reports a plugin without an open spool file as not writing.
+      } finally {
+        stop();
+      }
+    }
+
+    void receiveEvents();
+    void sessions.rebuild();
+    return stop;
+  },
+});

@@ -1,0 +1,17 @@
+{
+  "id": "evt_sample00000000000000000003",
+  "created": 1768467603000,
+  "type": "session.moved",
+  "durable": {
+    "aggregateID": "ses_sample0000000000000000001",
+    "seq": 3,
+    "version": 1
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000001",
+    "location": {
+      "directory": "/work/other"
+    },
+    "projectID": "prj_sample000000000000000002"
+  }
+}

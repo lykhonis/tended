@@ -1,0 +1,13 @@
+{
+  "id": "evt_sample00000000000000000014",
+  "created": 1768467614000,
+  "type": "permission.replied",
+  "location": {
+    "directory": "/work/sample"
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000001",
+    "requestID": "per_sample000000000000000001",
+    "reply": "once"
+  }
+}

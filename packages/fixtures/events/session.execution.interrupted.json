@@ -1,0 +1,14 @@
+{
+  "id": "evt_sample00000000000000000010",
+  "created": 1768467610000,
+  "type": "session.execution.interrupted",
+  "durable": {
+    "aggregateID": "ses_sample0000000000000000001",
+    "seq": 10,
+    "version": 1
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000001",
+    "reason": "user"
+  }
+}

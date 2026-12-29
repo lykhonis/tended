@@ -1,0 +1,15 @@
+{
+  "id": "evt_sample00000000000000000016",
+  "created": 1768467616000,
+  "type": "form.replied",
+  "location": {
+    "directory": "/work/sample"
+  },
+  "data": {
+    "id": "frm_sample000000000000000001",
+    "sessionID": "ses_sample0000000000000000001",
+    "answer": {
+      "choice": "one"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "evt_sample00000000000000000006",
+  "created": 1768467606000,
+  "type": "session.inbox.enqueued",
+  "durable": {
+    "aggregateID": "ses_sample0000000000000000001",
+    "seq": 6,
+    "version": 1
+  },
+  "location": {
+    "directory": "/work/sample"
+  },
+  "data": {
+    "sessionID": "ses_sample0000000000000000001",
+    "inboxID": "msg_sample000000000000000002",
+    "item": {
+      "type": "user",
+      "payload": {
+        "text": "SAMPLE PROMPT TEXT",
+        "files": [],
+        "metadata": {
+          "origin": "SAMPLE METADATA"
+        }
+      },
+      "delivery": "steer"
+    }
+  }
+}
