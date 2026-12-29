@@ -7,13 +7,15 @@ enum ConfigFields {
     "version", .integer(currentVersion...currentVersion), isRequired: true, carriesDay: false)
   static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)), carriesDay: true)
   static let clients = ConfigKey("clients", .list(.map(Client.keys)), carriesDay: false)
-  static let ignoredFolders = ConfigKey("ignoredFolders", .list(.path), carriesDay: true)
+  static let ignoredFolders = ConfigKey("ignoredFolders", .list(folderPath), carriesDay: true)
 
+  static let folderPath = ConfigType.path(maximumLength: 1024)
   static let currentVersion = 1
   static let identifierLength = 1...64
+  static let nameLength = 1...100
 
   private static let identifier = ConfigType.text(length: identifierLength, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$")
-  private static let name = ConfigType.text(length: 1...100, pattern: nil)
+  private static let name = ConfigType.line(length: nameLength)
 
   /// The keys under `settings`.
   enum Settings {
@@ -99,7 +101,7 @@ enum ConfigFields {
 
   enum Folder {
     static let path = ConfigField<ConfigFolder>(
-      key: ConfigKey("path", .path, isRequired: true, carriesDay: true), text: { $0.path })
+      key: ConfigKey("path", folderPath, isRequired: true, carriesDay: true), text: { $0.path })
     static let project = ConfigSetting<ConfigFolder, String?>(
       "project", identifier, defaultValue: nil, value: { $0.projectID })
 

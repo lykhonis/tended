@@ -38,10 +38,10 @@ import Testing
   @Test func theFileIsDescribedFromItsRoot() {
     let id = ConfigKey(
       "id", .text(length: 1...64, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"), isRequired: true, carriesDay: false)
-    let name = ConfigKey("name", .text(length: 1...100, pattern: nil), isRequired: true, carriesDay: false)
+    let name = ConfigKey("name", .line(length: 1...100), isRequired: true, carriesDay: false)
     let archived = ConfigKey("archived", .boolean, defaultText: "false", carriesDay: false)
     let folder = ConfigType.map([
-      ConfigKey("path", .path, isRequired: true, carriesDay: true),
+      ConfigKey("path", .path(maximumLength: 1024), isRequired: true, carriesDay: true),
       ConfigKey("project", id.type, carriesDay: true),
     ])
     let client = ConfigType.map(
@@ -55,7 +55,7 @@ import Testing
           ConfigKey("version", .integer(1...1), isRequired: true, carriesDay: false),
           ConfigKey("settings", .map(ConfigFields.Settings.all.map(\.key)), carriesDay: true),
           ConfigKey("clients", .list(client), carriesDay: false),
-          ConfigKey("ignoredFolders", .list(.path), carriesDay: true),
+          ConfigKey("ignoredFolders", .list(.path(maximumLength: 1024)), carriesDay: true),
         ]))
   }
 

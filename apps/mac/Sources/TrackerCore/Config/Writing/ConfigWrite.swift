@@ -1,0 +1,56 @@
+extension Config {
+  /// The document as the file holds it: the keys in a fixed order, and only values that differ from a default.
+  public static func write(_ document: ConfigDocument) -> ConfigTree {
+    let clients = document.clients.map { client in
+      map(
+        [entry(ConfigFields.Client.id, client.id)]
+          + entries([ConfigFields.Client.name, ConfigFields.Client.archived.field], of: client)
+          + entries(ConfigFields.Terms.all, of: client.terms)
+          + list(ConfigFields.Client.projects, client.projects.map(tree))
+          + list(ConfigFields.Client.folders, client.folders.map { map(entries(ConfigFields.Folder.all, of: $0)) }))
+    }
+    let settings = entries(ConfigFields.Settings.all, of: document.settings)
+    let ignoredFolders = document.ignoredFolders.map { scalar($0, ConfigFields.folderPath) }
+    return map(
+      [entry(ConfigFields.version, String(ConfigFields.currentVersion))]
+        + (settings.isEmpty ? [] : [entry(ConfigFields.settings, map(settings))])
+        + list(ConfigFields.clients, clients)
+        + list(ConfigFields.ignoredFolders, ignoredFolders))
+  }
+
+  private static func tree(_ project: ConfigProject) -> ConfigTree {
+    map(
+      [entry(ConfigFields.Project.id, project.id)]
+        + entries([ConfigFields.Project.name, ConfigFields.Project.archived.field], of: project))
+  }
+
+  private static func entries<Owner>(_ fields: [ConfigField<Owner>], of owner: Owner) -> [ConfigTreeEntry] {
+    fields.compactMap { field in
+      field.text(owner).flatMap { $0 == field.key.defaultText ? nil : entry(field.key, $0) }
+    }
+  }
+
+  private static func list(_ key: ConfigKey, _ items: [ConfigTree]) -> [ConfigTreeEntry] {
+    items.isEmpty ? [] : [entry(key, .list(items, nil))]
+  }
+
+  private static func entry(_ key: ConfigKey, _ text: String) -> ConfigTreeEntry {
+    entry(key, scalar(text, key.type))
+  }
+
+  private static func entry(_ key: ConfigKey, _ value: ConfigTree) -> ConfigTreeEntry {
+    ConfigTreeEntry(key: key.name, keyMark: nil, value: value)
+  }
+
+  private static func map(_ entries: [ConfigTreeEntry]) -> ConfigTree {
+    .map(entries, nil)
+  }
+
+  /// Quoted unless the type forbids it, so that no reader of YAML takes a text for a number or a boolean.
+  private static func scalar(_ text: String, _ type: ConfigType) -> ConfigTree {
+    switch type {
+    case .integer, .boolean: .scalar(text, quoted: false, nil)
+    case .choice, .amount, .currency, .text, .line, .path, .list, .map: .scalar(text, quoted: true, nil)
+    }
+  }
+}
