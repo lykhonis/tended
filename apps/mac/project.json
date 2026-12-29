@@ -1,0 +1,66 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "mac",
+  "implicitDependencies": ["fixtures", "opencode-plugin", "opencode-sandbox", "mac-bundle"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["swift format lint --strict --recursive Package.swift Sources Tests", "biome check ."],
+        "parallel": false,
+        "cwd": "{projectRoot}"
+      },
+      "inputs": ["default", "node", "apple"]
+    },
+    "format": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["swift format format --in-place --recursive Package.swift Sources Tests", "biome check --write ."],
+        "parallel": false,
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "swift build --build-tests",
+        "cwd": "{projectRoot}"
+      },
+      "inputs": ["default", "apple"]
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "swift test",
+        "cwd": "{projectRoot}"
+      },
+      "dependsOn": ["typecheck"],
+      "inputs": ["default", "^default", "apple", "sandbox"]
+    },
+    "test-sandbox": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/opencode-sandbox/src/main.ts --serve swift test --filter TrackerSetupTests",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/mac-bundle/src/main.ts",
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "debug": {
+          "args": ["debug"]
+        },
+        "release": {
+          "args": ["release"]
+        }
+      },
+      "cache": false
+    }
+  }
+}
