@@ -4,8 +4,9 @@ import { createInterface } from "node:readline";
 import { parseArgs, promisify, stripVTControlCharacters } from "node:util";
 import { readServerFile } from "../../../opencode-sandbox/src/server-file.ts";
 import { printed, reportRows, SESSIONS } from "./live-report.ts";
+import { sandboxFolder } from "./model-setup.ts";
 import { createSession, pluginWithStatus } from "./opencode.ts";
-import { proofFolders, sandboxFolder } from "./proof-setup.ts";
+import { proofFolders } from "./proof-setup.ts";
 import { isClosed, readWriters } from "./spool-lines.ts";
 
 const USAGE = "usage: proof-live.ts [--report=<spool folder>] [--rows=<letters a to g>]";
