@@ -41,6 +41,10 @@ public struct ObservationStore: ObservationStoring {
     }
   }
 
+  public func spoolFiles() throws -> Set<String> {
+    try queue.read { try String.fetchSet($0, sql: "SELECT file FROM spool_position") }
+  }
+
   public func forgetSpoolFile(_ file: String) throws {
     try queue.write { try $0.execute(sql: "DELETE FROM spool_position WHERE file = ?", arguments: [file]) }
   }
