@@ -2,7 +2,7 @@ import type { Dependencies } from "../../src/bundle.ts";
 
 const description = JSON.stringify({
   platforms: [{ platformName: "macos", version: "27.0" }],
-  targets: [{ name: "SampleMain", type: "executable" }],
+  products: [{ name: "SampleMain", targets: ["SampleMain"], type: { executable: null } }],
 });
 
 export function sampleDependencies(steps: string[], failBuild = false, folder = "/app"): Dependencies {
