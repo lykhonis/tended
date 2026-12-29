@@ -625,7 +625,8 @@ function linesToSave(): (line: Line) => boolean {
       .filter(isOfKind("session.seen"))
       .flatMap(({ sessionID, data }) => (data.title !== undefined && titles.has(data.title) ? [sessionID] : [])),
   );
-  return ({ observation }) => !("sessionID" in observation && leftOut.has(observation.sessionID));
+  return ({ observation }) =>
+    !("sessionID" in observation && observation.sessionID !== undefined && leftOut.has(observation.sessionID));
 }
 
 function replaceFolder(target: string, files: readonly { readonly name: string; readonly content: string }[]): void {
