@@ -43,9 +43,14 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     inForce?.document ?? Config.empty
   }
 
+  /// The rule of the longest path with one on that day; nil when there is none.
+  public func rule(folder: String, on day: LocalDay) -> FolderRule? {
+    folders.rule(folder: folder, on: day)
+  }
+
   /// The target of the longest path with a rule on that day; `.unassigned` when there is none.
   public func target(folder: String, on day: LocalDay) -> Target {
-    folders.target(folder: folder, on: day)
+    rule(folder: folder, on: day)?.target ?? .unassigned
   }
 
   /// The history with one more version on top, for a preview.
