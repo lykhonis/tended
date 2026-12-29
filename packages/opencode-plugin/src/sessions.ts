@@ -10,7 +10,7 @@ import {
 import type { Observation, SessionFacts } from "./observation.ts";
 import type { Recorder } from "./spool.ts";
 
-const PAGE_SIZE = 200;
+export const PAGE_SIZE = 200;
 
 export interface SessionPage {
   readonly data: readonly unknown[];
