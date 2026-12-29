@@ -1,0 +1,32 @@
+{
+  "location": {
+    "directory": "/work/check"
+  },
+  "data": [
+    {
+      "id": "opencode.sample.builtin",
+      "source": {
+        "type": "builtin"
+      },
+      "features": {
+        "server": true
+      },
+      "state": {
+        "status": "active"
+      }
+    },
+    {
+      "id": "tracker-recorder",
+      "source": {
+        "type": "local",
+        "path": "/work/config/opencode/plugins/tended-dev"
+      },
+      "features": {
+        "server": true
+      },
+      "state": {
+        "status": "sleeping"
+      }
+    }
+  ]
+}

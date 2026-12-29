@@ -1,0 +1,36 @@
+import Foundation
+
+public struct CommandOutput: Sendable, Equatable {
+  public let exitCode: Int32
+  public let stdout: Data
+  public let stderr: Data
+
+  public init(exitCode: Int32, stdout: Data, stderr: Data) {
+    self.exitCode = exitCode
+    self.stdout = stdout
+    self.stderr = stderr
+  }
+}
+
+public enum OpencodeError: Error, Equatable {
+  /// There is no `opencode` to run.
+  case notFound
+  /// `opencode` did not end in time and was ended.
+  case timedOut
+  /// `opencode` printed something else than it was asked for.
+  case unexpectedOutput
+  /// `opencode` ran and reported a failure.
+  case commandFailed(exitCode: Int32, stderr: String)
+}
+
+public protocol OpencodeRunning: Sendable {
+  /// Runs `opencode` with these arguments as given, never through a shell, in the environment of the app. An exit code
+  /// other than 0 is part of the output, not an error.
+  func run(_ arguments: [String]) async throws -> CommandOutput
+
+  /// The version number, such as `2.6.7`.
+  func version() async throws -> String
+
+  /// The configuration folder of opencode, an absolute path to an existing folder.
+  func configDirectory() async throws -> String
+}

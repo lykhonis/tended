@@ -1,0 +1,10 @@
+{
+  // The model for new sessions.
+  "model": "sample/sample-1",
+  /* Kept for later:
+  "plugins": ["sample-package"],
+  */
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" }, // always ask first
+  ],
+}

@@ -1,0 +1,48 @@
+{
+  "location": {
+    "directory": "/work/check"
+  },
+  "data": [
+    {
+      "id": "opencode.sample.builtin",
+      "source": {
+        "type": "builtin"
+      },
+      "features": {
+        "server": true
+      },
+      "state": {
+        "status": "active"
+      }
+    },
+    {
+      "id": "sample-package",
+      "source": {
+        "type": "package",
+        "target": "sample-package",
+        "version": "2.0.0"
+      },
+      "features": {
+        "server": true
+      },
+      "state": {
+        "status": "active"
+      }
+    },
+    {
+      "id": "tracker-recorder",
+      "source": {
+        "type": "local",
+        "path": "/work/config/opencode/plugins/tended-dev"
+      },
+      "features": {
+        "server": true,
+        "tui": true
+      },
+      "state": {
+        "status": "failed",
+        "error": "InstallFileError: The install file has a sample problem"
+      }
+    }
+  ]
+}
