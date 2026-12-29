@@ -9,6 +9,12 @@ public enum AgentGrouping: String, Sendable, Equatable, Codable {
 }
 
 public struct Rate: Sendable, Equatable, Codable {
+  /// The keys of stored documents and saved reports. Neither is ever rewritten, so they never change.
+  private enum CodingKeys: String, CodingKey {
+    case perHour = "perHour"
+    case currency = "currency"
+  }
+
   /// The full value, up to 4 decimals, never rounded.
   public let perHour: Decimal
   /// An ISO 4217 code.
@@ -22,6 +28,12 @@ public struct Rate: Sendable, Equatable, Codable {
 
 /// An amount, never a rate.
 public struct Money: Sendable, Equatable, Codable {
+  /// The keys of saved reports. A saved report is never rewritten, so they never change.
+  private enum CodingKeys: String, CodingKey {
+    case amount = "amount"
+    case currency = "currency"
+  }
+
   /// Rounded to the currency's smallest unit, halves up.
   public let amount: Decimal
   /// An ISO 4217 code.

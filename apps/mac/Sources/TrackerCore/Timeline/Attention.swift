@@ -1,6 +1,8 @@
-/// Whether the app was running and recorded the owner's presence.
-public enum Basis: Sendable, Equatable, Codable {
-  case observed, estimated
+/// Whether the app was running and recorded the owner's presence. The texts are those of saved reports, so they never
+/// change.
+public enum Basis: String, Sendable, Equatable, Codable {
+  case observed = "observed"
+  case estimated = "estimated"
 }
 
 public enum AttentionKind: Sendable, Equatable, Codable {
