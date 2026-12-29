@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { EVENT_TYPES, type EventType, mapEvent } from "../src/map.ts";
 
 const events = new URL("../../fixtures/events/", import.meta.url);
-const fixture = (type: EventType) => JSON.parse(readFileSync(new URL(`${type}.json`, events), "utf8"));
+const GLOBAL_FORM = "form.created.global";
+const fixture = (type: EventType | typeof GLOBAL_FORM) =>
+  JSON.parse(readFileSync(new URL(`${type}.json`, events), "utf8"));
 
 const session = "ses_sample0000000000000000001";
 const unexpected = { outcome: "unexpectedEvent" };
@@ -94,8 +96,8 @@ function change(event: unknown, path: string, value?: unknown): unknown {
   return copy;
 }
 
-test("there is one fixture for each event type", () => {
-  assert.deepEqual(readdirSync(events).sort(), EVENT_TYPES.map((type) => `${type}.json`).sort());
+test("there is one fixture for each event type, and one for a form of no session", () => {
+  assert.deepEqual(readdirSync(events).sort(), [...EVENT_TYPES, GLOBAL_FORM].map((name) => `${name}.json`).sort());
 });
 
 for (const type of mappedTypes) {
@@ -118,8 +120,10 @@ for (const type of mappedTypes) {
 
   for (const path of [...needsOfEveryEvent, ...needed]) {
     test(`${type} without ${path}, or with another type there, is unexpected`, () => {
-      assert.deepEqual(mapEvent(change(fixture(type), path)), unexpected);
-      for (const wrong of [null, true, []]) assert.deepEqual(mapEvent(change(fixture(type), path, wrong)), unexpected);
+      const namesItsRun = kind === "run.ended" && (path === "id" || path === "created");
+      const outcome = namesItsRun ? { ...unexpected, endedSessionID: session } : unexpected;
+      for (const wrong of [undefined, null, true, []])
+        assert.deepEqual(mapEvent(change(fixture(type), path, wrong)), outcome);
     });
   }
 
@@ -134,6 +138,30 @@ test("times and counts are whole numbers", () => {
   assert.deepEqual(mapEvent(change(fixture("session.renamed"), "created", 1.5)), unexpected);
   assert.deepEqual(mapEvent(change(fixture("session.viewed"), "data.idle", "1768467611500")), unexpected);
   assert.deepEqual(mapEvent(change(fixture("session.step.ended"), "data.tokens.output", 0.5)), unexpected);
+});
+
+const latest = 253_402_300_799_999;
+const most = 1_000_000_000;
+const limits: [EventType, string, number][] = [
+  ["session.renamed", "created", latest],
+  ["session.created", "created", latest],
+  ["session.forked", "created", latest],
+  ["session.viewed", "data.idle", latest],
+  ["session.step.ended", "data.tokens.output", most],
+];
+for (const [type, path, limit] of limits) {
+  test(`${path} of ${type} is taken from 0 to ${limit}, and is unexpected outside`, () => {
+    for (const value of [0, limit])
+      assert.notDeepEqual(mapEvent(change(fixture(type), path, value)), unexpected, `${value}`);
+    for (const value of [-1, limit + 1, Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER])
+      assert.deepEqual(mapEvent(change(fixture(type), path, value)), unexpected, `${value}`);
+  });
+}
+
+test("a form that belongs to no session gives nothing and counts nothing", () => {
+  assert.deepEqual(mapEvent(fixture(GLOBAL_FORM)), nothing);
+  for (const type of ["form.replied", "form.cancelled"] as const)
+    assert.deepEqual(mapEvent(change(fixture(type), "data.sessionID", "global")), nothing);
 });
 
 test("session.created has parent and title only when the event has them", () => {

@@ -92,7 +92,7 @@ function context(options = {}) {
     options,
     event: {
       async *subscribeTo(signal: AbortSignal) {
-        for await (const [event] of on(emitter, "event", { signal })) yield event;
+        for await (const [event] of on(emitter, "event", { signal, close: ["end"] })) yield event;
       },
       subscribe(subscription: { types: readonly string[]; signal: AbortSignal }) {
         calls.push("subscribe");
@@ -110,10 +110,18 @@ function context(options = {}) {
   };
 }
 
-const kinds = (folder: string) =>
+const lines = (folder: string) =>
   readdirSync(folder)
     .flatMap((name) => readFileSync(join(folder, name), "utf8").split("\n").slice(0, -1))
-    .map((line) => JSON.parse(line).kind);
+    .map((line) => JSON.parse(line));
+const kinds = (folder: string) => lines(folder).map(({ kind }) => kind);
+const dropped = (folder: string) =>
+  lines(folder)
+    .filter(({ kind }) => kind === "spool.dropped")
+    .map(({ data }) => data);
+
+const createdEvent = () =>
+  JSON.parse(readFileSync(join(packageFolder, "../fixtures/events/session.created.json"), "utf8"));
 
 test("the plugin has its own neutral identifier", () => {
   assert.equal(plugin.id, "tracker-recorder");
@@ -144,7 +152,7 @@ test("setup subscribes, then rebuilds, records events, and stops at cleanup", as
   assert.deepEqual(sample.subscriptions[0]?.types, EVENT_TYPES);
   assert.match(readdirSync(spool).join(), new RegExp(`^server-${process.pid}-[0-9a-f]{12}\\.\\d+\\.jsonl$`));
 
-  const event = JSON.parse(readFileSync(join(packageFolder, "../fixtures/events/session.created.json"), "utf8"));
+  const event = createdEvent();
   sample.emitter.emit("event", event);
   await settled();
   cleanup();
@@ -161,15 +169,53 @@ test("a missing spool folder does not stop setup and is not created", () => {
   assert.equal(existsSync(spool), false);
 });
 
-test("when the event stream fails, the writer closes, so that the app sees that nothing is recorded", async () => {
-  const spool = join(root, "failed-stream");
-  mkdirSync(spool);
+for (const [name, interrupt] of [
+  ["fails", (emitter) => emitter.emit("error", new Error("the stream failed"))],
+  ["fails like a stopped one", (emitter) => emitter.emit("error", new DOMException("stopped", "AbortError"))],
+  ["ends although nobody stopped the plugin", (emitter) => emitter.emit("end")],
+] satisfies [string, (emitter: EventEmitter) => void][]) {
+  test(`an event stream that ${name} is counted, and the writer closes`, async () => {
+    const spool = mkdtempSync(join(root, "lost-stream."));
+    const sample = context({ spoolDirectory: spool });
+    const cleanup = plugin.setup(sample);
+    await settled();
+    interrupt(sample.emitter);
+    await settled();
+    const expected = ["spool.opened", "spool.dropped", "spool.closed"];
+    assert.deepEqual(kinds(spool), expected);
+    assert.deepEqual(dropped(spool), [{ count: 1, reason: "callFailed" }]);
+    cleanup();
+    await settled();
+    assert.deepEqual(kinds(spool), expected);
+  });
+}
+
+test("a stream that ends after opencode stopped the plugin is not counted", async () => {
+  const spool = mkdtempSync(join(root, "stopped-stream."));
+  const sample = context({ spoolDirectory: spool });
+  sample.event.subscribeTo = async function* () {
+    for await (const [event] of on(sample.emitter, "event", { close: ["end"] })) yield event;
+  };
+  const cleanup = plugin.setup(sample);
+  cleanup();
+  sample.emitter.emit("end");
+  await settled();
+  assert.deepEqual(kinds(spool), ["spool.opened", "spool.closed"]);
+});
+
+test("an event whose handling throws is counted, and the next one is recorded", async () => {
+  const spool = mkdtempSync(join(root, "throwing-event."));
   const sample = context({ spoolDirectory: spool });
   const cleanup = plugin.setup(sample);
   await settled();
-  sample.emitter.emit("error", new Error("the stream failed"));
+  sample.emitter.emit("event", {
+    get type() {
+      throw new Error("the event cannot be read");
+    },
+  });
+  sample.emitter.emit("event", createdEvent());
   await settled();
-  assert.deepEqual(kinds(spool), ["spool.opened", "spool.closed"]);
   cleanup();
-  assert.deepEqual(kinds(spool), ["spool.opened", "spool.closed"]);
+  assert.deepEqual(kinds(spool), ["spool.opened", "spool.dropped", "session.seen", "spool.closed"]);
+  assert.deepEqual(dropped(spool), [{ count: 1, reason: "callFailed" }]);
 });

@@ -50,6 +50,7 @@ export function createSessions({ get, list, now, processStartedAt, recorder }: S
         break;
       case "unexpectedEvent":
         recorder.count("unexpectedEvent");
+        if (mapped.endedSessionID !== undefined) endRun(mapped.endedSessionID);
         break;
       case "nothing":
         break;
@@ -59,12 +60,14 @@ export function createSessions({ get, list, now, processStartedAt, recorder }: S
   function follow({ eventType, observation }: Extract<MappedEvent, { outcome: "observation" }>): void {
     const { id, at, kind, sessionID } = observation;
     if (kind === "run.started") open.add(sessionID);
-    if (kind === "run.ended") {
-      open.delete(sessionID);
-      if (!rebuilt) endedBeforeRebuild.add(sessionID);
-    }
+    if (kind === "run.ended") endRun(sessionID);
     if (eventType === "session.created") known.add(sessionID);
     else if (eventType !== "session.deleted" && !known.has(sessionID)) void lookUp({ eventID: id, at, sessionID });
+  }
+
+  function endRun(sessionID: string): void {
+    open.delete(sessionID);
+    if (!rebuilt) endedBeforeRebuild.add(sessionID);
   }
 
   async function lookUp({ eventID, at, sessionID }: LookupTrigger): Promise<void> {
