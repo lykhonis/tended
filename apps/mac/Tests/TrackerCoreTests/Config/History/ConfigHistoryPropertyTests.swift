@@ -123,12 +123,13 @@ import TrackerTestSupport
         #expect(value == expectedTerms(clientID, versions, on: day, settings), "\(clientID) on \(day)")
       }
       for folder in Self.folders {
-        let targets = parents(of: folder).map { path in
-          laidOver(versions, on: day, default: Target.unassigned) { rule(for: path, in: $0) }
+        let rules = parents(of: folder).map { path in
+          FolderRule(
+            path: path, target: laidOver(versions, on: day, default: Target.unassigned) { rule(for: path, in: $0) })
         }
-        #expect(
-          history.target(folder: folder, on: day) == targets.first { $0 != .unassigned } ?? .unassigned,
-          "\(folder) on \(day)")
+        let expected = rules.first { $0.target != .unassigned }
+        #expect(history.rule(folder: folder, on: day) == expected, "\(folder) on \(day)")
+        #expect(history.target(folder: folder, on: day) == expected?.target ?? .unassigned, "\(folder) on \(day)")
       }
     }
   }
