@@ -14,7 +14,7 @@ struct PinHistory {
     let changes = observations.filter(\.startsOrEndsPin).inOrder()
     pins = zip(changes, changes.dropFirst().map(\.at) + [.max]).compactMap { change, nextChange in
       guard case .pinStarted(let clientID, let projectID) = change.data,
-        let runEnd = coverage.filter({ $0.contains(change.at) }).map(\.end).min()
+        let runEnd = coverage.endOfAppRun(at: change.at)
       else { return nil }
       return Pin(
         observationID: change.id, target: .client(clientID: clientID, projectID: projectID),
@@ -24,6 +24,13 @@ struct PinHistory {
 
   func pin(at moment: Int64) -> Pin? {
     pins.last(atOrBefore: moment, by: \.range.start).flatMap { $0.range.contains(moment) ? $0 : nil }
+  }
+}
+
+extension [TimeRange] {
+  /// The end of the app's run that contains the moment, of several the first; nil when the app was not running.
+  func endOfAppRun(at moment: Int64) -> Int64? {
+    filter { $0.contains(moment) }.map(\.end).min()
   }
 }
 

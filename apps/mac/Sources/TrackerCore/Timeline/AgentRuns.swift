@@ -173,23 +173,9 @@ private struct Sleeps {
   /// In order, without overlaps.
   private let numbered: [(offset: Int, element: Cut)]
 
-  /// A sleep ends at its wake. When the next sleep comes first, or nothing, the wake was lost, and the sleep ends at
-  /// the next presence observation, which can be that next sleep.
   init(presence: [Observation]) {
-    var sleeps: [Cut] = []
-    var next: Observation?
-    var wake: Observation?
-    for observation in presence.reversed() {
-      if observation.data == .systemWoke { wake = observation }
-      if observation.data == .systemSlept {
-        let ending = wake ?? next
-        wake = nil
-        sleeps.append(
-          Cut(start: observation.at, end: ending?.at ?? .max, evidence: [observation, ending].compactMap(\.self)))
-      }
-      next = observation
-    }
-    numbered = Array(sleeps.reversed().enumerated())
+    let cuts = Sleep.all(in: presence).map { Cut(start: $0.range.start, end: $0.range.end, evidence: $0.evidence) }
+    numbered = Array(cuts.enumerated())
   }
 
   func around(_ run: TimeRange) -> [Cut] {
@@ -229,15 +215,6 @@ extension [Observation] {
   fileprivate var identifiers: [String] {
     inOrder().reduce(into: []) { identifiers, observation in
       if identifiers.last != observation.id { identifiers.append(observation.id) }
-    }
-  }
-}
-
-extension TargetSource {
-  fileprivate var evidence: [String] {
-    switch self {
-    case .correction(let id, _), .pin(let id): [id]
-    case .folderRule, .none: []
     }
   }
 }
