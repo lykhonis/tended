@@ -1,6 +1,6 @@
 import TrackerCore
 
-public enum ConfigFileState: String, Sendable, Equatable {
+public enum ConfigFileState: String, Sendable, Equatable, CaseIterable {
   case current, invalid, missing, conflict
 }
 

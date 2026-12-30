@@ -23,8 +23,10 @@ extension Config {
     errors from an earlier edit, which may be unfinished work of the owner: do not edit, and tell the owner. Correct \
     them only when the owner asks for it. When `state` is `current` and `fileInForce` is `false`, the file holds a \
     text that is not in force: do not edit, and tell the owner.
-    2. Read `config.yaml` now, not from memory, because the app writes it too. Keep its text, to put it back if needed.
-    3. Change only the lines the request needs. Keep every other line, comments included. Save the file.
+    2. Read `config.yaml` now, not from memory, because the app writes it too. Keep its text, to put it back if the \
+    edit is refused.
+    3. Change only the lines the request needs. Keep every other line, comments included. Make all changes of \
+    one request in one save.
     4. Get the hash of the saved file with the command below.
     5. Wait 5 seconds, then read `status.yaml` and compare.
 
@@ -47,6 +49,12 @@ extension Config {
     lists, each with `line`, `column`, `path` and `detail`, and go on from step 4. When you cannot, put the \
     earlier text back |
     | `state` is `conflict` | Your edit met a change made in the app | Stop; see below |
+
+    Put the earlier text back only after a refused edit. When an accepted edit was wrong, tell the owner to undo it in \
+    the app.
+
+    In the values of `status.yaml`, a backslash is doubled, and a character that nobody sees is shown as its code, such \
+    as `\\u200B`. In a `path`, `~1` stands for `/` and `~0` for `~`.
 
     A valid edit applies at once and from today. Earlier days keep the values they had, except that `name`, \
     `archived` and the lists of clients and projects count for every day. Undo and another start day are actions of the \
