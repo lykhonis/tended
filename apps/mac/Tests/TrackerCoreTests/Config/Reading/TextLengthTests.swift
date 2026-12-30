@@ -4,14 +4,6 @@ import TrackerCore
 /// Swift takes time that grows with the square of a run of combining marks to hash or compare a text. So every text of a
 /// file is held against its longest length first.
 @Suite struct TextLengthTests {
-  @Test func aLongKeyIsUnknownAndNeverADuplicate() {
-    let long = [Marks.alternating(40), Marks.alternating(40, swapped: true)]
-    #expect(long[0] == long[1])
-    #expect(codes(file(long.map { entry($0, "") })) == [.unknownKey, .unknownKey])
-    let short = [Marks.alternating(4), Marks.alternating(4, swapped: true)]
-    #expect(codes(file(short.map { entry($0, "") })) == [.unknownKey, .duplicateKey])
-  }
-
   @Test func aPathHasAtMost1024Scalars() {
     for path in ["/" + String(repeating: "a", count: 1023), "/" + Marks.alternating(1022)] {
       #expect(codes(file([ignored([path])])) == [])

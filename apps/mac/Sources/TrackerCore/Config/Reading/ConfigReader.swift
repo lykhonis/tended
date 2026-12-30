@@ -154,23 +154,18 @@ struct ConfigReader {
       return nil
     }
     let keysByName = Dictionary(keys.map { ($0.name, $0) }, uniquingKeysWith: { $1 })
-    var seen: Set<String> = []
     var children: [String: ConfigNode] = [:]
     let allowed = keys.map(\.name).joined(separator: ", ")
     let unknown = "Not a key of this map. Allowed: \(allowed)."
     for entry in entries {
       let place = node.place + [entry.key]
-      if entry.isLonger(thanEvery: keys) {
-        report(.unknownKey, place, entry.keyMark, unknown)
-      } else if !seen.insert(entry.key).inserted {
-        report(.duplicateKey, place, entry.keyMark, "This key is already in this map.")
-      } else if let key = keysByName[entry.key] {
+      if !entry.isLonger(thanEvery: keys), let key = keysByName[entry.key] {
         children[key.name] = ConfigNode(value: entry.value, type: key.type, place: place)
       } else {
         report(.unknownKey, place, entry.keyMark, unknown)
       }
     }
-    for key in keys where key.isRequired && !seen.contains(key.name) {
+    for key in keys where key.isRequired && children[key.name] == nil {
       report(.missingKey, node.place + [key.name], mark, "The key `\(key.name)` is required.")
     }
     return ConfigNodeMap(node: node, children: children)

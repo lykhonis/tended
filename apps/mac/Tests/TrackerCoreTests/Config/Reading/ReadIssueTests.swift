@@ -57,9 +57,6 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     WrongFile("a quoted version", "version: \"1\"", .wrongType, 1, 10, "/version"),
     WrongFile("an unknown key", "version: 1\nclient: x", .unknownKey, 2, 1, "/client"),
     WrongFile("a merge key", "version: 1\n<<: x", .unknownKey, 2, 1, "/<<"),
-    WrongFile(
-      "a key twice", "version: 1\nclients:\n  - id: a\n    name: A\nclients: 1", .duplicateKey, 5, 1, "/clients"),
-    WrongFile("version twice", "version: 1\nversion: 1", .duplicateKey, 2, 1, "/version"),
     WrongFile("settings as text", "version: 1\nsettings: none", .wrongType, 2, 11, "/settings"),
     WrongFile("settings left empty", "version: 1\nsettings:", .wrongType, 2, 10, "/settings"),
     WrongFile("clients as a map", "version: 1\nclients:\n  id: a", .wrongType, 3, 3, "/clients"),
@@ -104,7 +101,6 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     .client("currency: EUR", .missingKey, at: "rate"),
     .client("projects: website", .wrongType),
     .client("Rate: 100", .unknownKey, column: 5),
-    .client("name: Again", .duplicateKey, column: 5),
   ])
   func aWrongValueOfAClientIsAnIssue(file: WrongFile) throws {
     try expectOneIssue(file)
