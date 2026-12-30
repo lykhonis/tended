@@ -83,3 +83,25 @@ public struct ConfigDocument: Sendable, Equatable, Codable {
     self.ignoredFolders = ignoredFolders
   }
 }
+
+extension ConfigDocument {
+  public func replacing(
+    settings: GlobalSettings? = nil, clients: [ConfigClient]? = nil, ignoredFolders: [String]? = nil
+  ) -> ConfigDocument {
+    ConfigDocument(
+      settings: settings ?? self.settings, clients: clients ?? self.clients,
+      ignoredFolders: ignoredFolders ?? self.ignoredFolders)
+  }
+}
+
+extension ConfigClient {
+  /// A client with another id is another client, so the id is never replaced.
+  public func replacing(
+    name: String? = nil, archived: Bool? = nil, terms: BillingTerms? = nil, projects: [ConfigProject]? = nil,
+    folders: [ConfigFolder]? = nil
+  ) -> ConfigClient {
+    ConfigClient(
+      id: id, name: name ?? self.name, archived: archived ?? self.archived, terms: terms ?? self.terms,
+      projects: projects ?? self.projects, folders: folders ?? self.folders)
+  }
+}
