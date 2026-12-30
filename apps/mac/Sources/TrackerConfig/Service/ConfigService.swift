@@ -21,6 +21,7 @@ public actor ConfigService {
   private let timeZone: @Sendable () -> TimeZone
   private let wait: @Sendable (Duration) async throws -> Void
   private let onFailure: @Sendable (any Error) -> Void
+  private let onSideWork: @Sendable (ConfigSideWork, Result<Void, any Error>) -> Void
 
   /// What the service shows now.
   public private(set) var overview = ConfigOverview(
@@ -44,6 +45,7 @@ public actor ConfigService {
   /// The first version that this service accepted. The owner is told of no change before it.
   private var firstAccepted: Int?
   private var fileWriteFailed = false
+  private var failedSideFiles: Set<SideFile> = []
 
   private var watching: Task<Void, Never>?
   private var changeCount = 0
@@ -54,12 +56,11 @@ public actor ConfigService {
   private let queue = DispatchSerialQueue(label: "config-service")
   public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-  /// `now` gives milliseconds since 1970 in UTC, and `wait` returns after the given time. `onFailure` gets every error
-  /// that no call throws.
   public init(
     store: any ConfigStoring, files: any ConfigFiles, productName: String, now: @escaping @Sendable () -> Int64,
     timeZone: @escaping @Sendable () -> TimeZone, wait: @escaping @Sendable (Duration) async throws -> Void,
-    onFailure: @escaping @Sendable (any Error) -> Void = ConfigFailureLog.report
+    onFailure: @escaping @Sendable (any Error) -> Void = ConfigFailureLog.report,
+    onSideWork: @escaping @Sendable (ConfigSideWork, Result<Void, any Error>) -> Void = { _, _ in }
   ) {
     self.store = store
     self.files = files
@@ -68,6 +69,7 @@ public actor ConfigService {
     self.timeZone = timeZone
     self.wait = wait
     self.onFailure = onFailure
+    self.onSideWork = onSideWork
   }
 
   deinit {
@@ -77,13 +79,11 @@ public actor ConfigService {
 
   // MARK: Looking at the file
 
-  /// Watches the folder from now on, for as long as the service exists, and returns after the first look. When it throws,
-  /// nothing is watched, and it can be called again.
+  /// When it throws, nothing is watched, and it can be called again.
   public func start() async throws {
     watching?.cancel()
     try files.prepareFolder()
-    write(.schema, Config.jsonSchema())
-    write(.guide, Data(Config.guide(paths: files.paths, productName: productName).utf8))
+    SideFile.allCases.forEach(writeSideFile)
     let changes = try files.changes()
     let watching = Task { [weak self] in
       for await names in changes where Self.concernsConfig(names) {
@@ -93,7 +93,7 @@ public actor ConfigService {
     self.watching = watching
     do {
       try storeStarterText()
-      try await look()
+      try await look(isRestoring: false, givingUp: nil)
     } catch {
       watching.cancel()
       throw error
@@ -105,15 +105,19 @@ public actor ConfigService {
     names.isEmpty || names.contains { $0.lowercased() == ConfigFile.config.rawValue }
   }
 
-  /// Also to be called after a wake. Changes of the folder cause a look by themselves.
+  /// Also to be called after a wake.
   public func look() async throws {
-    try await look(isRestoring: false, givingUp: nil)
+    try await lookAndRetrySideFiles(isRestoring: false, givingUp: nil)
   }
 
-  /// Looks without waiting for a missing file, and puts the text in force in the place of the invalid file that the
-  /// overview shows at the moment of the call. In a conflict it only shows it.
+  /// In a conflict it only shows it.
   public func restoreFile() async throws {
-    try await look(isRestoring: true, givingUp: invalidFileShown)
+    try await lookAndRetrySideFiles(isRestoring: true, givingUp: invalidFileShown)
+  }
+
+  private func lookAndRetrySideFiles(isRestoring: Bool, givingUp: ConfigFileContent?) async throws {
+    defer { failedSideFiles.forEach(writeSideFile) }
+    try await look(isRestoring: isRestoring, givingUp: givingUp)
   }
 
   private func look(isRestoring: Bool, givingUp givenUp: ConfigFileContent?) async throws {
@@ -394,7 +398,7 @@ public actor ConfigService {
     }
     fileWriteFailed = false
     if found.keptHash != found.inForce.sha256 {
-      reporting { try store.setConfigFileHash(found.inForce.sha256) }
+      reporting(.keptHash) { try store.setConfigFileHash(found.inForce.sha256) }
     }
     show(
       FileSituation(
@@ -403,8 +407,17 @@ public actor ConfigService {
     return .written
   }
 
-  private func reporting(_ work: () throws -> Void) {
-    do { try work() } catch { onFailure(error) }
+  @discardableResult
+  private func reporting(_ work: ConfigSideWork, _ body: () throws -> Void) -> Bool {
+    do {
+      try body()
+      onSideWork(work, .success(()))
+      return true
+    } catch {
+      onFailure(error)
+      onSideWork(work, .failure(error))
+      return false
+    }
   }
 
   // MARK: What the service shows
@@ -463,14 +476,43 @@ public actor ConfigService {
 
   private func write(_ status: ConfigStatus) {
     guard status != shownStatus else { return }
-    reporting {
+    reporting(.status) {
       _ = try files.replace(.status, with: status.text(writtenAt: now()), ifStill: nil)
       shownStatus = status
     }
   }
 
-  private func write(_ file: ConfigFile, _ content: Data) {
-    guard files.read(file) != .text(content) else { return }
-    reporting { _ = try files.replace(file, with: content, ifStill: nil) }
+  private enum SideFile: CaseIterable {
+    case schema, guide
+
+    var file: ConfigFile {
+      switch self {
+      case .schema: .schema
+      case .guide: .guide
+      }
+    }
+
+    var work: ConfigSideWork {
+      switch self {
+      case .schema: .schema
+      case .guide: .guide
+      }
+    }
+
+    func content(paths: ConfigPaths, productName: String) -> Data {
+      switch self {
+      case .schema: Config.jsonSchema()
+      case .guide: Data(Config.guide(paths: paths, productName: productName).utf8)
+      }
+    }
+  }
+
+  private func writeSideFile(_ side: SideFile) {
+    let content = side.content(paths: files.paths, productName: productName)
+    let isWritten = reporting(side.work) {
+      guard files.read(side.file) != .text(content) else { return }
+      _ = try files.replace(side.file, with: content, ifStill: nil)
+    }
+    if isWritten { failedSideFiles.remove(side) } else { failedSideFiles.insert(side) }
   }
 }
