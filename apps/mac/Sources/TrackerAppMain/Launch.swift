@@ -60,7 +60,8 @@ struct Launch: Sendable {
     let activity = RecordingActivity()
 
     let reader = SpoolReader(
-      files: SystemSpoolFiles(folder: paths.spool), store: store, watcher: FolderWatcher(folder: paths.spool),
+      files: SystemSpoolFiles(folder: paths.spool, asideFolder: paths.unreadSpool), store: store,
+      watcher: FolderWatcher(folder: paths.spool),
       processExists: ProcessCheck.exists, now: Self.now, untilRetry: { try await Task.sleep(for: .seconds(60)) },
       onStored: activity.stored, report: activity.report)
     let monitor = PresenceMonitor(

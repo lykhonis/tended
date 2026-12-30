@@ -124,7 +124,8 @@ import TrackerStore
       database: try TrackerDatabase(path: root.appending(path: "tracker.sqlite").path(percentEncoded: false)))
     let now: @Sendable () -> Int64 = { Int64(Date.now.timeIntervalSince1970 * 1000) }
     let reader = SpoolReader(
-      files: SystemSpoolFiles(folder: folder), store: store, watcher: FolderWatcher(folder: folder),
+      files: SystemSpoolFiles(folder: folder, asideFolder: root.appending(path: "aside").path(percentEncoded: false)),
+      store: store, watcher: FolderWatcher(folder: folder),
       processExists: { [living] in living.value == $0 }, now: now,
       untilRetry: { try await Task.sleep(for: .seconds(600)) },
       onStored: activity.stored, report: activity.report)

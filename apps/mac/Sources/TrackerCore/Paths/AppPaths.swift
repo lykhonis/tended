@@ -14,6 +14,8 @@ public struct AppPaths: Sendable, Equatable {
   public let database: String
   /// Where the plugin writes what it records.
   public let spool: String
+  /// Where a finished spool file waits for a version of the app that can read all of it.
+  public let unreadSpool: String
   public let configuration: String
   /// The name of the plugin's folder inside the plugin folder of opencode.
   public let pluginFolderName: String
@@ -46,6 +48,7 @@ public struct AppPaths: Sendable, Equatable {
       sandbox.map { "\($0)/app-support" } ?? "\(homeDirectory)/Library/Application Support/\(bundleName)"
     database = "\(applicationSupport)/tracker.sqlite"
     spool = "\(applicationSupport)/spool"
+    unreadSpool = "\(applicationSupport)/unread"
     checkLocation = "\(applicationSupport)/check"
     staging = "\(applicationSupport)/staging"
     configuration =

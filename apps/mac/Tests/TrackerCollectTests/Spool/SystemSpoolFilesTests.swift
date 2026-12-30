@@ -23,7 +23,7 @@ import TrackerCollect
 
   @Test func theFilesOfAnotherUserAreNotListed() throws {
     try bench.write(name, Samples.line("a"))
-    #expect(try SystemSpoolFiles(folder: bench.spool, userID: geteuid() + 1).list().isEmpty)
+    #expect(try SystemSpoolFiles(folder: bench.spool, asideFolder: bench.aside, userID: geteuid() + 1).list().isEmpty)
     #expect(try bench.files.list().count == 1)
   }
 
@@ -65,7 +65,39 @@ import TrackerCollect
     #expect(try bench.names().isEmpty)
   }
 
+  @Test func aFilePutAsideIsTheSameInItsNewPlace() throws {
+    try bench.write(name, Samples.line("a"))
+    let file = try #require(try bench.files.list().first)
+    #expect(!file.isAside)
+    #expect(try !bench.files.putAside(file, ifSizeIs: file.size - 1))
+    #expect(try bench.names() == [name] && bench.asideNames().isEmpty)
+
+    #expect(try bench.files.putAside(file, ifSizeIs: file.size))
+    #expect(try bench.names().isEmpty && bench.asideNames() == [name])
+    #expect(try !bench.files.putAside(file, ifSizeIs: file.size))
+    #expect(try bench.files.list().isEmpty)
+    let aside = try #require(try bench.files.listAside().first)
+    #expect(aside.isAside && aside.inode == file.inode)
+    #expect(try bench.files.read(aside, from: 0, count: 1000) == Samples.line("a"))
+    #expect(try bench.files.delete(aside, ifSizeIs: aside.size))
+    #expect(try bench.asideNames().isEmpty)
+    let permissions = try FileManager.default.attributesOfItem(atPath: bench.aside)[.posixPermissions] as? Int
+    #expect(permissions == 0o700)
+  }
+
+  @Test func aFilePutAsideReplacesNone() throws {
+    try bench.write(name, Samples.line("a"))
+    for file in try bench.files.list() { #expect(try bench.files.putAside(file, ifSizeIs: file.size)) }
+    try bench.write(name, Samples.line("b"))
+    let second = try #require(try bench.files.list().first)
+    #expect(throws: POSIXError(.EEXIST)) { try bench.files.putAside(second, ifSizeIs: second.size) }
+    #expect(try bench.names() == [name])
+    #expect(try Data(contentsOf: URL(filePath: "\(bench.aside)/\(name)")) == Samples.line("a"))
+  }
+
   @Test func aFolderThatIsMissingCannotBeListed() {
-    #expect(throws: (any Error).self) { try SystemSpoolFiles(folder: bench.spool + ".missing").list() }
+    #expect(throws: (any Error).self) {
+      try SystemSpoolFiles(folder: bench.spool + ".missing", asideFolder: bench.aside).list()
+    }
   }
 }

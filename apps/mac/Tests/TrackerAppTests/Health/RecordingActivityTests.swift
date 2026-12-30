@@ -17,7 +17,8 @@ import TrackerCore
 
   @Test func eachSpoolFailureGoesOnlyWithItsOwnSuccess() {
     let works: [SpoolWork] = [
-      .listing, .positions, .reading("one"), .reading("two"), .cleaning("one"), .cleaning("two"), .status,
+      .listing, .listingAside, .positions, .reading("one"), .reading("two"), .cleaning("one"), .cleaning("two"),
+      .status,
     ]
     for work in works { activity.report(work, .failure(SampleError("\(work)"))) }
     for (index, work) in works.enumerated() {
@@ -63,7 +64,8 @@ import TrackerCore
     (RecordingActivity.Source.presence(.storage), RecordingIndicator.notRecording),
     (.presence(.runningTime), .notRecording), (.presence(.wakeTime), .notRecording),
     (.spool(.listing), .notRecording), (.spool(.reading("one.jsonl")), .notRecording),
-    (.spool(.positions), .recording), (.spool(.cleaning("one.jsonl")), .recording), (.spool(.status), .recording),
+    (.spool(.positions), .recording), (.spool(.listingAside), .recording), (.spool(.cleaning("one.jsonl")), .recording),
+    (.spool(.status), .recording),
     (.reader, .notRecording), (.monitor, .notRecording), (.presence(.pauses), .recording),
   ])
   func whatIsNotStoredShowsInTheMenuBar(source: RecordingActivity.Source, indicator: RecordingIndicator) async {

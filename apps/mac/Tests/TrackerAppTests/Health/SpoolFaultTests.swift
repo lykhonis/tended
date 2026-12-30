@@ -58,7 +58,9 @@ import TrackerCore
     }
     store.faults.withLock { $0 = faults }
     let files = FaultyFiles(
-      files: SystemSpoolFiles(folder: folder.path(percentEncoded: false)), faults: faults)
+      files: SystemSpoolFiles(
+        folder: folder.path(percentEncoded: false), asideFolder: "\(folder.path(percentEncoded: false)).aside"),
+      faults: faults)
     try await reader(files, store, passes, isAlive: isAlive).run()
     if let error = passes.error { throw error }
   }
@@ -72,7 +74,10 @@ import TrackerCore
     faults.arm(fault)
     let store = FaultyStore()
     store.faults.withLock { $0 = faults }
-    let files = FaultyFiles(files: SystemSpoolFiles(folder: folder.path(percentEncoded: false)), faults: faults)
+    let files = FaultyFiles(
+      files: SystemSpoolFiles(
+        folder: folder.path(percentEncoded: false), asideFolder: "\(folder.path(percentEncoded: false)).aside"),
+      faults: faults)
     let (retries, retry) = AsyncStream.makeStream(of: Void.self)
     let reader = reader(files, store, NoChanges(), isAlive: false) { for await _ in retries { return } }
     let reading = Task { try await reader.run() }
@@ -97,7 +102,10 @@ import TrackerCore
     defer { try? FileManager.default.removeItem(at: folder) }
     try Data((Self.line + "\n").utf8).write(to: folder.appending(path: Self.name))
     let faults = Faults()
-    let files = FaultyFiles(files: SystemSpoolFiles(folder: folder.path(percentEncoded: false)), faults: faults)
+    let files = FaultyFiles(
+      files: SystemSpoolFiles(
+        folder: folder.path(percentEncoded: false), asideFolder: "\(folder.path(percentEncoded: false)).aside"),
+      faults: faults)
     let reader = reader(files, FaultyStore(), NoChanges(), isAlive: true)
     for fault in [Fault.listing, .reading] {
       faults.arm(fault)
@@ -190,6 +198,7 @@ struct FaultyFiles: SpoolFiles {
     try faults.check(.listing)
     return try files.list()
   }
+  func listAside() throws -> [SpoolFile] { try files.listAside() }
   func read(_ file: SpoolFile, from offset: Int64, count: Int) throws -> Data? {
     try faults.check(.reading)
     return try files.read(file, from: offset, count: count)
@@ -198,6 +207,7 @@ struct FaultyFiles: SpoolFiles {
     try faults.check(.deleting)
     return try files.delete(file, ifSizeIs: size)
   }
+  func putAside(_ file: SpoolFile, ifSizeIs size: Int64) throws -> Bool { try files.putAside(file, ifSizeIs: size) }
 }
 
 private final class FaultyStore: ObservationStoring {

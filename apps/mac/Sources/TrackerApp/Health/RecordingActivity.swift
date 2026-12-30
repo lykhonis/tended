@@ -15,7 +15,7 @@ public final class RecordingActivity: Sendable {
       switch self {
       case .spool(.listing), .spool(.reading), .reader, .monitor: true
       case .presence(.storage), .presence(.runningTime), .presence(.wakeTime): true
-      case .spool(.positions), .spool(.cleaning), .spool(.status), .presence(.pauses): false
+      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status), .presence(.pauses): false
       }
     }
   }
@@ -58,6 +58,7 @@ public final class RecordingActivity: Sendable {
     let text =
       switch source {
       case .spool(.positions), .spool(.cleaning): "opencode activity that is already stored could not be cleaned up."
+      case .spool(.listingAside): "opencode activity that waits for a newer version of the app could not be read."
       case .spool(.status): "The state of the opencode activity could not be read."
       case .spool(.listing), .spool(.reading), .reader: "opencode activity could not be stored."
       case .presence(.storage), .monitor: "Your presence could not be stored."
