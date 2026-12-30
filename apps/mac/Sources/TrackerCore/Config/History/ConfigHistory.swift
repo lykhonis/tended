@@ -84,12 +84,16 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
   /// they are left out too. The same history when there is no change.
   public func withoutLatestChange() -> ConfigHistory {
     guard let latest = latestChange?.version.version else { return self }
-    return replacing { $0.version >= latest ? $0.with(undone: true) : $0 }
+    return undoing(from: latest)
   }
 
   /// The history after an undo of that version alone.
   func undoing(version: Int) -> ConfigHistory {
     replacing { $0.version == version ? $0.with(undone: true) : $0 }
+  }
+
+  func undoing(from version: Int) -> ConfigHistory {
+    replacing { $0.version >= version ? $0.with(undone: true) : $0 }
   }
 
   private func replacing(_ change: (ConfigVersion) -> ConfigVersion) -> ConfigHistory {
