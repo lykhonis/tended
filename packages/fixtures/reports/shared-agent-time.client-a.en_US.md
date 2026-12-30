@@ -4,16 +4,16 @@ Period: Jan 5, 2026 to Jan 5, 2026
 
 | Day | Project | Time | Hours | Rate per hour | Amount |
 | --- | --- | --- | ---: | ---: | ---: |
-| Jan 5, 2026 | — | Agent hours | 0.10 | EUR 33.3333 | EUR 3.33 |
-| Jan 5, 2026 | App | Agent hours | 0.30 | EUR 33.3333 | EUR 10.00 |
-| Jan 5, 2026 | Website | Agent hours | 0.80 | EUR 33.3333 | EUR 26.67 |
+| Jan 5, 2026 | — | Agent hours | 0.06 | EUR 33.3333 | EUR 2.00 |
+| Jan 5, 2026 | App | Agent hours | 0.22 | EUR 33.3333 | EUR 7.33 |
+| Jan 5, 2026 | Website | Agent hours | 0.72 | EUR 33.3333 | EUR 24.00 |
 
 ## Total
 
 | Time | Hours | Amount |
 | --- | ---: | ---: |
-| Agent hours | 1.20 | EUR 40.00 |
-| Total amount | | EUR 40.00 |
+| Agent hours | 1.00 | EUR 33.33 |
+| Total amount | | EUR 33.33 |
 
 ## Sessions
 

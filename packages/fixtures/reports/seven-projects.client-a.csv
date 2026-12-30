@@ -1,0 +1,11 @@
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-05,Project 1,agent,0.04,100.00,EUR,4.00,Release notes
+line,2026-01-05,Project 2,agent,0.04,100.00,EUR,4.00,Price list
+line,2026-01-05,Project 3,agent,0.03,100.00,EUR,3.00,Login form
+line,2026-01-05,Project 4,agent,0.04,100.00,EUR,4.00,Search field
+line,2026-01-05,Project 5,agent,0.03,100.00,EUR,3.00,Start page
+line,2026-01-05,Project 6,agent,0.04,100.00,EUR,4.00,Month report
+line,2026-01-05,Project 7,agent,0.03,100.00,EUR,3.00,Tax tables
+total_hours,,,agent,0.25,,,,
+total_amount,,,agent,,,EUR,25.00,
+total_amount,,,,,,EUR,25.00,

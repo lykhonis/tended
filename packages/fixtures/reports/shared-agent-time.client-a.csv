@@ -1,7 +1,7 @@
 record,day,project,kind,hours,rate,currency,amount,sessions
-line,2026-01-05,,agent,0.10,33.3333,EUR,3.33,Price list
-line,2026-01-05,App,agent,0.30,33.3333,EUR,10.00,Login
-line,2026-01-05,Website,agent,0.80,33.3333,EUR,26.67,Start page
-total_hours,,,agent,1.20,,,,
-total_amount,,,agent,,,EUR,40.00,
-total_amount,,,,,,EUR,40.00,
+line,2026-01-05,,agent,0.06,33.3333,EUR,2.00,Price list
+line,2026-01-05,App,agent,0.22,33.3333,EUR,7.33,Login
+line,2026-01-05,Website,agent,0.72,33.3333,EUR,24.00,Start page
+total_hours,,,agent,1.00,,,,
+total_amount,,,agent,,,EUR,33.33,
+total_amount,,,,,,EUR,33.33,

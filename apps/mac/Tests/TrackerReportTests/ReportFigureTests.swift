@@ -111,7 +111,7 @@ import TrackerTestSupport
       agentSeconds: 0, estimatedAttentionSeconds: 0, estimatedAgentSeconds: 0, attentionHours: 0, agentHours: 0,
       attentionAmount: money("0"), agentAmount: money("0"), rows: [], sessionTitles: ["Short"], segments: [])
     let report = SampleReport.report([nothing])
-    #expect(report.total?.amounts == [money("0")])
+    #expect(report.total?.amounts == [])
     #expect(try csv(report).header == ["record", "day", "project", "kind", "hours", "sessions"])
     #expect(try csv(report).records.isEmpty)
   }
@@ -193,38 +193,53 @@ import TrackerTestSupport
     #expect(try csv(report).records.isEmpty)
   }
 
-  @Test(arguments: [
-    (1, 0, 0, 0, ["unassigned"]), (0, 1, 0, 0, ["unassigned"]), (0, 0, 1, 0, ["estimated"]),
-    (0, 0, 0, 1, ["estimated"]), (3661, 0, 0, 7200, ["unassigned", "estimated"]), (0, 0, 0, 0, []),
-  ])
+  @Test(
+    arguments: [
+      (1, 0, 0, 0, [.unassigned]), (0, 1, 0, 0, [.unassigned]), (0, 0, 1, 0, [.estimated]), (0, 0, 0, 1, [.estimated]),
+      (3661, 0, 0, 7200, [.unassigned, .estimated]), (0, 0, 0, 0, []),
+    ] as [(Int, Int, Int, Int, [ReportWarning.Subject])])
   func aWarningKeepsAttentionAndAgentApart(
-    attention: Int, agent: Int, estimatedAttention: Int, estimatedAgent: Int, subjects: [String]
-  ) throws {
+    attention: Int, agent: Int, estimatedAttention: Int, estimatedAgent: Int, subjects: [ReportWarning.Subject]
+  ) {
     let line = SampleReport.line(
       [row(.attention, "1")], estimatedAttention: estimatedAttention, estimatedAgent: estimatedAgent)
-    let report = SampleReport.report(
-      [line], unassigned: UnassignedTime(attentionSeconds: attention, agentSeconds: agent))
-    let expected = ["unassigned": [attention, agent], "estimated": [estimatedAttention, estimatedAgent]]
-    let table = try csv(report)
-    for subject in ["unassigned", "estimated"] {
-      let records = table.records(subject)
-      #expect(records.map { $0["kind"] } == (subjects.contains(subject) ? ["attention", "agent"] : []))
-      #expect(records.map { $0["seconds"].flatMap { Int($0) } } == (records.isEmpty ? [] : expected[subject]))
+    let warnings = SampleReport.report(
+      [line], unassigned: UnassignedTime(attentionSeconds: attention, agentSeconds: agent)
+    ).warnings
+    #expect(warnings.map(\.subject) == subjects)
+    for warning in warnings {
+      let expected =
+        warning.subject == .unassigned ? [attention, agent] : [estimatedAttention, estimatedAgent]
+      #expect([warning.attentionSeconds, warning.agentSeconds] == expected)
     }
-    #expect(table.header.contains("seconds") == !subjects.isEmpty)
+  }
 
-    let parsed = try markdown(report)
-    #expect(parsed.headings.contains("Warning") == !subjects.isEmpty)
-    let shown = parsed.tables.dropFirst(2).first?.dropFirst().map { cells in
-      cells[1...].map { $0.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 } }
+  /// The owner sees them in the app. The figures are 3661, 93600, 4242 and 5353 s, in every form they could be shown in.
+  @Test(arguments: [ReportFormat.csv, .markdown(Locale(identifier: "en_US")), .markdown(Locale(identifier: "de_DE"))])
+  func theFileSaysNothingOfWhatIsForTheOwner(format: ReportFormat) {
+    let rows = [row(.attention, "1", rate("80"), money("80")), row(.agent, "2", rate("80"), money("160"))]
+    let report = SampleReport.report(
+      [SampleReport.line(rows, estimatedAttention: 4242, estimatedAgent: 5353, titles: ["Shown"])],
+      unassigned: UnassignedTime(attentionSeconds: 3661, agentSeconds: 93_600),
+      withheld: ["Left out", "Other work"])
+    #expect(report.warnings.map(\.subject) == [.unassigned, .estimated])
+    let file = ReportRenderer.render(report, format: format)
+    #expect(
+      file == ReportRenderer.render(SampleReport.report([SampleReport.line(rows, titles: ["Shown"])]), format: format))
+    let text = String(decoding: file, as: UTF8.self)
+    #expect(text.contains("Shown"))
+    for hidden in [
+      "Warning", "nassigned", "stimated", "seconds", "3661", "93600", "4242", "5353", "1:01:01", "26:00:00", "1:10:42",
+      "1:29:13", "Left out", "Other work",
+    ] {
+      #expect(!text.contains(hidden), "\(hidden)")
     }
-    #expect(shown ?? [] == subjects.compactMap { expected[$0] })
   }
 
   @Test(arguments: [ReportFormat.csv, .markdown(Locale(identifier: "en_US"))])
   func whatALineWasBuiltFromIsNotShown(format: ReportFormat) {
     let text = String(decoding: ReportRenderer.render(SampleReport.twoWeeks, format: format), as: UTF8.self)
-    for hidden in ["secret", "client-a", "17676", "86111", "86222", "86333", "23:5"] {
+    for hidden in ["secret", "client-a", "17676", "86111", "86222", "86333", "23:5", "Withheld"] {
       #expect(!text.contains(hidden), "\(hidden)")
     }
   }

@@ -13,7 +13,7 @@ struct MarkdownReport {
 
   var text: String {
     let shown = report.lines.contains { !$0.rows.isEmpty } ? [lines] + total + sessions : ["No time in this period."]
-    return (heading + shown + warning).joined(separator: "\n\n") + "\n"
+    return (heading + shown).joined(separator: "\n\n") + "\n"
   }
 
   private var heading: [String] {
@@ -65,21 +65,6 @@ struct MarkdownReport {
       }
   }
 
-  private var warning: [String] {
-    guard !report.warnings.isEmpty else { return [] }
-    return [
-      "## Warning",
-      MarkdownText.table(
-        ["Time", "Attention (h:mm:ss)", "Agent (h:mm:ss)"], firstFigure: 1,
-        report.warnings.map { warning in
-          [
-            Self.label(warning.subject), figures.duration(seconds: warning.attentionSeconds),
-            figures.duration(seconds: warning.agentSeconds),
-          ]
-        }),
-    ]
-  }
-
   private func amount(_ money: Money) -> String { figures.money(money.amount, currency: money.currency) }
 
   /// Amounts of two currencies stand beside each other.
@@ -92,13 +77,6 @@ struct MarkdownReport {
     case .attention: "Attention hours"
     case .agent: "Agent hours"
     case .merged: "Attention and agent hours"
-    }
-  }
-
-  private static func label(_ subject: ReportWarning.Subject) -> String {
-    switch subject {
-    case .unassigned: "Not assigned to any client, not in this report"
-    case .estimated: "Estimated, in this report"
     }
   }
 }

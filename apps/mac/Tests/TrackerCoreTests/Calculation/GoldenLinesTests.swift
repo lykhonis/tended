@@ -19,7 +19,8 @@ import TrackerTestSupport
 /// - `session-range`, the turn given to B: present to 09:02 and a wait of 10 min, 12 min = 2 steps = 0.2 h. The agent has
 ///   1.7 - 0.2 = 1.5 h. 0.2 × 80 = 16 and 1.5 × 80 = 120 EUR.
 /// The next prompt at 11:00 is A's: present 2 min, a wait of 10, and the agent for the last 8 of its 20 min. The total of
-/// 20 min goes up to 30, attention of 12 up to 15, the agent has 15. 0.25 × 90 = 22.50 EUR each.
+/// 20 min goes up to 30, attention of 12 up to 15, the agent has 15. 0.25 × 90 = 22.50 EUR each. The one session worked
+/// for both clients, so its title is on no line.
 ///
 /// `across-midnight`: 6 January in Berlin, from 23:00 to 23:00 in UTC. Client A, 120 EUR, agent 45.50 EUR, merged, step 15
 /// nearest. A pin on the website from the evening before to 00:20 local time gives 20 min of attention, then a wait of 10
@@ -40,22 +41,67 @@ import TrackerTestSupport
 /// to 75: 1 and 0.25 h, 100 + 12.50 = 112.50 EUR. 7 January at 110 and 60 USD: attention 60 min, total 100, up to 105:
 /// 1 and 0.75 h, 110 + 45 = 155 USD.
 ///
+/// `seven-projects`: client A, 100 EUR, step 15 up. One agent minute of 7 projects at once, up to 15 = 0.25 h. The shares
+/// have 8571 ms (p1, p3, p5, p7) and 8572 ms (p2, p4, p6), so 3.571 and 3.572 of the 25 hundredths. 7 × 3 = 21, and the 4
+/// left go to p2, p4, p6 and p1. 4 × 0.04 + 3 × 0.03 = 0.25 h = 25 EUR.
+///
 /// `shared-agent-time`: client A, agent 33.3333 EUR, step 6 up. The website runs 09:00 to 10:00, the app 09:20 to 09:50, and
-/// a session without a project 09:30 to 09:40. The website has 20 + 5 + 3.33 + 5 + 10 min = 2600 s, up to 48 min = 0.8 h
-/// = 26.66664, so 26.67 EUR. The app has 5 + 3.33 + 5 min = 800 s, up to 18 = 0.3 h = 9.99999, so 10.00 EUR. The third has
-/// 3.33 min = 200 s, up to 6 = 0.1 h = 3.33 EUR. Together 3600 s. Client B, without a rate, was pinned for the same hour.
+/// a session without a project 09:30 to 09:40. The website has 20 + 5 + 3.33 + 5 + 10 min = 2600 s, the app 5 + 3.33 + 5
+/// min = 800 s and the third 3.33 min = 200 s. Together 3600 s = 1 h, a multiple of 6 min already. Of its hundredths the
+/// third has 5.56, the app 22.22 and the website 72.22. 5 + 22 + 72 = 99, and the one left goes to the third, which lost
+/// most. 0.06 × 33.3333 = 1.999998, 0.22 × 33.3333 = 7.333326 and 0.72 × 33.3333 = 23.999976, so 2.00, 7.33 and 24.00
+/// EUR. Client B, without a rate, was pinned for the same hour.
+///
+/// `three-lines`: client A, 100 EUR, agent 40 EUR, step 15 up. Pinned 09:00 to 09:50 without a project and to 10:10 on the
+/// app: 50 and 20 min of attention. The app's agent runs 10:30 to 11:00 and the website's to 11:12: 30 and 12 min. 112 min
+/// go up to 120 = 2 h, and the 70 of attention up to 75 = 1.25 h, so the agent has 0.75 h. Attention 50 to 20: 89.29 and
+/// 35.71 hundredths, 89 and 35, and the one left goes to the app: 0.89 and 0.36 h = 89 and 36 EUR. Agent 30 to 12: 53.57
+/// and 21.43, 53 and 21, and the one left goes to the app: 0.54 and 0.21 h = 21.60 and 8.40 EUR.
 @Suite struct GoldenLinesTests {
   private static let days = [
-    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "shared-agent-time",
-    "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "seven-projects",
+    "shared-agent-time", "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "three-lines",
   ]
 
   private func read<Value: Decodable>(_ type: Value.Type, _ path: String) throws -> Value {
     try JSONDecoder().decode(type, from: Data(contentsOf: Fixtures.url(path)))
   }
 
-  private func lines(_ day: String) throws -> [ReportLine] {
-    Calculation.run(try read(CalculationInput.self, "days/\(day).json")).lines
+  private func result(_ day: String) throws -> CalculationResult {
+    Calculation.run(try read(CalculationInput.self, "days/\(day).json"))
+  }
+
+  private func lines(_ day: String) throws -> [ReportLine] { try result(day).lines }
+
+  /// Milliseconds on the clock, a segment of several projects given to each by its share, to two decimals.
+  private func clock(_ day: String) throws -> [String: Decimal] {
+    let exact = try result(day).clock.reduce(into: [String: Decimal]()) { times, segment in
+      for part in segment.projectShares {
+        times["\(part.projectID ?? "-") \(segment.category)", default: 0] +=
+          Decimal(segment.range.end - segment.range.start) * part.share
+      }
+    }
+    return exact.mapValues { exact in
+      var (exact, rounded) = (exact, Decimal())
+      NSDecimalRound(&rounded, &exact, 2, .plain)
+      return rounded
+    }
+  }
+
+  /// A seventh of 60000 ms is 8571.43.
+  @Test func sevenProjectsShareOneAgentMinute() throws {
+    let projects = (1...7).map { ("p\($0) agent", decimal("8571.43")) }
+    #expect(try clock("seven-projects") == Dictionary(uniqueKeysWithValues: projects))
+  }
+
+  @Test func threeLinesHaveTheTimesOfTheirDay() throws {
+    let minute = Decimal(60_000)
+    #expect(
+      try clock("three-lines") == [
+        "- attention": 50 * minute, "app attention": 20 * minute, "app agent": 30 * minute,
+        "website agent": 12 * minute,
+      ])
   }
 
   @Test(arguments: days)
@@ -89,6 +135,14 @@ import TrackerTestSupport
     #expect(totals.map(\.clientID) == ["client-a", "client-b"])
     #expect(totals.map { $0.attentionHours + $0.agentHours } == [decimal("0.5"), decimal("1.7")])
     #expect(totals.map(\.amounts) == [[money("45")], [money(amount)]])
+  }
+
+  @Test(arguments: ["pinned", "time-range", "session-range"])
+  func theSessionOfASharedRepositoryIsListedWithBothClients(form: String) throws {
+    #expect(
+      try result("shared-repository-\(form)").sharedSessions == [
+        SharedSession(sessionID: "ses-shared", title: "Shared library", clientIDs: ["client-a", "client-b"])
+      ])
   }
 
   /// 1.25 + 1.75 = 3 h, of which 1 + 1 attention and 0.25 + 0.75 agent.

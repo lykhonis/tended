@@ -44,11 +44,13 @@ public struct ReportService: Sendable {
     let result = Calculation.run(input)
     // A change of the time zone can put a part of another day between two of the period.
     let lines = result.lines.filter { $0.clientID == clientID && Self.isDay($0.day, from: startDay, to: endDay) }
+    let unassigned = result.unassigned.filter { Self.isDay($0.day, from: startDay, to: endDay) }
     return ClientReport(
       clientID: clientID,
       content: ReportInput(
         clientName: client.name, startDay: startDay, endDay: endDay, lines: lines,
-        total: Billing.totals(lines: lines).first, unassigned: result.unassigned,
+        total: Billing.totals(lines: lines).first, unassigned: UnassignedTime.total(unassigned),
+        withheldTitles: Self.withheldTitles(result.sharedSessions, clientID: clientID),
         projectNames: Dictionary(client.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 })))
   }
 
@@ -67,6 +69,13 @@ public struct ReportService: Sendable {
       let after = report.content.lines.filter { Self.isDay($0.day, from: snapshot.startDay, to: snapshot.endDay) }
       return SnapshotComparison(snapshot: snapshot, differences: Billing.differences(before: before, after: after))
     }
+  }
+
+  /// Each title once.
+  private static func withheldTitles(_ shared: [SharedSession], clientID: String) -> [String] {
+    var known: Set<String> = []
+    return shared.filter { $0.clientIDs.contains(clientID) }.compactMap(\.title)
+      .filter { known.insert($0).inserted }
   }
 
   /// Both ends are part of the period.

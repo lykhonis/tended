@@ -1,7 +1,7 @@
 import Foundation
 
-/// The client's rounding of a time. A time stays in whole milliseconds, before and after; hours and amounts are made
-/// from the rounded one, each in one step.
+/// The client's rounding of a time in whole milliseconds, and what is made of it: hours of the rounded time, and an
+/// amount of the hours that a report shows.
 struct Rounding {
   private static let hour: Int64 = 3_600_000
   private static let minute: Int64 = 60_000
@@ -18,17 +18,15 @@ struct Rounding {
     }
   }
 
-  /// An hour figure that has no end, such as that of 5 minutes, has 10 decimals, so that adding figures stays exact.
+  /// Two decimals. Those of a step that is no multiple of 3 minutes, such as 5, are not exact.
   static func hours(_ milliseconds: Int64) -> Decimal {
-    (Decimal(milliseconds) / Decimal(hour)).rounded(toDecimals: 10)
+    (Decimal(milliseconds) / Decimal(hour)).rounded(toDecimals: 2)
   }
 
   /// nil for a currency without a known smallest unit, which the configuration refuses.
-  static func amount(_ milliseconds: Int64, at rate: Rate) -> Money? {
+  static func amount(_ hours: Decimal, at rate: Rate) -> Money? {
     Money.fractionDigits(currency: rate.currency).map { decimals in
-      // Multiplied first: the hours themselves can have no end.
-      let exact = Decimal(milliseconds) * rate.perHour / Decimal(hour)
-      return Money(amount: exact.rounded(toDecimals: decimals), currency: rate.currency)
+      Money(amount: (hours * rate.perHour).rounded(toDecimals: decimals), currency: rate.currency)
     }
   }
 

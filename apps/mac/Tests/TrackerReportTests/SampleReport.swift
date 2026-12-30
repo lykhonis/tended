@@ -44,11 +44,12 @@ enum SampleReport {
 
   static func report(
     client: String = "Client A", from start: LocalDay = "2026-01-05", to end: LocalDay = "2026-01-05",
-    _ lines: [ReportLine], unassigned: UnassignedTime = noTime, projects: [String: String] = [:]
+    _ lines: [ReportLine], unassigned: UnassignedTime = noTime, withheld: [String] = [],
+    projects: [String: String] = [:]
   ) -> ReportInput {
     ReportInput(
       clientName: client, startDay: start, endDay: end, lines: lines, total: Billing.totals(lines: lines).first,
-      unassigned: unassigned, projectNames: projects)
+      unassigned: unassigned, withheldTitles: withheld, projectNames: projects)
   }
 
   /// 10.5 × 120 = 1260 and 1.75 × 120 = 210, together 12.25 h and 1470. 0.25 × 45.5025 = 11.375625, so 11.38.
@@ -65,5 +66,6 @@ enum SampleReport {
         estimatedAttention: 300,
         estimatedAgent: 59, titles: ["=SUM(A1:A9)", "1. Start page"]),
     ],
-    unassigned: UnassignedTime(attentionSeconds: 3661, agentSeconds: 93_600), projects: ["shop": "Shop, new"])
+    unassigned: UnassignedTime(attentionSeconds: 3661, agentSeconds: 93_600), withheld: ["Withheld title"],
+    projects: ["shop": "Shop, new"])
 }

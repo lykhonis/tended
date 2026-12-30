@@ -1,0 +1,10 @@
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-05,,attention,0.89,100.00,EUR,89.00,
+line,2026-01-05,App,attention,0.36,100.00,EUR,36.00,Login form
+line,2026-01-05,App,agent,0.54,40.00,EUR,21.60,Login form
+line,2026-01-05,Website,agent,0.21,40.00,EUR,8.40,Start page
+total_hours,,,attention,1.25,,,,
+total_amount,,,attention,,,EUR,125.00,
+total_hours,,,agent,0.75,,,,
+total_amount,,,agent,,,EUR,30.00,
+total_amount,,,,,,EUR,155.00,

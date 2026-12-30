@@ -36,8 +36,8 @@ import TrackerCore
       for (counted, time) in seconds { #expect(counted == time / (1000 * SlotBilling.parts)) }
 
       let terms = count.terms(key.client, key.day)
-      #expect(fourDecimals(line.attentionHours) == expected.attentionHours)
-      #expect(abs(fourDecimals(line.agentHours) - expected.agentHours) <= 1)
+      #expect(try hundredths(line.attentionHours) == expected.attentionHours)
+      #expect(try hundredths(line.agentHours) == expected.agentHours)
       #expect(try line.attentionAmount.map(minor) == expected.attentionMinor)
       #expect(try line.agentAmount.map(minor) == expected.agentMinor)
       #expect(line.attentionAmount?.currency == terms.rate?.currency)
@@ -45,9 +45,11 @@ import TrackerCore
       try check(rows: line.rows, of: line, expected, terms)
     }
 
-    let slotTotal = count.unassigned
-    #expect(result.unassigned.attentionSeconds == slotTotal.attention / 1000)
-    #expect(result.unassigned.agentSeconds == slotTotal.agent / 1000)
+    let unassigned = count.unassigned.sorted { $0.key < $1.key }.map { day, time in
+      UnassignedDay(
+        day: day, time: UnassignedTime(attentionSeconds: time.attention / 1000, agentSeconds: time.agent / 1000))
+    }
+    #expect(result.unassigned == unassigned)
     try check(totals: Billing.totals(lines: result.lines), of: keys, count)
   }
 
@@ -67,7 +69,7 @@ import TrackerCore
         #expect(try row.amount.map(minor) == (isAttention ? expected.attentionMinor : expected.agentMinor))
       }
     case .merged:
-      #expect(rows.map(\.kind) == (expected.attentionHours + expected.agentHours > 0 ? [.merged] : []))
+      #expect(rows.map(\.kind) == (expected.hasRow ? [.merged] : []))
       for row in rows {
         #expect(row.rate == (terms.rate == terms.agentRate ? terms.rate : nil))
         let added = expected.attentionMinor.flatMap { one in expected.agentMinor.map { one + $0 } }
@@ -85,7 +87,7 @@ import TrackerCore
         let line = count.line(key)
         estimated.attention += line.time.estimatedAttention / (1000 * SlotBilling.parts)
         estimated.agent += line.time.estimatedAgent / (1000 * SlotBilling.parts)
-        guard let rate = count.terms(key.client, key.day).rate else { continue }
+        guard line.hasRow, let rate = count.terms(key.client, key.day).rate else { continue }
         amounts[rate.currency, default: 0] += (line.attentionMinor ?? 0) + (line.agentMinor ?? 0)
       }
       #expect(total.estimatedAttentionSeconds == estimated.attention)
@@ -163,6 +165,70 @@ import TrackerCore
     return attention.filter { $0.target == target }.compactMap(\.sessionID)
   }
 
+  /// Every client that a run, attention or a prompt in the range was for, by top-level session. With the first prompt
+  /// also the one the session was for until then, unless it was certainly new and unused.
+  private func clients(_ day: AttentionDay, in range: TimeRange) -> [String: Set<String>] {
+    let topLevelIDs = Dictionary(uniqueKeysWithValues: day.sessions.map { ($0.id, $0.topLevelID) })
+    let runs = day.runs.filter { $0.range.start < range.end && range.start < $0.range.end }
+      .map { ($0.sessionID, $0.target) }
+    let attention = day.attention(in: range).compactMap { segment in segment.sessionID.map { ($0, segment.target) } }
+    let prompts = day.observations.compactMap { observation -> (String, Target)? in
+      guard observation.data.kind == .promptSent, let id = observation.sessionID, topLevelIDs[id] == id,
+        range.start <= observation.at, observation.at < range.end, observation.at <= day.now
+      else { return nil }
+      return (id, day.targets.decision(sessionID: id, at: observation.at).target)
+    }
+    let before = day.sessions.compactMap { session -> (String, Target)? in
+      let prompts = day.observations.filter { $0.data.kind == .promptSent && $0.sessionID == session.id }
+      guard session.topLevelID == session.id, let first = prompts.map(\.at).min(), session.firstSeenAt < first,
+        range.start <= first, first < range.end, first <= day.now, !isNewAndUnused(session, at: first, day)
+      else { return nil }
+      return (session.id, day.targets.decision(sessionID: session.id, at: session.firstSeenAt).target)
+    }
+    return (runs + attention + prompts + before).reduce(into: [:]) { clients, use in
+      guard case .client(let clientID, _) = use.1 else { return }
+      clients[topLevelIDs[use.0] ?? use.0, default: []].insert(clientID)
+    }
+  }
+
+  /// These sessions are seen once or twice: all at once, or first without a title.
+  private func isNewAndUnused(_ session: SessionInfo, at prompt: Int64, _ day: AttentionDay) -> Bool {
+    let family = Set(day.sessions.filter { $0.topLevelID == session.id }.map(\.id))
+    let work: Set<ObservationKind> = [.runStarted, .runAlive, .runEnded, .responseFinished]
+    let isUsed = day.observations.contains {
+      $0.at < prompt && work.contains($0.data.kind) && family.contains($0.sessionID ?? "")
+    }
+    let seen = day.observations.compactMap { observation -> (at: Int64, facts: SessionFacts)? in
+      guard observation.sessionID == session.id, case .sessionSeen(let facts) = observation.data else { return nil }
+      return (observation.at, facts)
+    }
+    guard !isUsed, let named = seen.first(where: { $0.facts.title != nil }), named.at > prompt,
+      let unnamed = seen.first(where: { $0.facts.title == nil && $0.facts.createdAt != nil })
+    else { return !isUsed && seen.allSatisfy { $0.facts.title == nil } }
+    return named.facts.createdAt == nil || unnamed.at >= prompt
+  }
+
+  @Test(arguments: seeds)
+  func noLineHasTheTitleOfASessionOfTwoClients(seed: UInt64) {
+    var random = RandomBilling(seed: seed)
+    let day = random.day()
+    let topLevelIDs = Dictionary(uniqueKeysWithValues: day.sessions.map { ($0.id, $0.topLevelID) })
+    for range in [whole, random.range()] {
+      let result = result(day, range)
+      let shared = clients(day, in: range).filter { $0.value.count > 1 }
+      let listed = day.sessions.filter { shared[$0.id] != nil }.map {
+        SharedSession(sessionID: $0.id, title: $0.title, clientIDs: (shared[$0.id] ?? []).sorted())
+      }
+      #expect(result.sharedSessions == listed)
+      for line in result.lines {
+        let used = line.segments.flatMap(\.projectShares).filter { $0.projectID == line.projectID }
+          .flatMap(\.sessionIDs).compactMap { topLevelIDs[$0] }
+        let titles = Set(used).filter { shared[$0] == nil }.map(RandomBilling.title)
+        #expect(line.sessionTitles.sorted() == titles.sorted())
+      }
+    }
+  }
+
   @Test(arguments: seeds)
   func theOrderOfTheInputDoesNotMatter(seed: UInt64) {
     var random = RandomBilling(seed: seed)
@@ -195,16 +261,14 @@ import TrackerCore
       #expect(loaded.agentRuns == part.agentRuns)
       #expect(loaded.lines == part.lines)
       #expect(loaded.unassigned == part.unassigned)
+      #expect(loaded.sharedSessions == part.sharedSessions)
       #expect(loaded.sessions.map(\.id) == part.sessions.map(\.id))
     }
   }
 
-  /// Rounded to four decimals, halves up.
-  private func fourDecimals(_ hours: Decimal) -> Int {
-    var value = hours * 10_000
-    var rounded = Decimal()
-    NSDecimalRound(&rounded, &value, 0, .plain)
-    return SlotBilling.whole(rounded)
+  /// Fails when the hours have more than two decimals.
+  private func hundredths(_ hours: Decimal) throws -> Int {
+    try #require(Int((hours * 100).description))
   }
 
   /// Fails when an amount is not whole in the smallest unit of its currency.

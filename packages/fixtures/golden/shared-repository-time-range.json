@@ -44,9 +44,7 @@
         }
       }
     ],
-    "sessionTitles": [
-      "Shared library"
-    ],
+    "sessionTitles": [],
     "segments": [
       {
         "range": {
@@ -163,9 +161,7 @@
         }
       }
     ],
-    "sessionTitles": [
-      "Shared library"
-    ],
+    "sessionTitles": [],
     "segments": [
       {
         "range": {

@@ -1,6 +1,6 @@
 record,day,project,kind,hours,rate,currency,amount,sessions
-line,2026-01-05,,attention,0.25,90.00,EUR,22.50,Shared library
-line,2026-01-05,,agent,0.25,90.00,EUR,22.50,Shared library
+line,2026-01-05,,attention,0.25,90.00,EUR,22.50,
+line,2026-01-05,,agent,0.25,90.00,EUR,22.50,
 total_hours,,,attention,0.25,,,,
 total_amount,,,attention,,,EUR,22.50,
 total_hours,,,agent,0.25,,,,

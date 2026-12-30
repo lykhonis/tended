@@ -71,6 +71,10 @@ import TrackerStore
     return loaded
   }
 
+  private func unassignedAttention(_ from: String, _ until: String, config: ConfigHistory? = nil) throws -> Int {
+    UnassignedTime.total(try result(from, until, config: config).unassigned).attentionSeconds
+  }
+
   private let clientA = Target.client(clientID: "client-a", projectID: nil)
   private let clientB = Target.client(clientID: "client-b", projectID: nil)
 
@@ -102,7 +106,7 @@ import TrackerStore
   @Test(arguments: [("10:06", 300), ("10:15", 240)])
   mutating func theInputAfterTheRangeClosesTheLastGapWhenItIsNear(next: String, seconds: Int) throws {
     input("10:00", "10:02", "10:04", next)
-    #expect(try result("10:00", "10:05").unassigned.attentionSeconds == seconds)
+    #expect(try unassignedAttention("10:00", "10:05") == seconds)
   }
 
   /// Its end was lost, so the last sign of life is what the run names as its end.
@@ -167,7 +171,7 @@ import TrackerStore
     add(.screenLocked, nil, 8, "07:00", from: .presence)
     add(.screenUnlocked, nil, 8, "08:00", from: .presence)
     laterSleepAndLock()
-    #expect(try result("10:00", "11:00").unassigned.attentionSeconds == 240)
+    #expect(try unassignedAttention("10:00", "11:00") == 240)
   }
 
   /// An input was recorded in the sleep, whose wake came after the range.
@@ -330,7 +334,7 @@ import TrackerStore
     twoRunningTimesThatOverlap()
     add(.screenLocked, nil, 7, "01:40", from: .presence)
     input("10:10", "10:12", "10:14")
-    #expect(try result("10:00", "11:00").unassigned.attentionSeconds == 240)
+    #expect(try unassignedAttention("10:00", "11:00") == 240)
   }
 
   /// Neither was unlocked, and the first one ends later than the second, with a running time of its own.
@@ -561,8 +565,8 @@ import TrackerStore
         acceptedAt: 1, appliesFrom: "2026-01-01", undone: false)
     ])
     input("10:00", "10:55")
-    #expect(try result("10:00", "10:05", config: preview).unassigned.attentionSeconds == 300)
-    #expect(try result("10:00", "10:05").unassigned.attentionSeconds == 0)
+    #expect(try unassignedAttention("10:00", "10:05", config: preview) == 300)
+    #expect(try unassignedAttention("10:00", "10:05") == 0)
   }
 
   /// `now` is long after the range, and what the owner is on then is part of the result.

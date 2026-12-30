@@ -20,9 +20,3 @@ Period: Jan 5, 2026 to Jan 5, 2026
 ### Jan 5, 2026, Website
 
 - New start page
-
-## Warning
-
-| Time | Attention (h:mm:ss) | Agent (h:mm:ss) |
-| --- | ---: | ---: |
-| Estimated, in this report | 0:17:00 | 0:07:00 |

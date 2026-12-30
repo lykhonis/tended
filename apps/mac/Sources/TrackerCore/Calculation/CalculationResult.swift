@@ -6,13 +6,16 @@ public struct CalculationResult: Sendable, Equatable, Codable {
   public let agentRuns: [AgentRun]
   public let clock: [ClockSegment]
   public let lines: [ReportLine]
-  public let unassigned: UnassignedTime
+  /// One for each local day of the range that has such time, in the order of the days.
+  public let unassigned: [UnassignedDay]
+  /// First seen first, then by identifier. Their titles are on none of the lines.
+  public let sharedSessions: [SharedSession]
   /// At `now` of the input, also when that is outside the range.
   public let now: NowState
 
   public init(
     sessions: [SessionInfo], attention: [AttentionSegment], agentRuns: [AgentRun], clock: [ClockSegment],
-    lines: [ReportLine], unassigned: UnassignedTime, now: NowState
+    lines: [ReportLine], unassigned: [UnassignedDay], sharedSessions: [SharedSession], now: NowState
   ) {
     self.sessions = sessions
     self.attention = attention
@@ -20,6 +23,7 @@ public struct CalculationResult: Sendable, Equatable, Codable {
     self.clock = clock
     self.lines = lines
     self.unassigned = unassigned
+    self.sharedSessions = sharedSessions
     self.now = now
   }
 }

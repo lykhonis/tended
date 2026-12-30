@@ -1,0 +1,211 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": null,
+    "attentionSeconds": 3000,
+    "attendedWaitSeconds": 0,
+    "agentSeconds": 0,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.89,
+    "agentHours": 0,
+    "attentionAmount": {
+      "amount": 89,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 0,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.89,
+        "rate": {
+          "perHour": 100,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 89,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [],
+    "segments": [
+      {
+        "range": {
+          "start": 1767603600000,
+          "end": 1767606600000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "projectID": null,
+            "share": 1,
+            "sessionIDs": []
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "pin-1"
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": "app",
+    "attentionSeconds": 1200,
+    "attendedWaitSeconds": 0,
+    "agentSeconds": 1800,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.36,
+    "agentHours": 0.54,
+    "attentionAmount": {
+      "amount": 36,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 21.6,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.36,
+        "rate": {
+          "perHour": 100,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 36,
+          "currency": "EUR"
+        }
+      },
+      {
+        "kind": "agent",
+        "hours": 0.54,
+        "rate": {
+          "perHour": 40,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 21.6,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Login form"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767606600000,
+          "end": 1767607800000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "projectID": "app",
+            "share": 1,
+            "sessionIDs": []
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "pin-2"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767609000000,
+          "end": 1767610800000
+        },
+        "clientID": "client-a",
+        "category": "agent",
+        "projectShares": [
+          {
+            "projectID": "app",
+            "share": 1,
+            "sessionIDs": [
+              "ses-app"
+            ]
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-1-start",
+          "run-1-end"
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": "website",
+    "attentionSeconds": 0,
+    "attendedWaitSeconds": 0,
+    "agentSeconds": 720,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0,
+    "agentHours": 0.21,
+    "attentionAmount": {
+      "amount": 0,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 8.4,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "agent",
+        "hours": 0.21,
+        "rate": {
+          "perHour": 40,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 8.4,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Start page"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767610800000,
+          "end": 1767611520000
+        },
+        "clientID": "client-a",
+        "category": "agent",
+        "projectShares": [
+          {
+            "projectID": "website",
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ]
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-2-start",
+          "run-2-end"
+        ]
+      }
+    ]
+  }
+]

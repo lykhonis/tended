@@ -9,25 +9,25 @@
     "estimatedAttentionSeconds": 0,
     "estimatedAgentSeconds": 0,
     "attentionHours": 0,
-    "agentHours": 0.1,
+    "agentHours": 0.06,
     "attentionAmount": {
       "amount": 0,
       "currency": "EUR"
     },
     "agentAmount": {
-      "amount": 3.33,
+      "amount": 2,
       "currency": "EUR"
     },
     "rows": [
       {
         "kind": "agent",
-        "hours": 0.1,
+        "hours": 0.06,
         "rate": {
           "perHour": 33.3333,
           "currency": "EUR"
         },
         "amount": {
-          "amount": 3.33,
+          "amount": 2,
           "currency": "EUR"
         }
       }
@@ -88,25 +88,25 @@
     "estimatedAttentionSeconds": 0,
     "estimatedAgentSeconds": 0,
     "attentionHours": 0,
-    "agentHours": 0.3,
+    "agentHours": 0.22,
     "attentionAmount": {
       "amount": 0,
       "currency": "EUR"
     },
     "agentAmount": {
-      "amount": 10,
+      "amount": 7.33,
       "currency": "EUR"
     },
     "rows": [
       {
         "kind": "agent",
-        "hours": 0.3,
+        "hours": 0.22,
         "rate": {
           "perHour": 33.3333,
           "currency": "EUR"
         },
         "amount": {
-          "amount": 10,
+          "amount": 7.33,
           "currency": "EUR"
         }
       }
@@ -229,25 +229,25 @@
     "estimatedAttentionSeconds": 0,
     "estimatedAgentSeconds": 0,
     "attentionHours": 0,
-    "agentHours": 0.8,
+    "agentHours": 0.72,
     "attentionAmount": {
       "amount": 0,
       "currency": "EUR"
     },
     "agentAmount": {
-      "amount": 26.67,
+      "amount": 24,
       "currency": "EUR"
     },
     "rows": [
       {
         "kind": "agent",
-        "hours": 0.8,
+        "hours": 0.72,
         "rate": {
           "perHour": 33.3333,
           "currency": "EUR"
         },
         "amount": {
-          "amount": 26.67,
+          "amount": 24,
           "currency": "EUR"
         }
       }

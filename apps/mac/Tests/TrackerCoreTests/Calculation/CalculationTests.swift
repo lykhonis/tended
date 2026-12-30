@@ -11,6 +11,10 @@ import TrackerCore
     return day
   }
 
+  private func unassigned(on day: LocalDay = "2026-01-05", attention: Int = 0, agent: Int = 0) -> [UnassignedDay] {
+    [UnassignedDay(day: day, time: UnassignedTime(attentionSeconds: attention, agentSeconds: agent))]
+  }
+
   /// Present 10:00 to 10:05 with `ses-x` in front, and to 10:07 with no session: 300 s + 120 s.
   @Test func attentionWithoutAClientIsUnassignedAndSoIsTimeWithoutASession() {
     var day = day()
@@ -18,7 +22,7 @@ import TrackerCore
     day.inFront("ses-x", from: "10:00", until: "10:05")
     day.view(nil, at: "10:05", id: "to-the-list")
     day.viewAlive(nil, from: "10:06", until: "10:07")
-    #expect(day.result().unassigned == UnassignedTime(attentionSeconds: 420, agentSeconds: 0))
+    #expect(day.result().unassigned == unassigned(attention: 420))
     #expect(day.result().lines.isEmpty)
   }
 
@@ -28,7 +32,7 @@ import TrackerCore
     day.busy(from: "10:00", until: "10:02")
     day.inFront("ses-x", from: "10:00", until: "10:02")
     day.agentRun("ses-x", from: "10:00", until: "10:06")
-    #expect(day.result().unassigned == UnassignedTime(attentionSeconds: 360, agentSeconds: 360))
+    #expect(day.result().unassigned == unassigned(attention: 360, agent: 360))
   }
 
   /// 10:00 to 10:20 and 10:10 to 10:30 are 30 min together.
@@ -37,7 +41,7 @@ import TrackerCore
     day.seen("ses-y", folder: "/elsewhere", at: "08:00")
     day.agentRun("ses-x", from: "10:00", until: "10:20")
     day.agentRun("ses-y", from: "10:10", until: "10:30")
-    #expect(day.result().unassigned == UnassignedTime(attentionSeconds: 0, agentSeconds: 1800))
+    #expect(day.result().unassigned == unassigned(agent: 1800))
   }
 
   @Test func automationsAndIgnoredTurnsAreNotUnassigned() {
@@ -48,7 +52,34 @@ import TrackerCore
     day.agentRun("ses-play", from: "10:00", until: "10:20")
     day.prompt("ses-x", at: "11:00", automation: true)
     day.agentRun("ses-x", from: "11:00", until: "11:30")
-    #expect(day.result().unassigned == UnassignedTime(attentionSeconds: 0, agentSeconds: 0))
+    #expect(day.result().unassigned.isEmpty)
+  }
+
+  /// 23:30 to 00:45: 30 min on the 5th and 45 min on the 6th. The run on the 8th leaves the 7th without a value.
+  @Test func aRunAcrossMidnightCountsOnBothDays() {
+    var day = day()
+    day.agentRun("ses-x", from: "01-08 10:00", until: "01-08 10:10")
+    day.agentRun("ses-x", from: "23:30", until: "01-06 00:45")
+    #expect(
+      day.result().unassigned == unassigned(agent: 1800) + unassigned(on: "2026-01-06", agent: 2700)
+        + unassigned(on: "2026-01-08", agent: 600))
+  }
+
+  /// In Berlin it is the 6th from 23:00 in GMT, and in New York from 23:30 the 5th again until 05:00. The first run has
+  /// 30 min on the 5th, 30 on the 6th and 30 on the 5th, and the second has 30 on the 5th and 10 on the 6th.
+  @Test func aDayInTwoPartsHasOneValue() {
+    var day = day()
+    day.add(.timezoneChanged(identifier: "Europe/Berlin"), from: .presence, at: "08:00")
+    day.add(.timezoneChanged(identifier: "America/New_York"), from: .presence, at: "23:30")
+    day.agentRun("ses-x", from: "22:30", until: "01-06 00:00")
+    day.agentRun("ses-x", from: "01-06 04:30", until: "01-06 05:10")
+    #expect(day.result().unassigned == unassigned(agent: 5400) + unassigned(on: "2026-01-06", agent: 2400))
+  }
+
+  @Test func eachFigureIsAddedOverTheDays() {
+    let days = unassigned(attention: 60, agent: 5) + unassigned(on: "2026-01-06", agent: 7)
+    #expect(UnassignedTime.total(days) == UnassignedTime(attentionSeconds: 60, agentSeconds: 12))
+    #expect(UnassignedTime.total([]) == UnassignedTime(attentionSeconds: 0, agentSeconds: 0))
   }
 
   // MARK: Now
@@ -116,7 +147,7 @@ import TrackerCore
     #expect(result.agentRuns.map(\.range) == [stretch("10:30", "10:45"), stretch("10:40", "10:45")])
     #expect(result.clock.map(\.range) == [stretch("10:30", "10:45")])
     #expect(result.lines.map(\.agentSeconds) == [900])
-    #expect(result.unassigned.agentSeconds == 300)
+    #expect(result.unassigned == unassigned(agent: 300))
     #expect(result.sessions.map(\.id) == ["ses-a", "ses-x"])
   }
 

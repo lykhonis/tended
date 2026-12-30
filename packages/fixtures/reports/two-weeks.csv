@@ -1,13 +1,9 @@
-record,day,project,kind,hours,rate,currency,amount,seconds,sessions
-line,2026-01-05,,attention,10.50,120.00,EUR,1260.00,,"Price list, part 1 | Say ""hello"" <b>loudly</b>"
-line,2026-01-05,,agent,0.25,45.5025,EUR,11.38,,"Price list, part 1 | Say ""hello"" <b>loudly</b>"
-line,2026-01-16,"Shop, new",attention,1.75,120.00,EUR,210.00,,'=SUM(A1:A9) | 1. Start page
-total_hours,,,attention,12.25,,,,,
-total_amount,,,attention,,,EUR,1470.00,,
-total_hours,,,agent,0.25,,,,,
-total_amount,,,agent,,,EUR,11.38,,
-total_amount,,,,,,EUR,1481.38,,
-unassigned,,,attention,,,,,3661,
-unassigned,,,agent,,,,,93600,
-estimated,,,attention,,,,,900,
-estimated,,,agent,,,,,59,
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-05,,attention,10.50,120.00,EUR,1260.00,"Price list, part 1 | Say ""hello"" <b>loudly</b>"
+line,2026-01-05,,agent,0.25,45.5025,EUR,11.38,"Price list, part 1 | Say ""hello"" <b>loudly</b>"
+line,2026-01-16,"Shop, new",attention,1.75,120.00,EUR,210.00,'=SUM(A1:A9) | 1. Start page
+total_hours,,,attention,12.25,,,,
+total_amount,,,attention,,,EUR,1470.00,
+total_hours,,,agent,0.25,,,,
+total_amount,,,agent,,,EUR,11.38,
+total_amount,,,,,,EUR,1481.38,

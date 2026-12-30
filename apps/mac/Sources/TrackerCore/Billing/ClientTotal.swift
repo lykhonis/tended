@@ -41,7 +41,7 @@ public struct ClientTotal: Sendable, Equatable, Codable {
   public let estimatedAgentSeconds: Int
   /// One for each kind among the rows of the lines, in the order attention, agent, merged.
   public let rows: [TotalRow]
-  /// Every amount of the lines added, one for each currency, ordered by its code; empty without a rate.
+  /// Every amount of the lines that have a row, added, one for each currency, ordered by its code; empty without a rate.
   public let amounts: [Money]
 
   public init(

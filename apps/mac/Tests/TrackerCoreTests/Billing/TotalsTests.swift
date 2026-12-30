@@ -49,6 +49,15 @@ import TrackerCore
     #expect(total?.rows == [TotalRow(kind: .attention, hours: 2, amounts: [money("100"), money("110", "USD")])])
   }
 
+  /// A few seconds in the other currency are no hours, so no row has it.
+  @Test func aLineWithoutRowsAddsNoAmount() {
+    let lines = [
+      SampleBilling.line(attention: "1", attentionAmount: money("100"), rows: [row(.attention, "1", money("100"))]),
+      SampleBilling.line(day: "2026-01-06", attentionAmount: money("0", "USD"), agentAmount: money("0", "USD")),
+    ]
+    #expect(Billing.totals(lines: lines).map(\.amounts) == [[money("100")]])
+  }
+
   @Test func withoutARateThereIsNoAmount() {
     let line = SampleBilling.line(attention: "1", rows: [row(.attention, "1", nil)])
     let total = Billing.totals(lines: [line]).first
