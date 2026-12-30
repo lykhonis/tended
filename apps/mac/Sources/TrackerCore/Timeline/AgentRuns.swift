@@ -88,7 +88,7 @@ public enum Timeline {
   }
 }
 
-private struct RecordedRun {
+struct RecordedRun {
   let sessionID: String
   let started: Observation
   /// The end, or the last sign of life of a run without one.

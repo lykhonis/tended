@@ -30,7 +30,7 @@ public struct SessionImport {
   }
 
   public var observations: [Observation] {
-    [seen] + prompts + runs.filter { range.contains($0.at) } + runEdges + signsOfLife
+    [seen] + prompts + runs.filter { range.contains($0.at) } + takenOver + signsOfLife
   }
 
   private var seen: Observation {
@@ -70,6 +70,13 @@ public struct SessionImport {
     }
   }
 
+  /// Recorded facts of runs, each once, also when it is taken for two reasons.
+  private var takenOver: [Observation] {
+    let taken = Set(runEdges.map(\.id))
+    return recorded.filter { taken.contains($0.id) && range.contains($0.at) }
+      .map { Observation("\($0.id)-\($0.kind)", session.id, at: $0.at, $0.data) }
+  }
+
   /// The first and the last recorded start or end inside the range, when the message that shows it lies outside.
   private var runEdges: [Observation] {
     let edges = recorded.filter { [.runStarted, .runEnded].contains($0.data.kind) && range.contains($0.at) }
@@ -84,7 +91,7 @@ public struct SessionImport {
     {
       taken.append(last)
     }
-    return taken.map { Observation("\($0.id)-\($0.kind)", session.id, at: $0.at, $0.data) }
+    return taken
   }
 
   private var signsOfLife: [Observation] {
