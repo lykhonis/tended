@@ -4,11 +4,22 @@ public enum SessionState: Sendable, Equatable {
   case ended(at: Int64, outcome: RunOutcome)
 }
 
+public enum WorkedTime: Sendable, Equatable {
+  case counting(from: Int64)
+  case total(milliseconds: Int64)
+
+  init(_ seenWork: [TimeRange], _ state: SessionState, now: Int64) {
+    let total = seenWork.totalMilliseconds
+    self = if case .running = state { .counting(from: now - total) } else { .total(milliseconds: total) }
+  }
+}
+
 public struct Subagent: Sendable, Equatable, Identifiable {
   public let id: String
   public let title: String?
   public let state: SessionState
   public let seenWork: [TimeRange]
+  public let workedTime: WorkedTime
 }
 
 public struct LiveSession: Sendable, Equatable, Identifiable {
@@ -22,6 +33,7 @@ public struct LiveSession: Sendable, Equatable, Identifiable {
   public let folder: String?
   public let state: SessionState
   public let seenWork: [TimeRange]
+  public let workedTime: WorkedTime
   public let events: [SessionEvent]
   public let subagents: [Subagent]
 
@@ -43,6 +55,7 @@ public struct LiveSession: Sendable, Equatable, Identifiable {
     title = own?.title
     folder = (own ?? family.first)?.folder(at: now)
     seenWork = family.flatMap { recorded.work[$0.id] ?? [] }.united()
+    workedTime = WorkedTime(seenWork, state, now: now)
     events = Array(family.flatMap(recorded.events).sorted { ($0.at, $0.id) > ($1.at, $1.id) }.prefix(eventLimit))
     subagents = family.filter { $0.id != id }.compactMap(recorded.subagent)
       .sorted { $0.state.rank($0.seenWork, $0.id) < $1.state.rank($1.seenWork, $1.id) }
@@ -53,8 +66,10 @@ private struct RecordedSessions {
   let latest: [String: LatestRun]
   let work: [String: [TimeRange]]
   private let past: [String: [Observation]]
+  private let now: Int64
 
   init(_ observations: [Observation], now: Int64) {
+    self.now = now
     latest = Timeline.latestRuns(observations: observations, now: now)
     let runs = Timeline.agentRuns(
       observations: observations, sessions: Facts.sessions(observations: observations),
@@ -72,7 +87,10 @@ private struct RecordedSessions {
 
   func subagent(_ session: SessionInfo) -> Subagent? {
     guard let run = latest[session.id], let state = SessionState([run], ownRun: run) else { return nil }
-    return Subagent(id: session.id, title: session.title, state: state, seenWork: work[session.id] ?? [])
+    let seenWork = work[session.id] ?? []
+    return Subagent(
+      id: session.id, title: session.title, state: state, seenWork: seenWork,
+      workedTime: WorkedTime(seenWork, state, now: now))
   }
 }
 
