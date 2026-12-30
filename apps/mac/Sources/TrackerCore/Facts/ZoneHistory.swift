@@ -90,13 +90,3 @@ public struct ZoneHistory: Sendable {
     return TimeRange(start: whole.start.milliseconds, end: whole.end.milliseconds)
   }
 }
-
-extension Date {
-  fileprivate init(milliseconds: Int64) {
-    self.init(timeIntervalSince1970: Double(milliseconds) / 1000)
-  }
-
-  fileprivate var milliseconds: Int64 {
-    Int64((timeIntervalSince1970 * 1000).rounded())
-  }
-}

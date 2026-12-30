@@ -23,17 +23,17 @@ public struct ActivityDay: Sendable {
   public init(containing: Int64, timeZone: TimeZone) {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
-    let start = calendar.startOfDay(for: Self.date(containing))
+    let start = calendar.startOfDay(for: Date(milliseconds: containing))
     // Noon exists every day, so the day after it is never skipped or met twice.
     let nextNoon = start.addingTimeInterval(36 * 3600)
     self.calendar = calendar
-    range = TimeRange(start: Self.milliseconds(start), end: Self.milliseconds(calendar.startOfDay(for: nextNoon)))
+    range = TimeRange(start: start.milliseconds, end: calendar.startOfDay(for: nextNoon).milliseconds)
   }
 
   /// `nil` for a moment of another day.
   public func halfHour(at: Int64) -> Int? {
     guard range.start <= at, at < range.end else { return nil }
-    let clock = calendar.dateComponents([.hour, .minute], from: Self.date(at))
+    let clock = calendar.dateComponents([.hour, .minute], from: Date(milliseconds: at))
     guard let hour = clock.hour, let minute = clock.minute else { return nil }
     return hour * 2 + minute / 30
   }
@@ -59,10 +59,4 @@ public struct ActivityDay: Sendable {
     }
     return DayActivity(minutes: counts, firstAt: firstAt, lastAt: lastAt)
   }
-
-  private static func date(_ milliseconds: Int64) -> Date {
-    Date(timeIntervalSince1970: Double(milliseconds) / 1000)
-  }
-
-  private static func milliseconds(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
 }

@@ -105,7 +105,7 @@ extension WorkTime {
     self =
       switch worked {
       case .counting(let start):
-        .counting(fromStartWithoutBreaks: Date(timeIntervalSince1970: Double(start) / 1000))
+        .counting(fromStartWithoutBreaks: Date(milliseconds: start))
       case .total(let milliseconds): .total(time.duration(milliseconds))
       }
   }
