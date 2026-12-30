@@ -28,8 +28,7 @@ public enum Calculation {
       sharedSessions: shared, now: NowState(attention: uncut.attention, now: input.now))
   }
 
-  static func timeline(of input: CalculationInput) -> CalculationTimeline {
-    let (settings, terms) = (input.config.settings, input.config.terms)
+  static func upToAgentRuns(of input: CalculationInput) -> CalculationRuns {
     let observations = Facts.effective(observations: input.observations, imports: input.imports)
     let sessions = Facts.sessions(observations: observations)
     let zones = Facts.zones(observations: observations)
@@ -38,17 +37,26 @@ public enum Calculation {
       observations: observations, sessions: sessions, config: input.config, corrections: input.corrections,
       coverage: coverage, zones: zones)
     let agentRuns = Timeline.agentRuns(
-      observations: observations, sessions: sessions, targets: targets, settings: settings, zones: zones,
+      observations: observations, sessions: sessions, targets: targets, settings: input.config.settings, zones: zones,
       range: always, now: input.now)
+    return CalculationRuns(
+      observations: observations, sessions: sessions, targets: targets, zones: zones, coverage: coverage,
+      agentRuns: agentRuns)
+  }
+
+  static func timeline(of input: CalculationInput) -> CalculationTimeline {
+    let (settings, terms) = (input.config.settings, input.config.terms)
+    let runs = upToAgentRuns(of: input)
     let attention = Timeline.attention(
-      observations: observations, coverage: coverage, agentRuns: agentRuns, corrections: input.corrections,
-      targets: targets, settings: settings, terms: terms, zones: zones, range: always, now: input.now)
+      observations: runs.observations, coverage: runs.coverage, agentRuns: runs.agentRuns,
+      corrections: input.corrections, targets: runs.targets, settings: settings, terms: terms, zones: runs.zones,
+      range: always, now: input.now)
     let clock = BillableClock.build(
-      attention: attention, agentRuns: agentRuns, settings: settings, terms: terms, zones: zones
-    ).estimatingAgentTime(outside: coverage)
+      attention: attention, agentRuns: runs.agentRuns, settings: settings, terms: terms, zones: runs.zones
+    ).estimatingAgentTime(outside: runs.coverage)
     return CalculationTimeline(
-      observations: observations, sessions: sessions, targets: targets, zones: zones, settings: settings, terms: terms,
-      agentRuns: agentRuns, attention: attention, clock: clock)
+      observations: runs.observations, sessions: runs.sessions, targets: runs.targets, zones: runs.zones,
+      settings: settings, terms: terms, agentRuns: runs.agentRuns, attention: attention, clock: clock)
   }
 
   /// How far outside a range observations can still change what is inside it: the longest limit of any day.
@@ -65,6 +73,15 @@ public enum Calculation {
     let reading = settings.map(\.settings.readingLimitSeconds).max() ?? 0
     return max(idle, reading, SignOfLife.timeoutSeconds, (waits.max() ?? 0) + idle) + inputMinuteSeconds
   }
+}
+
+struct CalculationRuns {
+  let observations: [Observation]
+  let sessions: [SessionInfo]
+  let targets: TargetMap
+  let zones: ZoneHistory
+  let coverage: [TimeRange]
+  let agentRuns: [AgentRun]
 }
 
 struct CalculationTimeline {

@@ -37,7 +37,7 @@ public enum Timeline {
     let runs = bySession.values.map { RecordedRun.all(in: $0, now: now) }
     let sleeps = Sleeps(presence: past.filter { $0.source == .presence })
     let waits = waits(in: Array(bySession.values), runs: runs.flatMap(\.self), sessions: sessions)
-    let topLevelIDs = Dictionary(sessions.map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
+    let topLevelIDs = sessions.topLevelIDs
     // Once for each family, because sorting the turns again for every run would take most of the time.
     let turns = Dictionary(
       uniqueKeysWithValues: Set(bySession.keys.compactMap(\.self).map { topLevelIDs[$0] ?? $0 }).map { id in
