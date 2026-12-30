@@ -21,13 +21,14 @@ public struct ZoneHistory: Sendable {
   private let stretches: [Stretch]
 
   /// Before the first change, the first change's zone applies; with no change, GMT. A zone the system does not know is
-  /// no change.
+  /// no change, and neither is the zone already in force, which is recorded at every start of the app.
   public init(changes: [ZoneChange]) {
     let known = changes.sorted { ($0.at, $0.identifier) < ($1.at, $1.identifier) }.compactMap { change in
       TimeZone(identifier: change.identifier).map { (at: change.at, zone: $0) }
     }
-    let zones = known.isEmpty ? [.gmt] : known.map(\.zone)
-    let later = known.dropFirst().map(\.at)
+    let changed = known.prefix(1) + zip(known, known.dropFirst()).filter { $0.zone != $1.zone }.map(\.1)
+    let zones = changed.isEmpty ? [.gmt] : changed.map(\.zone)
+    let later = changed.dropFirst().map(\.at)
     stretches = zip(zones, zip([.min] + later, later + [.max])).map { zone, ends in
       Stretch(range: TimeRange(start: ends.0, end: ends.1), zone: zone)
     }

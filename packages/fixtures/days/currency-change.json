@@ -1,0 +1,255 @@
+{
+  "observations": [
+    {
+      "id": "seen-a",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767517200000,
+      "sessionID": "ses-a",
+      "data": {
+        "directory": "/work/a",
+        "title": "Tax tables"
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767528000000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767528000000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767529200000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767787200000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767787200000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767789600000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767513600000,
+      "lastAliveAt": 1767808800000,
+      "stoppedAt": 1767808800000
+    }
+  ],
+  "corrections": [
+    {
+      "id": "correction-1",
+      "kind": "assign",
+      "clientID": "client-a",
+      "createdAt": 1767805200000,
+      "startAt": 1767520800000,
+      "endAt": 1767523800000
+    },
+    {
+      "id": "correction-2",
+      "kind": "assign",
+      "clientID": "client-a",
+      "createdAt": 1767805260000,
+      "startAt": 1767780000000,
+      "endAt": 1767783600000
+    }
+  ],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 100,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 50,
+                  "currency": "EUR"
+                },
+                "agentGrouping": "merged",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      },
+      {
+        "version": 2,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 110,
+                  "currency": "USD"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 55,
+                  "currency": "USD"
+                },
+                "agentGrouping": "merged",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400002,
+        "appliesFrom": "2026-01-10",
+        "undone": false
+      },
+      {
+        "version": 3,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 110,
+                  "currency": "USD"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 60,
+                  "currency": "USD"
+                },
+                "agentGrouping": "merged",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400003,
+        "appliesFrom": "2026-01-05",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767484800000,
+    "end": 1767830400000
+  },
+  "now": 1767816000000
+}

@@ -62,6 +62,8 @@ struct LoadedPart {
     let latest = states.union([.screenUnlocked, .pauseStarted, .pauseEnded]).compactMap { kind in
       before.last { $0.data.kind == kind }
     }
+    // What was already on at the earliest observation loaded, and can have ended before the part.
+    let atEarliest = states.compactMap { kind in before.last { $0.data.kind == kind && $0.at < earliest } }
     // What ends a sleep whose wake was lost.
     let presenceBefore = before.filter { $0.source == .presence }
     let afterSleeps = zip(presenceBefore, presenceBefore.dropFirst()).filter { $0.0.data == .systemSlept }.map(\.1)
@@ -72,7 +74,7 @@ struct LoadedPart {
     let zones = ordered.filter { $0.data.kind == .timezoneChanged }
 
     let loaded =
-      inside + families + closing + presence.prefix(wake + 1) + changes + latest + afterSleeps + terminals
+      inside + families + closing + presence.prefix(wake + 1) + changes + latest + atEarliest + afterSleeps + terminals
       + zones + [unlock].compactMap(\.self) + firstSeen
     let ids = Set(loaded.map(\.id))
     observations = upToEnd.filter { ids.contains($0.id) } + after.filter { ids.contains($0.id) }

@@ -19,6 +19,13 @@ public struct AgentRun: Sendable, Equatable, Codable {
   }
 }
 
+extension [AgentRun] {
+  /// By their start, and those that start together by their session.
+  func inOrder() -> [AgentRun] {
+    sorted { ($0.range.start, $0.sessionID) < ($1.range.start, $1.sessionID) }
+  }
+}
+
 public enum Timeline {
   /// Every run of every session, in order. What is recorded after `now` has not happened yet.
   public static func agentRuns(
@@ -61,7 +68,7 @@ public enum Timeline {
           }
         }
     }
-    .sorted { ($0.range.start, $0.sessionID) < ($1.range.start, $1.sessionID) }
+    .inOrder()
   }
 
   /// By session, the waits that stop it: its own and those of every session below it.

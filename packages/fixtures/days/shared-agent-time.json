@@ -1,0 +1,243 @@
+{
+  "observations": [
+    {
+      "id": "seen-1",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603060000,
+      "sessionID": "ses-a",
+      "data": {
+        "directory": "/work/a",
+        "title": "Price list"
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-2",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603120000,
+      "sessionID": "ses-app",
+      "data": {
+        "directory": "/work/a/app",
+        "title": "Login"
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-app",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-3",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603180000,
+      "sessionID": "ses-site",
+      "data": {
+        "directory": "/work/a/site",
+        "title": "Start page"
+      }
+    },
+    {
+      "id": "prompt-3",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-site",
+      "data": {
+        "messageID": "msg-prompt-3",
+        "automation": false
+      }
+    },
+    {
+      "id": "pin-1",
+      "source": "manual",
+      "kind": "pin.started",
+      "at": 1767603600000,
+      "data": {
+        "clientID": "client-b"
+      }
+    },
+    {
+      "id": "unpin-1",
+      "source": "manual",
+      "kind": "pin.ended",
+      "at": 1767607200000,
+      "data": {}
+    },
+    {
+      "id": "run-3-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-site",
+      "data": {}
+    },
+    {
+      "id": "run-3-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767607200000,
+      "sessionID": "ses-site",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767604800000,
+      "sessionID": "ses-app",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767606600000,
+      "sessionID": "ses-app",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767605400000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767606000000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 100.1234,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 33.3333,
+                  "currency": "EUR"
+                },
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": 6,
+                "roundingMode": null
+              },
+              "projects": [
+                {
+                  "id": "app",
+                  "name": "App",
+                  "archived": false
+                },
+                {
+                  "id": "website",
+                  "name": "Website",
+                  "archived": false
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                },
+                {
+                  "path": "/work/a/app",
+                  "projectID": "app"
+                },
+                {
+                  "path": "/work/a/site",
+                  "projectID": "website"
+                }
+              ]
+            },
+            {
+              "id": "client-b",
+              "name": "Client B",
+              "archived": false,
+              "terms": {
+                "rate": null,
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": []
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

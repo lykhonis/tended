@@ -88,6 +88,30 @@ import TrackerTestSupport
     }
   }
 
+  @Test func recordingTheZoneInForceAgainChangesNothing() {
+    let once = zones([("01-01 00:00", "Asia/Tokyo"), ("16:00", "Europe/Lisbon"), ("20:00", "Asia/Tokyo")])
+    let again = zones([
+      ("01-01 00:00", "Asia/Tokyo"), ("10:00", "Asia/Tokyo"), ("15:00", "Asia/Tokyo"), ("16:00", "Europe/Lisbon"),
+      ("16:00", "Europe/Lisbon"), ("18:00", "Nowhere/Invented"), ("19:00", "Europe/Lisbon"), ("20:00", "Asia/Tokyo"),
+      ("01-06 15:00", "Asia/Tokyo"),
+    ])
+    for day in ["2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07"] {
+      #expect(again.range(of: day) == once.range(of: day))
+    }
+    for moment in stride(from: Moment("00:00").milliseconds, to: Moment("01-07 00:00").milliseconds, by: 600_000) {
+      #expect(again.day(at: moment) == once.day(at: moment))
+    }
+  }
+
+  /// The app records the zone at every start. One every five minutes takes minutes when each counts as a change.
+  @Test(.timeLimit(.minutes(1))) func aYearOfTheSameZoneIsAsFastAsOneChange() {
+    let start = Moment("01-01 00:00").milliseconds
+    let history = ZoneHistory(
+      changes: (0..<105_120).map { ZoneChange(at: start + $0 * 300_000, identifier: "Europe/Berlin") })
+    let ranges = (0..<365).map { history.range(of: history.day(at: start + $0 * 24 * Self.hour + 12 * Self.hour)) }
+    #expect(ranges.allSatisfy { $0.count == 1 })
+  }
+
   @Test(arguments: 0..<40 as Range<UInt64>)
   func theRangesOfADayHoldExactlyItsMoments(seed: UInt64) {
     var generator = SeededGenerator(seed: seed)

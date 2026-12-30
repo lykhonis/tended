@@ -1,0 +1,163 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": "website",
+    "attentionSeconds": 1020,
+    "attendedWaitSeconds": 660,
+    "agentSeconds": 420,
+    "estimatedAttentionSeconds": 1020,
+    "estimatedAgentSeconds": 420,
+    "attentionHours": 0.28,
+    "agentHours": 0.12,
+    "attentionAmount": {
+      "amount": 2520,
+      "currency": "JPY"
+    },
+    "agentAmount": {
+      "amount": 1080,
+      "currency": "JPY"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.28,
+        "rate": {
+          "perHour": 9000.5,
+          "currency": "JPY"
+        },
+        "amount": {
+          "amount": 2520,
+          "currency": "JPY"
+        }
+      },
+      {
+        "kind": "agent",
+        "hours": 0.12,
+        "rate": {
+          "perHour": 9000.5,
+          "currency": "JPY"
+        },
+        "amount": {
+          "amount": 1080,
+          "currency": "JPY"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "New start page"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767607200000,
+          "end": 1767607800000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ],
+            "projectID": "website"
+          }
+        ],
+        "basis": "estimated",
+        "evidence": [
+          "imp-prompt-1",
+          "imp-run-1-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607800000,
+          "end": 1767607980000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ],
+            "projectID": "website"
+          }
+        ],
+        "basis": "estimated",
+        "evidence": [
+          "imp-prompt-1",
+          "imp-run-1-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607980000,
+          "end": 1767608400000
+        },
+        "clientID": "client-a",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ],
+            "projectID": "website"
+          }
+        ],
+        "basis": "estimated",
+        "evidence": [
+          "imp-run-1-start",
+          "imp-run-1-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767609000000,
+          "end": 1767609060000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ],
+            "projectID": "website"
+          }
+        ],
+        "basis": "estimated",
+        "evidence": [
+          "imp-prompt-2",
+          "imp-run-2-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767609060000,
+          "end": 1767609240000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-site"
+            ],
+            "projectID": "website"
+          }
+        ],
+        "basis": "estimated",
+        "evidence": [
+          "imp-prompt-2",
+          "imp-run-2-start"
+        ]
+      }
+    ]
+  }
+]

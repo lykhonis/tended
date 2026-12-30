@@ -1,0 +1,132 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": null,
+    "attentionSeconds": 570,
+    "attendedWaitSeconds": 300,
+    "agentSeconds": 0,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.25,
+    "agentHours": 0,
+    "attentionAmount": {
+      "amount": 25.03,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 0,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.25,
+        "rate": {
+          "perHour": 100.1234,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 25.03,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Import the price list"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767607200000,
+          "end": 1767607350000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607350000,
+          "end": 1767607650000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1",
+          "input-2",
+          "run-1-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607650000,
+          "end": 1767607710000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-2",
+          "response-1",
+          "view-1"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607740000,
+          "end": 1767607800000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-3",
+          "view-1"
+        ]
+      }
+    ]
+  }
+]

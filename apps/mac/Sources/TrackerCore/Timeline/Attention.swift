@@ -1,6 +1,8 @@
-/// Whether the app was running and recorded the owner's presence.
-public enum Basis: Sendable, Equatable, Codable {
-  case observed, estimated
+/// Whether the app was running and recorded the owner's presence. The texts are those of saved reports, so they never
+/// change.
+public enum Basis: String, Sendable, Equatable, Codable {
+  case observed = "observed"
+  case estimated = "estimated"
 }
 
 public enum AttentionKind: Sendable, Equatable, Codable {
@@ -86,10 +88,10 @@ extension Timeline {
 
     // Every fact can change what holds, and the ends of the app's running times end its pins.
     let changes = past.map(\.at) + coverage.flatMap { [$0.start, $0.end] }
-    var days = LocalDays(zones: zones)
+    var days = LocalDayLookup(zones: zones)
     return rules.segments(changingAt: changes, until: min(now, range.end)).flatMap { segment -> [AttentionSegment] in
       guard let visible = segment.range.intersection(range) else { return [] }
-      return days.split(visible).map { segment.with(range: $0) }
+      return days.split(visible).map { segment.with(range: $0.range) }
     }
   }
 }
@@ -272,30 +274,6 @@ private struct AttentionRules {
     return attention(
       scene, .estimated, kind: estimate.kind, sessionID: estimate.inFront.sessionID, target: decision.target,
       evidence: estimate.inFront.evidence + decision.source.evidence)
-  }
-}
-
-/// Cuts ranges, given in order, at local midnight.
-private struct LocalDays {
-  let zones: ZoneHistory
-  private var current: TimeRange?
-
-  init(zones: ZoneHistory) {
-    self.zones = zones
-  }
-
-  mutating func split(_ range: TimeRange) -> [TimeRange] {
-    var parts: [TimeRange] = []
-    var start = range.start
-    while start < range.end {
-      if current?.contains(start) != true {
-        current = zones.range(of: zones.day(at: start)).first { $0.contains(start) }
-      }
-      let end = min(current?.end ?? range.end, range.end)
-      parts.append(TimeRange(start: start, end: end))
-      start = end
-    }
-    return parts
   }
 }
 

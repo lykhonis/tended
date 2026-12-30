@@ -1,0 +1,172 @@
+{
+  "observations": [
+    {
+      "id": "zone-1",
+      "source": "presence",
+      "kind": "timezone.changed",
+      "at": 1767607200000,
+      "data": {
+        "identifier": "Europe/Berlin"
+      }
+    },
+    {
+      "id": "seen-a",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767614400000,
+      "sessionID": "ses-a",
+      "data": {
+        "directory": "/work/a",
+        "title": "Month report"
+      }
+    },
+    {
+      "id": "pin-1",
+      "source": "manual",
+      "kind": "pin.started",
+      "at": 1767652200000,
+      "data": {
+        "clientID": "client-a",
+        "projectID": "website"
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767652800000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767652800000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767657600000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "unpin-1",
+      "source": "manual",
+      "kind": "pin.ended",
+      "at": 1767655200000,
+      "data": {}
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767738600000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767738600000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767743100000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767607200000,
+      "lastAliveAt": 1767783600000,
+      "stoppedAt": 1767783600000
+    }
+  ],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 120,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 45.5,
+                  "currency": "EUR"
+                },
+                "agentGrouping": "merged",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": "nearest"
+              },
+              "projects": [
+                {
+                  "id": "website",
+                  "name": "Website",
+                  "archived": false
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767654000000,
+    "end": 1767740400000
+  },
+  "now": 1767783600000
+}

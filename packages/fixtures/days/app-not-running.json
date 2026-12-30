@@ -1,0 +1,181 @@
+{
+  "observations": [
+    {
+      "id": "imp-seen-1",
+      "source": "opencode.import",
+      "kind": "session.seen",
+      "at": 1767862800000,
+      "sessionID": "ses-site",
+      "data": {
+        "directory": "/work/a/site",
+        "title": "New start page",
+        "createdAt": 1767607200000
+      }
+    },
+    {
+      "id": "imp-prompt-1",
+      "source": "opencode.import",
+      "kind": "prompt.sent",
+      "at": 1767607200000,
+      "sessionID": "ses-site",
+      "data": {
+        "messageID": "msg-imp-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "imp-run-1-start",
+      "source": "opencode.import",
+      "kind": "run.started",
+      "at": 1767607200000,
+      "sessionID": "ses-site",
+      "data": {}
+    },
+    {
+      "id": "imp-run-1-end",
+      "source": "opencode.import",
+      "kind": "run.ended",
+      "at": 1767608400000,
+      "sessionID": "ses-site",
+      "data": {
+        "outcome": "unknown"
+      }
+    },
+    {
+      "id": "imp-prompt-2",
+      "source": "opencode.import",
+      "kind": "prompt.sent",
+      "at": 1767609000000,
+      "sessionID": "ses-site",
+      "data": {
+        "messageID": "msg-imp-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "imp-run-2-start",
+      "source": "opencode.import",
+      "kind": "run.started",
+      "at": 1767609000000,
+      "sessionID": "ses-site",
+      "data": {}
+    },
+    {
+      "id": "imp-run-2-end",
+      "source": "opencode.import",
+      "kind": "run.ended",
+      "at": 1767609060000,
+      "sessionID": "ses-site",
+      "data": {
+        "outcome": "unknown"
+      }
+    },
+    {
+      "id": "live-prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767607201000,
+      "sessionID": "ses-site",
+      "data": {
+        "messageID": "msg-live-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "live-run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767607201000,
+      "sessionID": "ses-site",
+      "data": {}
+    },
+    {
+      "id": "live-run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767609900000,
+      "sessionID": "ses-site",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [
+    {
+      "range": {
+        "start": 1767571200000,
+        "end": 1767657600000
+      },
+      "sessionIDs": [
+        "ses-site"
+      ]
+    }
+  ],
+  "appRuns": [],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 9000.5,
+                  "currency": "JPY"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": "none"
+              },
+              "projects": [
+                {
+                  "id": "website",
+                  "name": "Website",
+                  "archived": false
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                },
+                {
+                  "path": "/work/a/site",
+                  "projectID": "website"
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}
