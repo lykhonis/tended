@@ -1,0 +1,24 @@
+{
+  "user": {
+    "first": {
+      "data": [
+        {"id": "msg_parent_1", "time": {"created": 1767605400000}, "text": "Sample prompt", "type": "user"}
+      ],
+      "cursor": {}
+    }
+  },
+  "synthetic": {
+    "first": {
+      "data": [],
+      "cursor": {}
+    }
+  },
+  "idle": {
+    "first": {
+      "data": [
+        {"id": "msg_parent_2", "time": {"created": 1767606600000}, "type": "idle", "outcome": "succeeded"}
+      ],
+      "cursor": {}
+    }
+  }
+}

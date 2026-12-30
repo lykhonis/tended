@@ -1,0 +1,24 @@
+{
+  "user": {
+    "first": {
+      "data": [
+        {"id": "msg_renamed_1", "time": {"created": 1767618000000}, "text": "Sample prompt", "type": "user", "metadata": {"source": "sample"}}
+      ],
+      "cursor": {}
+    }
+  },
+  "synthetic": {
+    "first": {
+      "data": [],
+      "cursor": {}
+    }
+  },
+  "idle": {
+    "first": {
+      "data": [
+        {"id": "msg_renamed_2", "time": {"created": 1767618600000}, "type": "idle", "outcome": "failed"}
+      ],
+      "cursor": {}
+    }
+  }
+}
