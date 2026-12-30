@@ -70,7 +70,6 @@ final class HealthModel {
   private var longestWait: Int64 {
     if case .success(.notAsked) = plugin { 5 * ClockMinute.milliseconds } else { 60 * ClockMinute.milliseconds }
   }
-  private var lastRefresh: Task<Void, Never>?
 
   private let store: any ObservationStoring
   private let installer: any PluginInstalling
@@ -82,6 +81,7 @@ final class HealthModel {
   private let preferences: any Preferences
   private let now: @Sendable () -> Int64
   private let time: LocalTime
+  private let reads = OneByOne()
 
   /// `follow` looks which process `opencodeProcess` gives each time `untilNextLook` returns.
   init(
@@ -298,16 +298,8 @@ final class HealthModel {
     wroteSinceAsked = isWriting
   }
 
-  /// Reads what is recorded, without asking opencode. One read follows the other, so an older one never wins.
-  func refresh() async {
-    let previous = lastRefresh
-    let refresh = Task {
-      await previous?.value
-      await read()
-    }
-    lastRefresh = refresh
-    await refresh.value
-  }
+  /// Reads what is recorded, without asking opencode.
+  func refresh() async { await reads.run { await self.read() } }
 
   private func read() async {
     failures = activity.failures
