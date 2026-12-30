@@ -71,6 +71,20 @@ public enum Timeline {
     .inOrder()
   }
 
+  static func latestRuns(observations: [Observation], now: Int64) -> [String: LatestRun] {
+    let past = observations.filter { $0.at <= now && $0.concernsRun }.inOrder()
+    return Dictionary(grouping: past, by: \.sessionID).values.reduce(into: [:]) { latest, history in
+      guard let session = history.first?.sessionID else { return }
+      guard let run = RecordedRun.all(in: history, now: now).last else {
+        let asked = Cut.waits(in: history, runEnds: [:]).filter { !$0.isAnswered }.map(\.start).min()
+        latest[session] = asked.map { LatestRun(startedAt: $0, state: .waiting(since: $0)) }
+        return
+      }
+      latest[run.sessionID] = LatestRun(
+        run, waits: Cut.waits(in: history, runEnds: [run.started.id: run.range.end]))
+    }
+  }
+
   /// By session, the waits that stop it: its own and those of every session below it.
   private static func waits(
     in histories: [[Observation]], runs: [RecordedRun], sessions: [SessionInfo]
@@ -88,22 +102,51 @@ public enum Timeline {
   }
 }
 
+struct LatestRun {
+  enum State {
+    case running
+    case waiting(since: Int64)
+    case ended(at: Int64, outcome: RunOutcome)
+  }
+
+  let startedAt: Int64
+  let state: State
+
+  fileprivate init(startedAt: Int64, state: State) {
+    self.startedAt = startedAt
+    self.state = state
+  }
+
+  fileprivate init(_ run: RecordedRun, waits: [Cut]) {
+    startedAt = run.range.start
+    guard run.isGoingOn else {
+      let outcome = if case .runEnded(let outcome) = run.last.data { outcome } else { RunOutcome.unknown }
+      state = .ended(at: run.range.end, outcome: outcome)
+      return
+    }
+    let open = waits.filter { !$0.isAnswered && run.range.start <= $0.start }.map(\.start).min()
+    state = open.map { .waiting(since: $0) } ?? .running
+  }
+}
+
 struct RecordedRun {
   let sessionID: String
   let started: Observation
   /// The end, or the last sign of life of a run without one.
   let last: Observation
   let range: TimeRange
+  let isGoingOn: Bool
 
   var evidence: [Observation] { [started, last] }
   var hasEnd: Bool { last.data.kind == .runEnded }
 
-  private init?(from started: Observation, to last: Observation, end: Int64) {
+  private init?(from started: Observation, to last: Observation, end: Int64, isGoingOn: Bool = false) {
     guard let sessionID = started.sessionID else { return nil }
     self.sessionID = sessionID
     self.started = started
     self.last = last
     range = TimeRange(start: started.at, end: end)
+    self.isGoingOn = isGoingOn
   }
 
   static func all(in history: [Observation], now: Int64) -> [RecordedRun] {
@@ -125,7 +168,9 @@ struct RecordedRun {
     }
     if let open {
       let isAlive = SignOfLife.isFresh(open.lastSign.at, now: now)
-      runs.append(RecordedRun(from: open.started, to: open.lastSign, end: isAlive ? now : open.lastSign.at))
+      runs.append(
+        RecordedRun(
+          from: open.started, to: open.lastSign, end: isAlive ? now : open.lastSign.at, isGoingOn: isAlive))
     }
     return runs.compactMap(\.self)
   }
@@ -135,7 +180,15 @@ private struct Cut {
   let start: Int64
   /// nil: until the end of the run it is cut from, when that run was going on at the start.
   let end: Int64?
+  let isAnswered: Bool
   let evidence: [Observation]
+
+  init(start: Int64, end: Int64?, isAnswered: Bool = false, evidence: [Observation]) {
+    self.start = start
+    self.end = end
+    self.isAnswered = isAnswered
+    self.evidence = evidence
+  }
 
   func range(in run: TimeRange) -> TimeRange? {
     if let end { return run.intersection(TimeRange(start: start, end: end)) }
@@ -159,7 +212,7 @@ private struct Cut {
       waits.append(
         Cut(
           start: observation.at, end: answer?.at ?? edge.flatMap { runEnds[$0.element.id] },
-          evidence: [observation, answer].compactMap(\.self)))
+          isAnswered: answer != nil, evidence: [observation, answer].compactMap(\.self)))
     }
     return waits
   }

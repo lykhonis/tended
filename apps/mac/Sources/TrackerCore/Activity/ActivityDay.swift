@@ -38,6 +38,14 @@ public struct ActivityDay: Sendable {
     return hour * 2 + minute / 30
   }
 
+  public func activity(during ranges: [TimeRange]) -> DayActivity {
+    activity(
+      inputMinutes: ranges.compactMap { $0.intersection(range) }.flatMap { part in
+        let first = part.start - part.start % ClockMinute.milliseconds
+        return stride(from: first, to: part.end, by: Int(ClockMinute.milliseconds))
+      })
+  }
+
   /// `inputMinutes` are the times of `input.minute`, in any order. Those of other days are left out.
   public func activity(inputMinutes: [Int64]) -> DayActivity {
     var counts = Array(repeating: 0, count: Self.halfHours)

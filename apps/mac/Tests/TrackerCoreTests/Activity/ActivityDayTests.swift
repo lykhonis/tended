@@ -39,6 +39,20 @@ import TrackerCore
     #expect(activity.minutes[19] == 2)
   }
 
+  @Test func aRangeCountsEveryMinuteItTouchesOnThisDay() throws {
+    func range(_ start: String, _ end: String) throws -> TimeRange {
+      TimeRange(start: try instant(start), end: try instant(end))
+    }
+    let activity = try day("2026-03-10T12:00:00Z", "UTC").activity(during: [
+      range("2026-03-09T23:58:00Z", "2026-03-10T00:01:00Z"), range("2026-03-10T09:29:30Z", "2026-03-10T09:31:01Z"),
+      range("2026-03-10T09:29:50Z", "2026-03-10T09:30:00Z"),
+    ])
+    #expect(activity.minutes[0] == 1)
+    #expect(activity.minutes[18] == 1)
+    #expect(activity.minutes[19] == 2)
+    #expect(activity.total == 4)
+  }
+
   @Test func midnightStartsTheDayAndTheNextOneIsNotPartOfIt() throws {
     let day = try day("2026-03-10T12:00:00Z", "Europe/Berlin")
     #expect(
