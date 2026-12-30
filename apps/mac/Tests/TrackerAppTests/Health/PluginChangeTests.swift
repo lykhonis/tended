@@ -134,8 +134,8 @@ import TrackerSetup
   @Test func twoClicksRemoveOnce() async {
     let bench = HealthBench(state: .installed)
     await bench.model.check()
-    async let first: Void = bench.model.remove(skill: .installed)
-    async let second: Void = bench.model.remove(skill: .installed)
+    async let first = bench.model.remove(skill: .installed)
+    async let second = bench.model.remove(skill: .installed)
     _ = await (first, second)
     #expect(bench.installer.calls.count { $0 == .remove } == 1)
   }
@@ -154,6 +154,17 @@ import TrackerSetup
     }
     await bench.model.remove(skill: nil)
     #expect(bench.model.banners.allSatisfy { !$0.isError })
+  }
+
+  @Test func aRemovalThatFailsForAnotherReasonHasWordsOfItsOwn() async {
+    let bench = HealthBench(state: .installed)
+    bench.installer.set { $0.remove = .failure(SampleError("disk full")) }
+    await bench.model.check()
+    await bench.model.remove(skill: .installed)
+    #expect(
+      bench.model.banners.map(\.explanation) == [
+        Explanation(text: "The plugin or the skill could not be removed.", technical: "disk full")
+      ])
   }
 
   @Test func aChangeDoesNotWaitForASlowCheck() async {

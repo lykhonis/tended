@@ -33,6 +33,7 @@ final class FakeInstaller: PluginInstalling {
     var checkNeverEnds = false
     /// The check then ends once this is false again.
     var checkIsHeld = false
+    var planIsHeld = false
     var plan: Result<InstallPlan, any Error> = .success(FakeInstaller.samplePlan)
     var install: Result<PluginHealth, any Error> = .success(.installed)
     var remove: Result<RemovalResult, any Error> = .success(
@@ -62,6 +63,7 @@ final class FakeInstaller: PluginInstalling {
 
   func plan() async throws -> InstallPlan {
     made.withLock { $0.append(.plan) }
+    while answers.withLock({ $0.planIsHeld }) { try await Task.sleep(for: .milliseconds(5)) }
     return try answers.withLock { try $0.plan.get() }
   }
 
@@ -147,12 +149,13 @@ extension IngestHealth {
   init(
     canChangePlugin: Bool = true, locale: Locale = Locale(identifier: "en_US"),
     timeZone: TimeZone = TimeZone(secondsFromGMT: 0) ?? .current,
-    preferences: any Preferences = MemoryPreferences()
+    preferences: any Preferences = MemoryPreferences(), installing: (any PluginInstalling)? = nil,
+    paths: AppPaths = AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample")
   ) {
     model = HealthModel(
-      store: store, installer: installer, spoolStatus: { [spool] in spool.value },
+      store: store, installer: installing ?? installer, spoolStatus: { [spool] in spool.value },
       opencodeProcess: { [opencode] in try opencode.value.get() }, untilNextLook: looks.next, activity: activity,
-      paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
+      paths: paths,
       preferences: preferences, canChangePlugin: canChangePlugin, now: { [now] in now.value },
       time: LocalTime(locale: locale, timeZone: timeZone))
   }
