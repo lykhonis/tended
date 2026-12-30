@@ -46,5 +46,3 @@
 {"v":1,"id":"00000000-0000-4000-8000-000000000006","source":"manual","kind":"pin.started","at":1768467646000,"data":{"clientID":"client-sample","projectID":"project-sample"}}
 {"v":1,"id":"00000000-0000-4000-8000-000000000007","source":"manual","kind":"pin.ended","at":1768467647000,"data":{}}
 {"v":1,"id":"00000000-0000-4000-8000-000000000008","source":"manual","kind":"pin.started","at":1768467648000,"data":{"clientID":"client-sample"}}
-{"v":1,"id":"00000000-0000-4000-8000-000000000009","source":"manual","kind":"pause.started","at":1768467649000,"data":{}}
-{"v":1,"id":"00000000-0000-4000-8000-000000000010","source":"manual","kind":"pause.ended","at":1768467650000,"data":{}}

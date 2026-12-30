@@ -113,8 +113,6 @@ enum SampleObservations {
     make("00000000-0000-4000-8000-000000000007", .manual, 47, nil, .pinEnded),
     make(
       "00000000-0000-4000-8000-000000000008", .manual, 48, nil, .pinStarted(clientID: "client-sample", projectID: nil)),
-    make("00000000-0000-4000-8000-000000000009", .manual, 49, nil, .pauseStarted),
-    make("00000000-0000-4000-8000-000000000010", .manual, 50, nil, .pauseEnded),
   ]
 
   private static func event(

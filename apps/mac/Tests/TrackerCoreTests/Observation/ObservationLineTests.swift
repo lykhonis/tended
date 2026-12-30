@@ -160,6 +160,13 @@ import TrackerCore
     #expect(ObservationLine.parse(Data(#"{"v":1,"kind":"run.paused"}"#.utf8)) == .skipped(.unknownKind))
   }
 
+  @Test(arguments: ["pause.started", "pause.ended"])
+  func aPauseIsNoKind(name: String) {
+    let line = SpoolLines.line(source: #""manual""#, kind: name, sessionID: nil)
+    #expect(ObservationLine.parse(line) == .skipped(.unknownKind))
+    #expect(ObservationKind(rawValue: name) == nil)
+  }
+
   @Test(arguments: [
     Data(),
     Data("   ".utf8),

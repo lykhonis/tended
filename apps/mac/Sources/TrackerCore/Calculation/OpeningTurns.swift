@@ -26,7 +26,7 @@ extension Observation {
     case .runStarted, .runAlive, .runEnded, .responseFinished: true
     case .promptSent, .sessionSeen, .sessionRemoved, .ownerAsked, .ownerAnswered, .resultViewed, .viewChanged,
       .viewAlive, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed, .inputMinute, .screenLocked, .screenUnlocked,
-      .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded, .pauseStarted, .pauseEnded:
+      .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded:
       false
     }
   }

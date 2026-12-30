@@ -53,8 +53,6 @@ import TrackerCore
   @Test func nothingElseEndsAPin() {
     var day = day()
     day.prompt("ses-b", at: "10:10")
-    day.add(.pauseStarted, from: .manual, at: "10:20")
-    day.add(.pauseEnded, from: .manual, at: "10:30")
     day.add(.systemWoke, from: .presence, at: "10:40")
     day.add(.screenUnlocked, from: .presence, at: "10:40")
     day.prompt("ses-a", at: "01-06 11:00")

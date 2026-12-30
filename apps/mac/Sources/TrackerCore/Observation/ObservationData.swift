@@ -36,8 +36,6 @@ public enum ObservationData: Sendable, Equatable {
   case timezoneChanged(identifier: String)
   case pinStarted(clientID: String, projectID: String?)
   case pinEnded
-  case pauseStarted
-  case pauseEnded
 
   public var kind: ObservationKind {
     switch self {
@@ -65,8 +63,6 @@ public enum ObservationData: Sendable, Equatable {
     case .timezoneChanged: .timezoneChanged
     case .pinStarted: .pinStarted
     case .pinEnded: .pinEnded
-    case .pauseStarted: .pauseStarted
-    case .pauseEnded: .pauseEnded
     }
   }
 }
@@ -109,8 +105,6 @@ extension ObservationData: Encodable, DecodableWithConfiguration {
       self = .pinStarted(
         clientID: try value(.clientID), projectID: try container.decodeWhenPresent(String.self, forKey: .projectID))
     case .pinEnded: self = .pinEnded
-    case .pauseStarted: self = .pauseStarted
-    case .pauseEnded: self = .pauseEnded
     }
   }
 
@@ -147,7 +141,7 @@ extension ObservationData: Encodable, DecodableWithConfiguration {
       try container.encode(clientID, forKey: .clientID)
       try container.encodeIfPresent(projectID, forKey: .projectID)
     case .sessionRemoved, .runStarted, .runAlive, .spoolOpened, .spoolClosed, .screenLocked, .screenUnlocked,
-      .systemSlept, .systemWoke, .pinEnded, .pauseStarted, .pauseEnded:
+      .systemSlept, .systemWoke, .pinEnded:
       break
     }
   }

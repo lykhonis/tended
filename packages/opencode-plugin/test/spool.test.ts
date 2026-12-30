@@ -554,7 +554,7 @@ test("the shared valid lines hold every kind, source, focus and drop reason, as 
   assert.deepEqual(
     values(({ kind }) => kind),
     [
-      ...["input.minute", "owner.answered", "owner.asked", "pause.ended", "pause.started", "pin.ended", "pin.started"],
+      ...["input.minute", "owner.answered", "owner.asked", "pin.ended", "pin.started"],
       ...["prompt.sent", "response.finished", "result.viewed", "run.alive", "run.ended", "run.started"],
       ...["screen.locked", "screen.unlocked", "session.removed", "session.seen"],
       ...["spool.closed", "spool.dropped", "spool.opened", "system.slept", "system.woke", "timezone.changed"],
