@@ -20,7 +20,7 @@ import TrackerCore
       bench.disk.text(.status) == """
         # Written by the app. An edit of this file has no effect.
         state: current
-        checkedAt: "2026-05-04T13:00:02Z"
+        writtenAt: "2026-05-04T13:00:02Z"
         fileSHA256: "\(sha(handText(rate: "110.00")))"
         fileInForce: true
         version: 2

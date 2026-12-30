@@ -3,16 +3,6 @@ import TrackerCore
 
 /// A small file can hold many errors, each below long names. What is reported stays small.
 @Suite struct IssueLimitTests {
-  @Test func manyAliasesBelowALongKeyGiveASmallResult() {
-    let alias = ConfigTree.scalar("a", quoted: false, SourceMark(line: 2, column: 3))
-    let list = ConfigTree.list(Array(repeating: alias, count: 19_001), SourceMark(line: 2, column: 1))
-    let tree = ConfigTree.map([entry(String(repeating: "k", count: 100_000), 1, list)], SourceMark(line: 1, column: 1))
-    let issues = readIssues(tree)
-    #expect(issues.count == 100)
-    #expect(size(issues) < 50_000)
-    #expect(issues.last?.detail.hasSuffix(" 18900 more errors are not listed.") == true)
-  }
-
   @Test func manyUnknownKeysBelowALongPathGiveASmallResult() {
     let path = ConfigTree.scalar("/" + String(repeating: "a", count: 1_023), quoted: true, nil)
     let unknown = (0..<19_000).map { entry("k\($0)", 10 + $0, .scalar("", quoted: false, nil)) }

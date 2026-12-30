@@ -117,6 +117,14 @@ import TrackerCore
     #expect(found.map(\.path) == paths)
   }
 
+  /// Both the key and its value are empty, and YAML gives them the same place.
+  @Test(arguments: [("settings: {? }", mark(2, 14)), ("clients: [? ]", mark(2, 13))])
+  func anEmptyKeyWithoutAValueIsNoAlias(line: String, place: SourceMark) {
+    let found = allIssues(read("version: 1\n\(line)"))
+    #expect(found.filter { $0.code == .unknownKey }.map(\.mark) == [place])
+    #expect(!found.contains { $0.code == .aliasNotAllowed })
+  }
+
   @Test(arguments: [("? [a]\n: 1", mark(1, 3)), ("a:\n  {b: 1}: 1", mark(2, 3)), ("? - a\n: 1", mark(1, 3))])
   func aKeyIsText(text: String, place: SourceMark) {
     let found = issues(read(text))

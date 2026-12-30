@@ -452,7 +452,7 @@ public actor ConfigService {
   private func write(_ status: ConfigStatus) {
     guard status != shownStatus else { return }
     reporting {
-      _ = try files.replace(.status, with: status.text(checkedAt: now()), ifStill: nil)
+      _ = try files.replace(.status, with: status.text(writtenAt: now()), ifStill: nil)
       shownStatus = status
     }
   }
