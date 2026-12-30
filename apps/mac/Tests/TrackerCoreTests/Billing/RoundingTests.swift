@@ -29,7 +29,7 @@ struct RoundingCase: CustomTestStringConvertible {
 }
 
 @Suite struct RoundingTests {
-  @Test(arguments: [
+  private static let cases = [
     // Step 15 is 900 s. Total 3000 s = 50 min, up to 60 = 1 h. Attention 1200 s = 20 min, up to 30 = 0.5 h.
     RoundingCase(.up, 15, 900, 300, 1800, "0.5", "0.5"),
     // 3600 s is 4 steps already. Attention 1800 s is 2 steps already.
@@ -60,7 +60,9 @@ struct RoundingCase: CustomTestStringConvertible {
     RoundingCase(.none, 15, 17, 0, 0, "0", "0"),
     // Total 1010 s = 0.2806 h. Attention 505 s = 0.1403 h. The agent gets the rest, 0.14 h.
     RoundingCase(.none, 15, 505, 0, 505, "0.14", "0.14"),
-  ])
+  ]
+
+  @Test(arguments: cases)
   func theHoursOfALine(_ sample: RoundingCase) throws {
     let lines = SampleBilling.lines(
       SampleTime.time(attention: sample.attention, wait: sample.wait, agent: sample.agent),
@@ -72,6 +74,26 @@ struct RoundingCase: CustomTestStringConvertible {
     #expect(line.attentionSeconds == sample.attention + sample.wait)
     #expect(line.attendedWaitSeconds == sample.wait)
     #expect(line.agentSeconds == sample.agent)
+  }
+
+  /// Half, a third and the rest of each time on three projects. The day is rounded and not its lines.
+  @Test(arguments: cases)
+  func theSameDayOnThreeProjectsHasTheSameHours(_ sample: RoundingCase) {
+    var time = SampleTime()
+    for (category, seconds) in [
+      (ClockCategory.attention, sample.attention), (.attendedWait, sample.wait), (.agent, sample.agent),
+    ] {
+      let milliseconds = Int64(seconds) * 1000
+      let parts = [milliseconds / 2, milliseconds / 3, milliseconds - milliseconds / 2 - milliseconds / 3]
+      for (project, part) in zip([nil, "app", "website"], parts) {
+        time.add(category, milliseconds: part, shares: SampleTime.whole(project))
+      }
+    }
+    let lines = SampleBilling.lines(
+      time.segments, terms(roundingStepMinutes: sample.step, roundingMode: sample.mode))
+    #expect(lines.count == 3)
+    #expect(lines.reduce(0) { $0 + $1.attentionHours } == decimal(sample.attentionHours))
+    #expect(lines.reduce(0) { $0 + $1.agentHours } == decimal(sample.agentHours))
   }
 
   /// Attention of 450 s goes up to 15 min, and the total of 1300 s goes down to the same 15 min.
@@ -98,16 +120,24 @@ struct RoundingCase: CustomTestStringConvertible {
     #expect(line.agentHours == decimal("0.25"))
   }
 
-  /// Three steps of 5 minutes: 15 min = 0.25 h, of which attention 5 min = 0.0833333333 h. The rest is the agent's.
-  @Test func hoursWithoutAnEndStillAddUp() throws {
+  /// Three steps of 5 minutes: 15 min = 0.25 h, of which attention 5 min = 0.0833 h, so 0.08. The rest is the agent's.
+  @Test func hoursWithoutAnEndHaveTwoDecimalsAndStillAddUp() throws {
     let time = SampleTime.time(attention: 300, agent: 600)
     let line = try #require(
       SampleBilling.lines(time, terms(rate("90.03"), roundingStepMinutes: 5)).first)
-    #expect(line.attentionHours == decimal("0.0833333333"))
-    #expect(line.agentHours == decimal("0.1666666667"))
-    // 5 of 60 minutes at 90.03 are 7.5025. 10 minutes are 15.005, a half that goes up.
-    #expect(line.attentionAmount == money("7.50"))
-    #expect(line.agentAmount == money("15.01"))
+    #expect(line.attentionHours == decimal("0.08"))
+    #expect(line.agentHours == decimal("0.17"))
+    // 0.08 × 90.03 = 7.2024 and 0.17 × 90.03 = 15.3051.
+    #expect(line.attentionAmount == money("7.20"))
+    #expect(line.agentAmount == money("15.31"))
+  }
+
+  @Test(arguments: [(5, "0.08", "8"), (10, "0.17", "17")])
+  func aStepThatIsNoWholeHundredthIsBilledAtItsHours(step: Int, hours: String, amount: String) throws {
+    let time = SampleTime.time(attention: step * 60)
+    let line = try #require(SampleBilling.lines(time, terms(rate("100"), roundingStepMinutes: step)).first)
+    #expect(line.attentionHours == decimal(hours))
+    #expect(line.attentionAmount == money(amount))
   }
 
   @Test func withoutOwnRoundingTheGlobalOneApplies() throws {

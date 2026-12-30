@@ -1,7 +1,8 @@
 import Foundation
 
 public enum Billing {
-  /// One line for each client, day and project on the clock, in that order.
+  /// One line for each client, day and project on the clock, in that order. The day of a client is rounded once and
+  /// spread over its projects, so a project with very little time can have a line without hours.
   public static func lines(
     clock: [ClockSegment], sessions: [SessionInfo], settings: SettingsHistory, terms: TermsHistory, zones: ZoneHistory
   ) -> [ReportLine] {
@@ -16,11 +17,12 @@ public enum Billing {
       let terms = terms.terms(clientID: key.clientID, on: key.day)
       let projectIDs = Set(segments.flatMap(\.projectShares).map(\.projectID)).sorted(by: String?.isOrderedBefore)
       let times = ProjectTimes(of: segments, projectIDs: projectIDs)
+      let hours = DayHours(times, Rounding(mode: terms.roundingMode, stepMinutes: terms.roundingStepMinutes))
       return projectIDs.enumerated().map { place, projectID in
         let own = segments.filter { $0.projectShares.contains { $0.projectID == projectID } }
         let shares = own.flatMap(\.projectShares).filter { $0.projectID == projectID }
         return ReportLine(
-          LineKey(day: key.day, clientID: key.clientID, projectID: projectID), times, place, terms,
+          LineKey(day: key.day, clientID: key.clientID, projectID: projectID), times, hours, place, terms,
           sessionTitles: titles.titles(of: shares.flatMap(\.sessionIDs)), segments: own)
       }
     }
@@ -39,7 +41,8 @@ public enum Billing {
     }
   }
 
-  /// One total for each client, ordered by its identifier.
+  /// One total for each client, ordered by its identifier. A line without rows adds no amount, so no total has a
+  /// currency that no row has.
   public static func totals(lines: [ReportLine]) -> [ClientTotal] {
     Dictionary(grouping: lines, by: \.clientID).map { clientID, lines in
       let rows = Dictionary(grouping: lines.flatMap(\.rows), by: \.kind)
@@ -55,7 +58,8 @@ public enum Billing {
               kind: kind, hours: rows.reduce(0) { $0 + $1.hours }, amounts: rows.compactMap(\.amount).addedByCurrency)
           }
         },
-        amounts: lines.flatMap { [$0.attentionAmount, $0.agentAmount] }.compactMap(\.self).addedByCurrency)
+        amounts: lines.filter { !$0.rows.isEmpty }.flatMap { [$0.attentionAmount, $0.agentAmount] }
+          .compactMap(\.self).addedByCurrency)
     }
     .sorted { $0.clientID < $1.clientID }
   }
@@ -102,20 +106,14 @@ extension ReportLine {
       agentAmount: agentAmount, rows: rows, sessionTitles: sessionTitles, segments: [])
   }
 
-  /// `place` is that of the project among the times.
+  /// `place` is that of the project among the times and the hours.
   fileprivate init(
-    _ key: LineKey, _ times: ProjectTimes, _ place: Int, _ terms: ResolvedTerms, sessionTitles: [String],
-    segments: [ClockSegment]
+    _ key: LineKey, _ times: ProjectTimes, _ hours: DayHours, _ place: Int, _ terms: ResolvedTerms,
+    sessionTitles: [String], segments: [ClockSegment]
   ) {
-    let rounding = Rounding(mode: terms.roundingMode, stepMinutes: terms.roundingStepMinutes)
-    let total = rounding.rounded(times.attention[place] + times.agent[place])
-    // Never more than the total, because a longer time is never rounded to less.
-    let attended = rounding.rounded(times.attention[place])
-    let attention = PricedHours(hours: Rounding.hours(attended), time: attended, rate: terms.rate)
+    let attention = PricedHours(hours: hours.attention[place], rate: terms.rate)
     // Without a rate the client has no price at all, also when only a rate for the agent is given.
-    let agent = PricedHours(
-      hours: Rounding.hours(total) - attention.hours, time: total - attended,
-      rate: terms.rate == nil ? nil : terms.agentRate)
+    let agent = PricedHours(hours: hours.agent[place], rate: terms.rate == nil ? nil : terms.agentRate)
     // Each time is made whole on its own, so a part could be a millisecond longer than what it is a part of.
     let estimatedAttention = min(times.estimatedAttention[place], times.attention[place])
     let estimatedAgent = min(times.estimatedAgent[place], times.agent[place])
@@ -140,11 +138,10 @@ private struct PricedHours {
   let rate: Rate?
   let amount: Money?
 
-  /// `time` is the rounded time in milliseconds.
-  init(hours: Decimal, time: Int64, rate: Rate?) {
+  init(hours: Decimal, rate: Rate?) {
     self.hours = hours
     self.rate = rate
-    amount = rate.flatMap { Rounding.amount(time, at: $0) }
+    amount = rate.flatMap { Rounding.amount(hours, at: $0) }
   }
 }
 

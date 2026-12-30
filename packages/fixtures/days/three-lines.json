@@ -1,0 +1,196 @@
+{
+  "observations": [
+    {
+      "id": "seen-1",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603000000,
+      "sessionID": "ses-app",
+      "data": {
+        "directory": "/work/a/app",
+        "title": "Login form"
+      }
+    },
+    {
+      "id": "seen-2",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603060000,
+      "sessionID": "ses-site",
+      "data": {
+        "directory": "/work/a/site",
+        "title": "Start page"
+      }
+    },
+    {
+      "id": "pin-1",
+      "source": "manual",
+      "kind": "pin.started",
+      "at": 1767603600000,
+      "data": {
+        "clientID": "client-a"
+      }
+    },
+    {
+      "id": "pin-2",
+      "source": "manual",
+      "kind": "pin.started",
+      "at": 1767606600000,
+      "data": {
+        "clientID": "client-a",
+        "projectID": "app"
+      }
+    },
+    {
+      "id": "unpin-1",
+      "source": "manual",
+      "kind": "pin.ended",
+      "at": 1767607800000,
+      "data": {}
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767609000000,
+      "sessionID": "ses-app",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767609000000,
+      "sessionID": "ses-app",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767610800000,
+      "sessionID": "ses-app",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767610800000,
+      "sessionID": "ses-site",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767610800000,
+      "sessionID": "ses-site",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767611520000,
+      "sessionID": "ses-site",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 100,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 40,
+                  "currency": "EUR"
+                },
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [
+                {
+                  "id": "app",
+                  "name": "App",
+                  "archived": false
+                },
+                {
+                  "id": "website",
+                  "name": "Website",
+                  "archived": false
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                },
+                {
+                  "path": "/work/a/app",
+                  "projectID": "app"
+                },
+                {
+                  "path": "/work/a/site",
+                  "projectID": "website"
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

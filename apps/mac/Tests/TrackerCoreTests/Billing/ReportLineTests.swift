@@ -28,7 +28,7 @@ import TrackerCore
       ])
   }
 
-  /// 45 min for three projects are exactly 15 min each, so no line goes up by a step.
+  /// 45 min for three projects are exactly 15 min each.
   @Test func aThirdOfATimeThatDividesIsExact() {
     var time = SampleTime()
     time.add(.agent, seconds: 2700, shares: Self.thirds)
@@ -38,7 +38,7 @@ import TrackerCore
   }
 
   /// 540 stretches of 5000 ms are 2700 s, so 15 min for each of three. A third of one stretch is no whole number of
-  /// milliseconds; made whole each time, 1667 ms would add up to 900.18 s and the line would go up to half an hour.
+  /// milliseconds; made whole each time, 1667 ms would add up to 2700.54 s and the day would go up to an hour.
   @Test func nothingOfASharedStretchIsLostOrAddedHoweverOftenItIsCut() {
     var time = SampleTime()
     for number in 0..<540 {
@@ -49,15 +49,16 @@ import TrackerCore
     #expect(lines.map(\.agentHours) == [decimal("0.25"), decimal("0.25"), decimal("0.25")])
   }
 
-  /// Half of 900001 ms and half of 899999 ms are 900000 ms, exactly 15 min.
-  @Test func twoHalvesOfAMillisecondAreOne() throws {
+  /// Half of 900001 ms and half of 899999 ms are 900000 ms, exactly 15 min, and the day is exactly half an hour. Of
+  /// the other 15 min the app has 450000.5 ms, made whole 450001, so the hundredth that is left is the app's.
+  @Test func twoHalvesOfAMillisecondAreOne() {
     let halves = ["0.5", "0.5"]
     var time = SampleTime()
     time.add(.agent, milliseconds: 900_001, shares: Self.shares([nil, "app"], halves))
     time.add(.agent, milliseconds: 899_999, shares: Self.shares([nil, "website"], halves))
-    let line = try #require(SampleBilling.lines(time.segments).first)
-    #expect(line.projectID == nil)
-    #expect(line.agentHours == decimal("0.25"))
+    let lines = SampleBilling.lines(time.segments)
+    #expect(lines.map(\.projectID) == [nil, "app", "website"])
+    #expect(lines.map(\.agentHours) == [decimal("0.25"), decimal("0.13"), decimal("0.12")])
   }
 
   /// 1 h of the agent, of which the website has a quarter.

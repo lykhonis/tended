@@ -36,8 +36,8 @@ import TrackerCore
       for (counted, time) in seconds { #expect(counted == time / (1000 * SlotBilling.parts)) }
 
       let terms = count.terms(key.client, key.day)
-      #expect(fourDecimals(line.attentionHours) == expected.attentionHours)
-      #expect(abs(fourDecimals(line.agentHours) - expected.agentHours) <= 1)
+      #expect(try hundredths(line.attentionHours) == expected.attentionHours)
+      #expect(try hundredths(line.agentHours) == expected.agentHours)
       #expect(try line.attentionAmount.map(minor) == expected.attentionMinor)
       #expect(try line.agentAmount.map(minor) == expected.agentMinor)
       #expect(line.attentionAmount?.currency == terms.rate?.currency)
@@ -67,7 +67,7 @@ import TrackerCore
         #expect(try row.amount.map(minor) == (isAttention ? expected.attentionMinor : expected.agentMinor))
       }
     case .merged:
-      #expect(rows.map(\.kind) == (expected.attentionHours + expected.agentHours > 0 ? [.merged] : []))
+      #expect(rows.map(\.kind) == (expected.hasRow ? [.merged] : []))
       for row in rows {
         #expect(row.rate == (terms.rate == terms.agentRate ? terms.rate : nil))
         let added = expected.attentionMinor.flatMap { one in expected.agentMinor.map { one + $0 } }
@@ -85,7 +85,7 @@ import TrackerCore
         let line = count.line(key)
         estimated.attention += line.time.estimatedAttention / (1000 * SlotBilling.parts)
         estimated.agent += line.time.estimatedAgent / (1000 * SlotBilling.parts)
-        guard let rate = count.terms(key.client, key.day).rate else { continue }
+        guard line.hasRow, let rate = count.terms(key.client, key.day).rate else { continue }
         amounts[rate.currency, default: 0] += (line.attentionMinor ?? 0) + (line.agentMinor ?? 0)
       }
       #expect(total.estimatedAttentionSeconds == estimated.attention)
@@ -199,12 +199,9 @@ import TrackerCore
     }
   }
 
-  /// Rounded to four decimals, halves up.
-  private func fourDecimals(_ hours: Decimal) -> Int {
-    var value = hours * 10_000
-    var rounded = Decimal()
-    NSDecimalRound(&rounded, &value, 0, .plain)
-    return SlotBilling.whole(rounded)
+  /// Fails when the hours have more than two decimals.
+  private func hundredths(_ hours: Decimal) throws -> Int {
+    try #require(Int((hours * 100).description))
   }
 
   /// Fails when an amount is not whole in the smallest unit of its currency.

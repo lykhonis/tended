@@ -27,6 +27,11 @@ struct SampleTime {
     return time.segments
   }
 
+  /// All of a stretch for one project, or for the client without one.
+  static func whole(_ projectID: String?) -> [ProjectShare] {
+    [ProjectShare(projectID: projectID, share: 1, sessionIDs: [])]
+  }
+
   mutating func add(
     _ category: ClockCategory, seconds: Int,
     shares: [ProjectShare] = [ProjectShare(projectID: nil, share: 1, sessionIDs: [])],

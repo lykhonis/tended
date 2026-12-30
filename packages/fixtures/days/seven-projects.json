@@ -1,0 +1,411 @@
+{
+  "observations": [
+    {
+      "id": "seen-1",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603001000,
+      "sessionID": "ses-1",
+      "data": {
+        "directory": "/work/a/p1",
+        "title": "Release notes"
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-1",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-2",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603002000,
+      "sessionID": "ses-2",
+      "data": {
+        "directory": "/work/a/p2",
+        "title": "Price list"
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-2",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-3",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603003000,
+      "sessionID": "ses-3",
+      "data": {
+        "directory": "/work/a/p3",
+        "title": "Login form"
+      }
+    },
+    {
+      "id": "prompt-3",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-3",
+      "data": {
+        "messageID": "msg-prompt-3",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-4",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603004000,
+      "sessionID": "ses-4",
+      "data": {
+        "directory": "/work/a/p4",
+        "title": "Search field"
+      }
+    },
+    {
+      "id": "prompt-4",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-4",
+      "data": {
+        "messageID": "msg-prompt-4",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-5",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603005000,
+      "sessionID": "ses-5",
+      "data": {
+        "directory": "/work/a/p5",
+        "title": "Start page"
+      }
+    },
+    {
+      "id": "prompt-5",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-5",
+      "data": {
+        "messageID": "msg-prompt-5",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-6",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603006000,
+      "sessionID": "ses-6",
+      "data": {
+        "directory": "/work/a/p6",
+        "title": "Month report"
+      }
+    },
+    {
+      "id": "prompt-6",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-6",
+      "data": {
+        "messageID": "msg-prompt-6",
+        "automation": false
+      }
+    },
+    {
+      "id": "seen-7",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767603007000,
+      "sessionID": "ses-7",
+      "data": {
+        "directory": "/work/a/p7",
+        "title": "Tax tables"
+      }
+    },
+    {
+      "id": "prompt-7",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603300000,
+      "sessionID": "ses-7",
+      "data": {
+        "messageID": "msg-prompt-7",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-1",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-1",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-2",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-2",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-3-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-3",
+      "data": {}
+    },
+    {
+      "id": "run-3-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-3",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-4-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-4",
+      "data": {}
+    },
+    {
+      "id": "run-4-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-4",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-5-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-5",
+      "data": {}
+    },
+    {
+      "id": "run-5-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-5",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-6-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-6",
+      "data": {}
+    },
+    {
+      "id": "run-6-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-6",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "run-7-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-7",
+      "data": {}
+    },
+    {
+      "id": "run-7-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767603660000,
+      "sessionID": "ses-7",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 100,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": {
+                  "perHour": 100,
+                  "currency": "EUR"
+                },
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [
+                {
+                  "id": "p1",
+                  "name": "Project 1",
+                  "archived": false
+                },
+                {
+                  "id": "p2",
+                  "name": "Project 2",
+                  "archived": false
+                },
+                {
+                  "id": "p3",
+                  "name": "Project 3",
+                  "archived": false
+                },
+                {
+                  "id": "p4",
+                  "name": "Project 4",
+                  "archived": false
+                },
+                {
+                  "id": "p5",
+                  "name": "Project 5",
+                  "archived": false
+                },
+                {
+                  "id": "p6",
+                  "name": "Project 6",
+                  "archived": false
+                },
+                {
+                  "id": "p7",
+                  "name": "Project 7",
+                  "archived": false
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/work/a/p1",
+                  "projectID": "p1"
+                },
+                {
+                  "path": "/work/a/p2",
+                  "projectID": "p2"
+                },
+                {
+                  "path": "/work/a/p3",
+                  "projectID": "p3"
+                },
+                {
+                  "path": "/work/a/p4",
+                  "projectID": "p4"
+                },
+                {
+                  "path": "/work/a/p5",
+                  "projectID": "p5"
+                },
+                {
+                  "path": "/work/a/p6",
+                  "projectID": "p6"
+                },
+                {
+                  "path": "/work/a/p7",
+                  "projectID": "p7"
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

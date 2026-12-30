@@ -111,7 +111,7 @@ import TrackerTestSupport
       agentSeconds: 0, estimatedAttentionSeconds: 0, estimatedAgentSeconds: 0, attentionHours: 0, agentHours: 0,
       attentionAmount: money("0"), agentAmount: money("0"), rows: [], sessionTitles: ["Short"], segments: [])
     let report = SampleReport.report([nothing])
-    #expect(report.total?.amounts == [money("0")])
+    #expect(report.total?.amounts == [])
     #expect(try csv(report).header == ["record", "day", "project", "kind", "hours", "sessions"])
     #expect(try csv(report).records.isEmpty)
   }

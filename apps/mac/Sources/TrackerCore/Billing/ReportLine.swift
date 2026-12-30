@@ -18,7 +18,7 @@ public struct ReportRow: Sendable, Equatable, Codable {
   }
 
   public let kind: ReportRowKind
-  /// For `merged`, the rounded total of the line.
+  /// For `merged`, the hours of attention and of the agent added.
   public let hours: Decimal
   /// The rate the amount was calculated with. For `merged`, only when both categories have the same rate.
   public let rate: Rate?
@@ -51,7 +51,8 @@ public struct ReportRow: Sendable, Equatable, Codable {
   }
 }
 
-/// One client, day and project. The seconds are whole seconds of time that was not rounded; the hours are rounded.
+/// One client, day and project. The seconds are whole seconds of time that was not rounded; the hours are the line's part
+/// of the rounded day of the client, with two decimals.
 public struct ReportLine: Sendable, Equatable, Codable {
   /// The keys of saved reports. A saved report is never rewritten, so they never change.
   private enum CodingKeys: String, CodingKey {

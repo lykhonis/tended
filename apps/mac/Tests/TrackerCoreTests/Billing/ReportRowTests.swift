@@ -65,10 +65,29 @@ import TrackerCore
     #expect(line.rows == [ReportRow(kind: .merged, hours: 2, rate: nil, amount: money("135.75"))])
   }
 
-  /// Two quarters of an hour at 0.1 are 0.025 each, so 0.03 each and 0.06 together. Half an hour would be 0.05.
-  @Test func theAmountOfAMergedRowIsTheTwoRoundedAmountsAdded() throws {
-    let line = try line(SampleTime.time(attention: 900, agent: 900), terms(rate("0.1"), agentGrouping: .merged))
-    #expect(line.rows.map(\.amount) == [money("0.06")])
+  /// 108 s are 0.03 h and 144 s are 0.04 h. 0.03 × 99.50 = 2.985, a half that goes up, and 0.04 × 99.50 = 3.98.
+  @Test(arguments: [(108, "0.03", "2.99"), (144, "0.04", "3.98")])
+  func anAmountIsTheHoursShownTimesTheRate(seconds: Int, hours: String, amount: String) throws {
+    let price = terms(rate("99.50"), roundingMode: RoundingMode.none)
+    let attention = try line(SampleTime.time(attention: seconds), price)
+    #expect(
+      attention.rows
+        == [ReportRow(kind: .attention, hours: decimal(hours), rate: rate("99.50"), amount: money(amount))])
+    let agent = try line(SampleTime.time(agent: seconds), price)
+    #expect(
+      agent.rows == [ReportRow(kind: .agent, hours: decimal(hours), rate: rate("99.50"), amount: money(amount))])
+  }
+
+  /// 0.03 h each at 99.50 are 2.99 each and 5.98 together. 0.06 × 99.50 would be 5.97.
+  @Test func bothGroupingsGiveTheSameAmount() throws {
+    let time = SampleTime.time(attention: 108, agent: 108)
+    let merged = try line(time, terms(rate("99.50"), agentGrouping: .merged, roundingMode: RoundingMode.none))
+    #expect(
+      merged.rows == [ReportRow(kind: .merged, hours: decimal("0.06"), rate: rate("99.50"), amount: money("5.98"))])
+    let separate = try line(time, terms(rate("99.50"), roundingMode: RoundingMode.none))
+    #expect(separate.rows.map(\.amount) == [money("2.99"), money("2.99")])
+    #expect(Billing.totals(lines: [merged]).map(\.amounts) == [[money("5.98")]])
+    #expect(Billing.totals(lines: [separate]).map(\.amounts) == [[money("5.98")]])
   }
 
   @Test func aRowWithoutHoursIsLeftOut() throws {
