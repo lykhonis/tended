@@ -96,14 +96,19 @@ public actor PluginInstaller {
     }
   }
 
-  /// Looks at the folder first, and asks opencode only about a whole one of this version.
+  /// Looks at the folder first, and asks opencode only about a whole and current one, and only when opencode runs.
   public func check() async throws -> PluginHealth {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
       if let problem = try await looking({ try problem(in: config) }) { return problem }
       try files.createMissingFolders(to: paths.checkLocation)
       let check = PluginCheck(opencode: opencode, files: files, location: paths.checkLocation, wait: wait)
-      let health = try await check.health(ofPluginAt: folders(in: config).plugin.path)
+      let health: PluginHealth
+      do {
+        health = try await check.health(ofPluginAt: folders(in: config).plugin.path)
+      } catch OpencodeError.notRunning {
+        health = .notAsked
+      }
       // Another copy of the app can have changed the plugin while opencode was asked.
       return try await looking { try problem(in: config) } ?? health
     }

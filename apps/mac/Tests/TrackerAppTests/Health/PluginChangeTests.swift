@@ -132,6 +132,9 @@ import TrackerSetup
     let failed = Explanation.of(OpencodeError.commandFailed(exitCode: 3, stderr: "no such command\n"))
     #expect(failed.technical == "Exit code 3. no such command")
     #expect(!failed.text.contains("no such command"))
+    let unreadable = [RegistrationFault.mayNotBeRead, .notInKnownForm]
+      .map { Explanation.of(OpencodeError.unreadableRegistration($0)) }
+    #expect(unreadable.map(\.technical) == ["service.json may not be read.", "service.json is not in the known form."])
     let other = Explanation.of(SampleError("disk full"), otherwise: "It did not work.")
     #expect(other == Explanation(text: "It did not work.", technical: "disk full"))
   }

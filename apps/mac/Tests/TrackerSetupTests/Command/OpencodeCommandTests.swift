@@ -16,35 +16,43 @@ import TrackerSetup
   }
 
   @Test func argumentsReachTheProcessAsGiven() async throws {
-    try script("own/opencode", #"for argument in "$@"; do echo "[$argument]"; done"#)
+    try script(
+      "own/opencode",
+      """
+      [ "$1" = debug ] && echo "state      \(root)" && exit
+      [ "$3" = /api/info ] && echo '{ "pid": 7 }' && exit
+      for argument in "$@"; do echo "[$argument]"; done
+      """)
+    try Data(#"{ "url": "http://127.0.0.1:4096", "pid": 7 }"#.utf8).write(to: URL(filePath: "\(root)/service.json"))
     let given = ["api", "a value with spaces", #"it's "quoted""#, "", "$HOME; *", "location[directory]=/work/a b"]
     let output = try await command().run(given)
     #expect(output.exitCode == 0)
-    #expect(output.stdout == Data(given.map { "[\($0)]\n" }.joined().utf8))
+    let expected = given + ["--server", "http://127.0.0.1:4096"]
+    #expect(output.stdout == Data(expected.map { "[\($0)]\n" }.joined().utf8))
     #expect(output.stderr.isEmpty)
   }
 
   @Test func theExitCodeAndBothOutputsAreGiven() async throws {
     try script("own/opencode", "echo out; echo problem >&2; exit 3")
-    let output = try await command().run([])
+    let output = try await command().run(["--version"])
     #expect(output == CommandOutput(exitCode: 3, stdout: Data("out\n".utf8), stderr: Data("problem\n".utf8)))
   }
 
   @Test func aLargeOutputIsGivenWhole() async throws {
     try script("own/opencode", "/bin/dd if=/dev/zero bs=65536 count=64 2>/dev/null")
-    #expect(try await command().run([]).stdout.count == 64 * 65536)
+    #expect(try await command().run(["--version"]).stdout.count == 64 * 65536)
   }
 
   @Test func aProgramLeftRunningDoesNotHoldTheAnswerBack() async throws {
     try script("own/opencode", "/bin/sleep 5 & echo done")
     let start = ContinuousClock.now
-    #expect(try await command().run([]).stdout == Data("done\n".utf8))
+    #expect(try await command().run(["--version"]).stdout == Data("done\n".utf8))
     #expect(ContinuousClock.now - start < .seconds(4))
   }
 
   @Test func theEnvironmentIsPassedOn() async throws {
     try script("own/opencode", #"echo "$SAMPLE_VALUE|$PATH""#)
-    let output = try await command(["SAMPLE_VALUE": "a b"]).run([])
+    let output = try await command(["SAMPLE_VALUE": "a b"]).run(["--version"])
     #expect(output.stdout == Data("a b|\(root)/own\n".utf8))
   }
 
@@ -52,30 +60,30 @@ import TrackerSetup
     try script("own/opencode", "echo own")
     try script("login/opencode", "echo login")
     let shell = try loginShell(path: "\(root)/login")
-    #expect(try await command(loginShell: shell).run([]).stdout == Data("own\n".utf8))
+    #expect(try await command(loginShell: shell).run(["--version"]).stdout == Data("own\n".utf8))
     try FileManager.default.removeItem(atPath: "\(root)/own/opencode")
-    #expect(try await command(loginShell: shell).run([]).stdout == Data("login\n".utf8))
+    #expect(try await command(loginShell: shell).run(["--version"]).stdout == Data("login\n".utf8))
   }
 
   @Test func whatALoginShellPrintsFirstIsNotPartOfItsPath() async throws {
     try script("login/opencode", "echo login")
     let shell = try loginShell(path: "/nowhere:\(root)/login", greeting: "Welcome back")
-    #expect(try await command(loginShell: shell).run([]).stdout == Data("login\n".utf8))
+    #expect(try await command(loginShell: shell).run(["--version"]).stdout == Data("login\n".utf8))
   }
 
   @Test func theExecutableIsSearchedOnce() async throws {
     let shell = try loginShell(path: "\(root)/login")
     let command = command(loginShell: shell)
-    await #expect(throws: OpencodeError.notFound) { try await command.run([]) }
+    await #expect(throws: OpencodeError.notFound) { try await command.run(["--version"]) }
     try script("own/opencode", "echo own")
-    await #expect(throws: OpencodeError.notFound) { try await command.run([]) }
+    await #expect(throws: OpencodeError.notFound) { try await command.run(["--version"]) }
   }
 
   @Test func aMissingExecutableIsNotFoundInEveryCall() async throws {
     try FileManager.default.createDirectory(atPath: "\(root)/own/opencode", withIntermediateDirectories: false)
     try Data("no program".utf8).write(to: URL(filePath: "\(root)/login/opencode"))
     let command = command(loginShell: try loginShell(path: "\(root)/login"))
-    await #expect(throws: OpencodeError.notFound) { try await command.run(["api"]) }
+    await #expect(throws: OpencodeError.notFound) { try await command.run(["--version"]) }
     await #expect(throws: OpencodeError.notFound) { try await command.version() }
     await #expect(throws: OpencodeError.notFound) { try await command.configDirectory() }
   }
@@ -83,16 +91,18 @@ import TrackerSetup
   @Test func anExecutableThatIsGoneIsNotFound() async throws {
     try script("own/opencode", "echo own")
     let command = command()
-    _ = try await command.run([])
+    _ = try await command.run(["--version"])
     try FileManager.default.removeItem(atPath: "\(root)/own/opencode")
-    await #expect(throws: OpencodeError.notFound) { try await command.run([]) }
+    await #expect(throws: OpencodeError.notFound) { try await command.run(["--version"]) }
   }
 
   @Test func aLoginShellThatFailsGivesNoPath() async throws {
     try script("login/opencode", "echo login")
     try script("shell", "echo \(root)/login; exit 1")
-    await #expect(throws: OpencodeError.notFound) { try await command(loginShell: "\(root)/shell").run([]) }
-    await #expect(throws: OpencodeError.notFound) { try await command(loginShell: "\(root)/missing").run([]) }
+    await #expect(throws: OpencodeError.notFound) { try await command(loginShell: "\(root)/shell").run(["--version"]) }
+    await #expect(throws: OpencodeError.notFound) {
+      try await command(loginShell: "\(root)/missing").run(["--version"])
+    }
   }
 
   @Test func theShellOfTheAccountCanBeRun() {
@@ -107,7 +117,7 @@ import TrackerSetup
 
   @Test func aCommandThatDoesNotEndIsEndedAndTimedOut() async throws {
     try script("own/opencode", "echo $$ > \(root)/pid; exec /bin/sleep 10")
-    await #expect(throws: OpencodeError.timedOut) { try await command(timeLimit: Self.short).run([]) }
+    await #expect(throws: OpencodeError.timedOut) { try await command(timeLimit: Self.short).run(["--version"]) }
     try expectEnded()
   }
 
@@ -120,7 +130,7 @@ import TrackerSetup
   @Test func aProgramLeftRunningDoesNotHoldTheTimeLimitBack() async throws {
     try script("own/opencode", "trap '' TERM; /bin/sleep 10 & exec /bin/sleep 10")
     let start = ContinuousClock.now
-    await #expect(throws: OpencodeError.timedOut) { try await command(timeLimit: Self.short).run([]) }
+    await #expect(throws: OpencodeError.timedOut) { try await command(timeLimit: Self.short).run(["--version"]) }
     #expect(ContinuousClock.now - start < .seconds(8))
   }
 
@@ -132,7 +142,7 @@ import TrackerSetup
       (count=0; while [ $count -lt 100000 ]; do echo noise; count=$((count + 1)); done) &
       """)
     for _ in 1...5 {
-      let output = try await command().run([])
+      let output = try await command().run(["--version"])
       #expect(output.stdout.starts(with: Data("first\n".utf8)))
     }
   }
@@ -141,7 +151,7 @@ import TrackerSetup
     try script("login/opencode", "echo login")
     try script("shell", "trap '' TERM; echo $$ > \(root)/pid; echo \(root)/login; exec /bin/sleep 10")
     let command = command(loginShell: "\(root)/shell", timeLimit: Self.short)
-    await #expect(throws: OpencodeError.notFound) { try await command.run([]) }
+    await #expect(throws: OpencodeError.notFound) { try await command.run(["--version"]) }
     try expectEnded()
   }
 
@@ -201,7 +211,8 @@ import TrackerSetup
     timeLimit: Duration = OpencodeCommand.timeLimit
   ) -> OpencodeCommand {
     let environment = variables.merging(["PATH": "\(root)/own"]) { given, _ in given }
-    return OpencodeCommand(environment: environment, loginShell: loginShell, timeLimit: timeLimit)
+    return OpencodeCommand(
+      environment: environment, loginShell: loginShell, processExists: { $0 == 7 }, timeLimit: timeLimit)
   }
 
   /// The script wrote its process identifier to a file.

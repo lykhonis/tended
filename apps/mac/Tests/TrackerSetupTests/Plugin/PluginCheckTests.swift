@@ -89,6 +89,15 @@ import TrackerSetup
     #expect(bench.waits == Array(repeating: .seconds(1), count: 19))
   }
 
+  @Test func anEmptyListIsStillLoading() async throws {
+    let empty = Self.output(#"{ "data": [] }"#)
+    #expect(try await health(empty) == .loading)
+    #expect(bench.opencode.calls.count == 20)
+    let before = Array(repeating: empty, count: 19)
+    #expect(try await health(before + [bench.answer("active")]) == .installed)
+    #expect(try await health(before + [bench.answer("without")]) == .notLoaded)
+  }
+
   @Test func anAnswerOfAnotherShapeIsUnexpected() async throws {
     let texts = ["", "opencode", "[]", "{}", #"{ "data": {} }"#, #"{ "data": [{}] }"#]
     let answers = try [bench.answer("wrong-shape")] + texts.map(Self.output)

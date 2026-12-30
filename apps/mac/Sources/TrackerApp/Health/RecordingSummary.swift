@@ -62,7 +62,7 @@ struct RecordingSummary: Equatable {
       RecordingSummary(
         title: "Plugin outdated", detail: Explanation(text: "Update the plugin to match this app."),
         action: .update, canRemove: true)
-    case .installed, .notLoaded:
+    case .installed, .notAsked, .loading, .notLoaded:
       RecordingSummary(
         title: "Plugin not loaded",
         detail: Explanation(text: "The plugin is installed, but opencode does not use it."), canRemove: true)

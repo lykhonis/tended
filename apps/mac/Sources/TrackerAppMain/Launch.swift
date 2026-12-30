@@ -67,7 +67,8 @@ struct Launch: Sendable {
       system: SystemPresence(now: Self.now), store: store, runs: RunStore(database: database), now: Self.now,
       report: activity.report)
     let installer = PluginInstaller(
-      opencode: OpencodeCommand(environment: environment, loginShell: LoginShell.ofCurrentUser()),
+      opencode: OpencodeCommand(
+        environment: environment, loginShell: LoginShell.ofCurrentUser(), processExists: ProcessCheck.exists),
       files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin, environment: environment,
       wait: { try await Task.sleep(for: $0) })
 

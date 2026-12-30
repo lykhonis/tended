@@ -37,9 +37,19 @@ struct Explanation: Hashable, Sendable {
     }
   }
 
+  private static func technical(_ fault: RegistrationFault) -> String {
+    switch fault {
+    case .mayNotBeRead: "service.json may not be read."
+    case .notInKnownForm: "service.json is not in the known form."
+    }
+  }
+
   private static func of(_ error: OpencodeError) -> Explanation {
     switch error {
     case .notFound: Explanation(text: "opencode was not found. Install it, then open the app again.")
+    case .notRunning: Explanation(text: "opencode is not running. Start it, then try again.")
+    case .unreadableRegistration(let fault):
+      Explanation(text: "The app could not find out whether opencode is running.", technical: technical(fault))
     case .timedOut: Explanation(text: "opencode did not answer in time.")
     case .unexpectedOutput: Explanation(text: "opencode gave an answer the app does not understand.")
     case .commandFailed(let exitCode, let stderr):

@@ -6,8 +6,13 @@ public enum PluginHealth: Sendable, Equatable {
   case damaged
   /// Another one than the app would install now.
   case outdated
+  /// The plugin is in place and opencode lists it as active.
   case installed
-  /// The plugin is in place and opencode does not list it.
+  /// The plugin is in place. opencode does not run, so it was not asked.
+  case notAsked
+  /// The plugin is in place. opencode lists nothing at all, as it does until it has loaded its plugins.
+  case loading
+  /// The plugin is in place and opencode lists others, but not this one.
   case notLoaded
   case loadFailed(message: String)
 }
