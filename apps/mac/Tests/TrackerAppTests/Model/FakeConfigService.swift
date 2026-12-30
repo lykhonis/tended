@@ -1,0 +1,97 @@
+import Synchronization
+import TrackerConfig
+import TrackerCore
+
+@testable import TrackerApp
+
+extension ConfigOverview {
+  static func sample(
+    state: ConfigFileState = .current, issues: [ConfigIssue] = [], versionInForce: Int? = 1,
+    notice: ConfigNotice? = nil, conflict: ConfigConflict? = nil, fileWriteFailed: Bool = false,
+    fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil
+  ) -> ConfigOverview {
+    ConfigOverview(
+      state: state, issues: issues, versionInForce: versionInForce, notice: notice, conflict: conflict,
+      fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem)
+  }
+}
+
+final class FakeConfigService: ConfigServing {
+  enum Call: Equatable {
+    case start, look, restoreFile
+    case submit(ConfigDocument, appliesFrom: LocalDay?)
+    case undo(version: Int)
+    case applyFrom(version: Int, day: LocalDay)
+    case resolveConflict(keep: ConflictSide, fileSHA256: String)
+  }
+
+  struct Answers {
+    var start: @Sendable () async throws -> Void = {}
+    var look: @Sendable () async throws -> Void = {}
+    var submit: @Sendable () async throws -> SubmitResult = { .accepted(version: 2) }
+    var undo: @Sendable () async throws -> UndoResult = { .undone }
+    var applyFrom: @Sendable () async throws -> ApplyFromResult = { .applied }
+    var resolveConflict: @Sendable () async throws -> ConflictResult = { .resolved }
+    var restoreFile: @Sendable () async throws -> Void = {}
+  }
+
+  private struct Shown {
+    var overview: ConfigOverview
+    var listeners: [AsyncStream<ConfigOverview>.Continuation] = []
+  }
+
+  private let shown: Mutex<Shown>
+  private let answers = Mutex(Answers())
+  private let made = Mutex<[Call]>([])
+
+  init(_ overview: ConfigOverview = .sample()) { shown = Mutex(Shown(overview: overview)) }
+
+  var calls: [Call] { made.withLock { $0 } }
+  var streamCount: Int { shown.withLock { $0.listeners.count } }
+
+  func set(_ change: (inout sending Answers) -> Void) { answers.withLock { change(&$0) } }
+
+  var overview: ConfigOverview {
+    get { shown.withLock { $0.overview } }
+    set {
+      shown.withLock {
+        $0.overview = newValue
+        for listener in $0.listeners { listener.yield(newValue) }
+      }
+    }
+  }
+
+  var updates: AsyncStream<ConfigOverview> {
+    shown.withLock {
+      let (updates, listener) = AsyncStream.makeStream(of: ConfigOverview.self, bufferingPolicy: .bufferingNewest(1))
+      listener.yield($0.overview)
+      $0.listeners.append(listener)
+      return updates
+    }
+  }
+
+  func start() async throws { try await answer(.start, \.start)() }
+  func look() async throws { try await answer(.look, \.look)() }
+  func restoreFile() async throws { try await answer(.restoreFile, \.restoreFile)() }
+
+  func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
+    try await answer(.submit(document, appliesFrom: appliesFrom), \.submit)()
+  }
+
+  func undo(version: Int) async throws -> UndoResult { try await answer(.undo(version: version), \.undo)() }
+
+  func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
+    try await answer(.applyFrom(version: version, day: day), \.applyFrom)()
+  }
+
+  func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult {
+    try await answer(.resolveConflict(keep: side, fileSHA256: fileSHA256), \.resolveConflict)()
+  }
+
+  private func answer<Result>(
+    _ call: Call, _ answer: KeyPath<Answers, @Sendable () async throws -> Result>
+  ) -> @Sendable () async throws -> Result {
+    made.withLock { $0.append(call) }
+    return answers.withLock { $0[keyPath: answer] }
+  }
+}

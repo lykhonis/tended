@@ -1,7 +1,9 @@
 import Foundation
 import TrackerApp
 import TrackerCollect
+import TrackerConfig
 import TrackerCore
+import TrackerReport
 import TrackerSetup
 import TrackerStore
 
@@ -64,8 +66,9 @@ struct Launch: Sendable {
       watcher: FolderWatcher(folder: paths.spool),
       processExists: ProcessCheck.exists, now: Self.now, untilRetry: { try await Task.sleep(for: .seconds(60)) },
       onStored: activity.stored, report: activity.report)
+    let presence = SystemPresence(now: Self.now)
     let monitor = PresenceMonitor(
-      system: SystemPresence(now: Self.now), store: store, runs: RunStore(database: database), now: Self.now,
+      system: presence, store: store, runs: RunStore(database: database), now: Self.now,
       report: activity.report)
     let opencode = OpencodeCommand(
       environment: environment, loginShell: LoginShell.ofCurrentUser(), processExists: ProcessCheck.exists)
@@ -73,9 +76,24 @@ struct Launch: Sendable {
       opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin, productName: name,
       environment: environment, wait: { try await Task.sleep(for: $0) })
 
+    let configFiles = SystemConfigFiles(
+      folder: paths.configuration, applicationSupport: paths.applicationSupport)
+    let config = ConfigService(
+      store: ConfigStore(database: database), files: configFiles, productName: name, now: Self.now,
+      timeZone: { TimeZone(identifier: presence.timeZone()) ?? .current }, wait: { try await Task.sleep(for: $0) },
+      onSideWork: activity.report)
+    let calculation = CalculationLoader(database: database)
+    let imports = ImportStore(database: database)
+    let snapshots = SnapshotStore(database: database)
+
     return AppServices(
       store: store, installer: installer, spoolStatus: { reader.status() },
       opencodeProcess: { try await opencode.serviceProcess() }, activity: activity,
-      readSpool: { try await reader.run() }, watchPresence: { try await monitor.run() })
+      readSpool: { try await reader.run() }, watchPresence: { try await monitor.run() },
+      config: config, calculation: calculation, corrections: CorrectionStore(database: database), imports: imports,
+      snapshots: snapshots,
+      importer: HistoryImporter(opencode: opencode, observations: store, imports: imports, now: Self.now),
+      reports: ReportService(calculation: calculation, snapshots: snapshots), skills: installer,
+      configPaths: configFiles.paths, productName: name)
   }
 }

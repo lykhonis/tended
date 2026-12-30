@@ -28,10 +28,8 @@ import TrackerTestSupport
   private func model(
     reader: SampleError? = nil, open: @escaping @Sendable () throws -> Void = {}
   ) -> AppModel {
-    let services = AppServices(
-      store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
-      opencodeProcess: { 100 },
-      activity: bench.activity, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
+    let services = AppServices.sample(
+      bench, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
     let now: @Sendable () -> Int64 = { [now = bench.now] in now.value }
     return AppModel(
       name: "Tended Dev", paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),

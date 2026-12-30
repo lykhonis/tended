@@ -3,10 +3,16 @@ import Observation
 
 // Imported one by one: the type `Observation` of this module would hide the module of the same name from `@Observable`.
 import struct TrackerCore.AppPaths
+import protocol TrackerCore.CalculationLoading
+import enum TrackerCore.Config
+import struct TrackerCore.ConfigPaths
+import protocol TrackerCore.CorrectionStoring
+import protocol TrackerCore.ImportStoring
 import protocol TrackerCore.ObservationStoring
+import protocol TrackerCore.SnapshotStoring
 import struct TrackerCore.SpoolStatus
+import struct TrackerReport.ReportService
 
-/// The parts of the app that record and that tell about it.
 public struct AppServices: Sendable {
   let store: any ObservationStoring
   let installer: any PluginInstalling
@@ -15,14 +21,25 @@ public struct AppServices: Sendable {
   let activity: RecordingActivity
   let readSpool: @Sendable () async throws -> Void
   let watchPresence: @Sendable () async throws -> Void
+  let config: any ConfigServing
+  let calculation: any CalculationLoading
+  let corrections: any CorrectionStoring
+  let imports: any ImportStoring
+  let snapshots: any SnapshotStoring
+  let importer: any HistoryImporting
+  let reports: ReportService
+  let skills: any SkillInstalling
+  let skillBody: String
 
-  /// `opencodeProcess` gives the process of the opencode in the background, and is asked twice a minute, so it must cost
-  /// little. `readSpool` and `watchPresence` run until their task is cancelled.
+  // `opencodeProcess` is asked twice a minute, so it must cost little.
   public init(
     store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
     opencodeProcess: @escaping @Sendable () async throws -> Int32?, activity: RecordingActivity,
     readSpool: @escaping @Sendable () async throws -> Void,
-    watchPresence: @escaping @Sendable () async throws -> Void
+    watchPresence: @escaping @Sendable () async throws -> Void, config: any ConfigServing,
+    calculation: any CalculationLoading, corrections: any CorrectionStoring, imports: any ImportStoring,
+    snapshots: any SnapshotStoring, importer: any HistoryImporting, reports: ReportService,
+    skills: any SkillInstalling, configPaths: ConfigPaths, productName: String
   ) {
     self.store = store
     self.installer = installer
@@ -31,6 +48,15 @@ public struct AppServices: Sendable {
     self.activity = activity
     self.readSpool = readSpool
     self.watchPresence = watchPresence
+    self.config = config
+    self.calculation = calculation
+    self.corrections = corrections
+    self.imports = imports
+    self.snapshots = snapshots
+    self.importer = importer
+    self.reports = reports
+    self.skills = skills
+    skillBody = Config.guide(paths: configPaths, productName: productName)
   }
 }
 
