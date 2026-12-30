@@ -4,6 +4,7 @@ import {
   bundleName,
   type Configuration,
   fillTemplate,
+  iconName,
   identifierPrefix,
   productName,
   readPackageDescription,
@@ -67,10 +68,34 @@ export function assembleBundle(
       BUNDLE_ID: identifier,
       EXECUTABLE: executable,
       MINIMUM_SYSTEM_VERSION: minimumSystemVersion,
+      ICON_NAME: iconName,
     }),
   );
   run("plutil", ["-lint", "-s", infoFile]);
   copyPlugin(join(contents, "Resources", "plugin"));
+  const resources = join(contents, "Resources");
+  files.createFolder(resources);
+  const iconInfo = join(appFolder, ".build", "bundle", `${name}.assets.plist`);
+  run("xcrun", [
+    "actool",
+    join(appFolder, "Assets", `${iconName}.icon`),
+    "--compile",
+    resources,
+    "--app-icon",
+    iconName,
+    "--platform",
+    "macosx",
+    "--minimum-deployment-target",
+    minimumSystemVersion,
+    "--output-partial-info-plist",
+    iconInfo,
+    "--output-format",
+    "human-readable-text",
+    "--errors",
+    "--warnings",
+  ]);
+  if (capture("plutil", ["-extract", "CFBundleIconName", "raw", "-o", "-", iconInfo]).trim() !== iconName)
+    throw new Error(`actool compiled no icon named ${iconName}`);
   run("codesign", ["--force", "--sign", "-", bundle]);
   return { path: bundle, executablePath };
 }

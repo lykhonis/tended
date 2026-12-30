@@ -8,6 +8,10 @@
   <string>@EXECUTABLE@</string>
   <key>CFBundleIdentifier</key>
   <string>@BUNDLE_ID@</string>
+  <key>CFBundleIconFile</key>
+  <string>@ICON_NAME@</string>
+  <key>CFBundleIconName</key>
+  <string>@ICON_NAME@</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>

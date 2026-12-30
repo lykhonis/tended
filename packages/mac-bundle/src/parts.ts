@@ -2,6 +2,8 @@ import { parseEnv } from "node:util";
 
 export type Configuration = "debug" | "release";
 
+export const iconName = "AppIcon";
+
 export interface PackageDescription {
   readonly executable: string;
   readonly minimumSystemVersion: string;

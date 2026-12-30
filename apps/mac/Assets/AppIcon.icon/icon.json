@@ -1,0 +1,21 @@
+{
+  "fill-specializations": [
+    { "value": { "solid": "extended-srgb:0.95,0.93,0.88,1.0" } },
+    { "appearance": "dark", "value": { "solid": "extended-srgb:0.12,0.16,0.17,1.0" } }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name-specializations": [{ "value": "light.png" }, { "appearance": "dark", "value": "dark.png" }],
+          "name": "dial"
+        }
+      ],
+      "shadow": { "kind": "none", "opacity": 0 },
+      "specular": false,
+      "translucency": { "enabled": false, "value": 0.5 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}
