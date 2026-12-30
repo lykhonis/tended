@@ -7,6 +7,7 @@ import {
   identifierPrefix,
   parseConfiguration,
   readPackageDescription,
+  signingIdentity,
 } from "../src/parts.ts";
 
 interface Description {
@@ -67,6 +68,26 @@ describe("the identifier prefix", () => {
     for (const prefix of ["dev example", "dev/example", "dev&example", "dev.example\n"])
       assert.throws(() => identifierPrefix(prefix, undefined), /letters, digits, dots and hyphens/);
   });
+});
+
+describe("the signing identity", () => {
+  test("comes from the variable before the file, and is optional", () => {
+    assert.equal(signingIdentity("Variable", "SIGNING_IDENTITY=File\n"), "Variable");
+    for (const variable of [undefined, ""])
+      assert.equal(signingIdentity(variable, "SIGNING_IDENTITY=Sample Signing\n"), "Sample Signing");
+    for (const file of [undefined, "", "SIGNING_IDENTITY=\n", "# SIGNING_IDENTITY=File\n"])
+      assert.equal(signingIdentity(undefined, file), undefined);
+  });
+
+  test("is refused with a line break", () => {
+    for (const name of ["Sample\nSigning", "Sample\r", "\n"])
+      assert.throws(() => signingIdentity(name, undefined), /SIGNING_IDENTITY.*line break/);
+    assert.throws(() => signingIdentity(undefined, 'SIGNING_IDENTITY="Sample\nSigning"\n'), /line break/);
+  });
+});
+
+test("a name that means ad hoc is refused as the signing identity", () => {
+  for (const name of ["-", "adhoc"]) assert.throws(() => signingIdentity(name, undefined), /SIGNING_IDENTITY may not/);
 });
 
 describe("the package description", () => {

@@ -135,6 +135,32 @@ It prints a command that sends a prompt there. What it records is deleted when i
 
 </details>
 
+### Sign with your own certificate
+
+Without a certificate the app is signed ad hoc, and macOS takes each build for a new app: a permission you gave to one build does not hold for the next. A certificate of your own keeps the signature the same.
+
+1. Open Keychain Access. In its menu, choose **Certificate Assistant**, then **Create a Certificate**.
+2. Enter a name, such as `Tended Local Signing`. Choose **Self Signed Root** as identity type and **Code Signing** as certificate type.
+3. Select **Let me override defaults** and continue. Set the validity period to `3650` days, which is ten years. Keep everything else as it is, choose the **login** keychain at the end, and create the certificate.
+4. In the **login** keychain, under **My Certificates**, open the new certificate. Under **Trust**, set only **Code Signing** to **Always Trust**, and leave every other use as it is. Close the window and enter your password.
+5. Check that the certificate is listed:
+
+   ```sh
+   security find-identity -v -p codesigning
+   ```
+
+6. Set its name in `apps/mac/local.env`:
+
+   ```sh
+   SIGNING_IDENTITY="Tended Local Signing"
+   ```
+
+At each build, macOS asks whether `codesign` may use the key. Enter your password and choose **Allow**, not **Always Allow**. With **Always Allow**, any program you run could sign itself as Tended without a question and get the permissions you gave to Tended.
+
+Do not export or share the key: who holds it can sign code that your account accepts. When the certificate expires, the build stops and says that it is not valid. Make a new one then, and allow each permission again.
+
+To undo all this, delete the certificate and its private key in Keychain Access, and remove the line from `apps/mac/local.env`. The app is then signed ad hoc again.
+
 ## Contributing
 
 Issues are welcome, for bugs, questions and ideas: [github.com/lykhonis/tended/issues](https://github.com/lykhonis/tended/issues). Pull requests are not accepted.

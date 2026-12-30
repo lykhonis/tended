@@ -4,10 +4,12 @@ import {
   bundleName,
   type Configuration,
   fillTemplate,
+  findCertificate,
   iconName,
   identifierPrefix,
   productName,
   readPackageDescription,
+  signingIdentity,
 } from "./parts.ts";
 
 export interface Files {
@@ -20,6 +22,7 @@ export interface Files {
 
 export interface Dependencies {
   readonly prefix: string | undefined;
+  readonly identity: string | undefined;
   readonly run: (command: string, args: readonly string[]) => void;
   readonly capture: (command: string, args: readonly string[]) => string;
   readonly files: Files;
@@ -56,9 +59,15 @@ export function assemble(
   parts: BundleParts,
   configuration: Configuration,
   appFolder: string,
-  { prefix, run, capture, files, copyPlugin }: Dependencies,
+  { prefix, identity, run, capture, files, copyPlugin }: Dependencies,
 ): Bundle {
-  const identifier = bundleIdentifier(identifierPrefix(prefix, files.read(join(appFolder, "local.env"))), parts.name);
+  const localFile = files.read(join(appFolder, "local.env"));
+  const identifier = bundleIdentifier(identifierPrefix(prefix, localFile), parts.name);
+  const signer = signingIdentity(identity, localFile);
+  const certificate =
+    signer === undefined
+      ? undefined
+      : findCertificate(signer, capture("security", ["find-identity", "-v", "-p", "codesigning"]));
   const description = readPackageDescription(capture("swift", ["package", "dump-package"]));
   const executable = parts.executable ?? description.executable;
   const { minimumSystemVersion } = description;
@@ -110,6 +119,6 @@ export function assemble(
   ]);
   if (capture("plutil", ["-extract", "CFBundleIconName", "raw", "-o", "-", iconInfo]).trim() !== iconName)
     throw new Error(`actool compiled no icon named ${iconName}`);
-  run("codesign", ["--force", "--sign", "-", bundle]);
+  run("codesign", ["--force", "--sign", certificate?.hash ?? "-", bundle]);
   return { path: bundle, executablePath };
 }
