@@ -16,8 +16,10 @@ public enum Assignment {
       let topLevel = family.first { $0.id == $0.topLevelID }
       guard let first = topLevel ?? family.min(by: { $0.firstSeenAt < $1.firstSeenAt }) else { return nil }
       return Turn.all(firstSeenAt: first.firstSeenAt, prompts: prompts[first.topLevelID] ?? []).map { turn in
-        TargetMap.DecidedTurn(
-          start: turn.start, decision: order.decision(turn, topLevelID: first.topLevelID, session: topLevel))
+        let folder = topLevel?.folder(at: turn.start)
+        return TargetMap.DecidedTurn(
+          start: turn.start, decision: order.decision(turn, topLevelID: first.topLevelID, folder: folder),
+          folder: folder)
       }
     }
     let subagents = sessions.filter { $0.id != $0.topLevelID }.map { ($0.id, $0) }
@@ -32,10 +34,10 @@ private struct TargetOrder {
   let config: ConfigHistory
   let zones: ZoneHistory
 
-  /// `session` is nil for a session that is known only as a parent.
-  func decision(_ turn: Turn, topLevelID: String, session: SessionInfo?) -> TargetDecision {
+  /// `folder` is the folder of the top-level session at the start of the turn, nil when none is known.
+  func decision(_ turn: Turn, topLevelID: String, folder: String?) -> TargetDecision {
     let (target, source) =
-      corrected(turn, topLevelID) ?? pinned(turn) ?? ruled(turn, session) ?? (.unassigned, TargetSource.none)
+      corrected(turn, topLevelID) ?? pinned(turn) ?? ruled(turn, folder) ?? (.unassigned, TargetSource.none)
     return TargetDecision(target: target, automation: turn.opener == .automation, source: source)
   }
 
@@ -51,9 +53,8 @@ private struct TargetOrder {
     return (pin.target, .pin(observationID: pin.observationID))
   }
 
-  private func ruled(_ turn: Turn, _ session: SessionInfo?) -> (Target, TargetSource)? {
-    guard let folder = session?.folder(at: turn.start),
-      let rule = config.rule(folder: folder, on: zones.day(at: turn.start))
+  private func ruled(_ turn: Turn, _ folder: String?) -> (Target, TargetSource)? {
+    guard let folder, let rule = config.rule(folder: folder, on: zones.day(at: turn.start))
     else { return nil }
     return (rule.target, .folderRule(path: rule.path))
   }

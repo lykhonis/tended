@@ -1,6 +1,7 @@
 import Testing
-import TrackerCore
 import TrackerTestSupport
+
+@testable import TrackerCore
 
 /// Random days in which much happens in the same moment, checked against the rules said one by one.
 @Suite struct AssignmentPropertyTests {
@@ -32,6 +33,26 @@ import TrackerTestSupport
       for slot in RandomDays.slots {
         let moment = RandomDays.moment(slot)
         #expect(first.decision(sessionID: session, at: moment) == second.decision(sessionID: session, at: moment))
+      }
+    }
+  }
+
+  @Test(arguments: 0..<60 as Range<UInt64>)
+  func aFolderRuleIsDecidedByTheFolderOfTheTurn(seed: UInt64) {
+    var random = RandomDays(seed: seed)
+    let targets = random.days().targets
+    for session in RandomDays.sessionIDs {
+      for slot in RandomDays.slots {
+        let moment = RandomDays.moment(slot)
+        let rule: String? =
+          if case .folderRule(let path) = targets.decision(sessionID: session, at: moment).source { path } else { nil }
+        let folder = targets.folder(sessionID: session, at: moment)
+        if let rule {
+          #expect(folder == rule || folder?.hasPrefix(rule + "/") == true, "\(session) at slot \(slot)")
+        }
+        if folder == nil {
+          #expect(rule == nil, "\(session) at slot \(slot)")
+        }
       }
     }
   }
