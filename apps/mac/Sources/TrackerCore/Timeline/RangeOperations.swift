@@ -15,13 +15,16 @@ extension TimeRange {
 extension [TimeRange] {
   /// What is left of the ranges, whatever the order of the cuts and also where they overlap.
   func removing(_ cuts: [TimeRange]) -> [TimeRange] {
-    cuts.reduce(self) { ranges, cut in
-      ranges.flatMap { range -> [TimeRange] in
-        guard let removed = range.intersection(cut) else { return [range] }
-        return [
-          TimeRange(start: range.start, end: removed.start), TimeRange(start: removed.end, end: range.end),
-        ].filter { $0.start < $0.end }
+    let ordered = cuts.sorted { $0.start < $1.start }
+    return flatMap { range -> [TimeRange] in
+      var left: [TimeRange] = []
+      var start = range.start
+      for removed in ordered.compactMap(range.intersection) {
+        if start < removed.start { left.append(TimeRange(start: start, end: removed.start)) }
+        start = Swift.max(start, removed.end)
       }
+      if start < range.end { left.append(TimeRange(start: start, end: range.end)) }
+      return left
     }
   }
 
@@ -33,5 +36,13 @@ extension [TimeRange] {
       left -= kept.map { $0.end - $0.start } ?? 0
       return kept
     }
+  }
+}
+
+extension Array {
+  /// The numbered elements whose time is after the moment. They are in the order of their times.
+  func after<Value>(_ moment: Int64, by time: (Value) -> Int64) -> ArraySlice<Element>
+  where Element == (offset: Int, element: Value) {
+    dropFirst((last(atOrBefore: moment) { time($0.element) }?.offset ?? -1) + 1)
   }
 }
