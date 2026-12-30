@@ -43,6 +43,16 @@ import TrackerCore
     #expect(try minutes().isEmpty)
   }
 
+  @Test func aSampleThatIsHandledLateKeepsItsOwnTime() async throws {
+    let system = FakePresence(
+      startingAt: time("10:00:30"), [.sample(at: time("10:01:00"), lastInput: time("10:00:45"))])
+    try await PresenceMonitor(
+      system: system, store: bench.store, runs: bench.runs, now: { system.now + 20_000 },
+      report: { if case .failure(let error) = $1 { Issue.record(error) } }
+    ).run()
+    #expect(try minutes() == [minute("10:00:00", lastInputAt: time("10:00:45"))])
+  }
+
   @Test func aRestartInsideAMinuteStoresItOnce() async throws {
     try await bench.run(.sample(at: time("10:01:00"), lastInput: time("10:00:45")))
     try await bench.run(
