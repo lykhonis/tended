@@ -163,6 +163,8 @@ Do not export or share the key: who holds it can sign code that your account acc
 
 To undo all this, delete the certificate and its private key in Keychain Access, and remove the line from `apps/mac/local.env`. The app is then signed ad hoc again.
 
+The release app and the proof app are signed with the hardened runtime, and the development app is not. Debug the development app, not the installed one. When System Settings shows the app switched on under Accessibility and macOS still asks for it, remove the app's entry with the minus button and allow it again.
+
 To check that a permission outlasts a rebuild:
 
 1. Run this command. When macOS asks, allow **Tended Proof** under **Accessibility** in System Settings, within five minutes. Row 1 ends as `skipped` and says to run again.
