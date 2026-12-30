@@ -247,7 +247,7 @@ public actor ConfigService {
   public func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
     guard ZoneHistory.isDay(day) else { return .noSuchDay }
     guard try store.configHistory().latestChange?.version.version == version else { return .notLatest }
-    try store.appendConfigAction(version: version, kind: .applyFrom, day: day, at: now())
+    try store.appendConfigApplyFrom(version: version, day: day, at: now())
     afterStoring {
       if let shownFile { show(try situation(of: shownFile), overview.lookProblem) }
     }

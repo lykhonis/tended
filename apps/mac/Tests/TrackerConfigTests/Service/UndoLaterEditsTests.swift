@@ -93,7 +93,7 @@ import TrackerStore
 
   @Test func aCommentThatWasUndoneIsNotUndoneAgain() async throws {
     let bench = try bench(comments: [Self.comment, Self.otherComment, Self.comment])
-    try bench.store.connection(Power()).appendConfigAction(version: 6, kind: .undo, day: nil, at: 0)
+    _ = try bench.store.connection(Power()).appendConfigUndo(versions: [6], at: 0, unlessBlocked: { _ in [] })
     bench.forgetWrites()
     #expect(try await bench.service().undo(version: 5) == .undone)
     #expect(bench.store.undoCalls == [[5, 7, 8]])

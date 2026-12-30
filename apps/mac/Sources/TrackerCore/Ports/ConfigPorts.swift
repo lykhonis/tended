@@ -17,8 +17,7 @@ public protocol ConfigStoring: Sendable {
     applyFrom: LocalDay?, fileSHA256: String?
   ) throws -> Int
 
-  /// A later "Apply from…", with its day, or an undo.
-  func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws
+  func appendConfigApplyFrom(version: Int, day: LocalDay, at: Int64) throws
 
   func appendConfigUndo(
     versions: [Int], at: Int64, unlessBlocked blockers: @Sendable (ConfigReferences) -> [String]
@@ -34,7 +33,4 @@ public protocol ConfigStoring: Sendable {
 
   /// Replaces the kept hash. Called only with another value than the stored one.
   func setConfigFileHash(_ sha256: String) throws
-
-  /// The identifiers named by corrections, reverted or not, pins and saved reports.
-  func configReferences() throws -> ConfigReferences
 }

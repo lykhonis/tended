@@ -117,20 +117,13 @@ final class MemoryStore: Sendable {
       }
     }
 
-    func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws {
-      try refuse(unless: day.map(ZoneHistory.isDay) ?? true && (kind == .applyFrom) == (day != nil))
-      try refuse(unless: store.versions.indices.contains(version - 1))
-      try power.run("store \(kind.rawValue)") {
+    func appendConfigApplyFrom(version: Int, day: LocalDay, at: Int64) throws {
+      try refuse(unless: ZoneHistory.isDay(day) && store.versions.indices.contains(version - 1))
+      try power.run("store applyFrom") {
         try store.call(.appendAction) { state in
-          switch kind {
-          case .undo:
-            state.undone.insert(version)
-            store.onChange(.undone(version))
-          case .applyFrom:
-            state.days[version] = day
-            store.onChange(.applied(version, day: day ?? ""))
-          }
-          state.writes.append(.action(version: version, kind, day: day))
+          state.days[version] = day
+          store.onChange(.applied(version, day: day))
+          state.writes.append(.action(version: version, .applyFrom, day: day))
         }
       }
     }
@@ -177,8 +170,6 @@ final class MemoryStore: Sendable {
         }
       }
     }
-
-    func configReferences() throws -> ConfigReferences { try read { $0.references } }
 
     private func refuse(unless isAccepted: Bool) throws {
       guard isAccepted else { throw RefusedByStore() }

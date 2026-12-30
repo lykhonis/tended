@@ -32,9 +32,9 @@ public struct ConfigStore: ConfigStoring {
     }
   }
 
-  public func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws {
-    if let day { try NoSuchDay.check(day) }
-    try queue.write { try Self.append(kind, version: version, day: day, at: at, to: $0) }
+  public func appendConfigApplyFrom(version: Int, day: LocalDay, at: Int64) throws {
+    try NoSuchDay.check(day)
+    try queue.write { try Self.append(.applyFrom, version: version, day: day, at: at, to: $0) }
   }
 
   public func appendConfigUndo(
@@ -66,10 +66,6 @@ public struct ConfigStore: ConfigStoring {
 
   public func setConfigFileHash(_ sha256: String) throws {
     try queue.write { try Self.keep(sha256, in: $0) }
-  }
-
-  public func configReferences() throws -> ConfigReferences {
-    try queue.read(Self.references)
   }
 
   private static func references(in db: Database) throws -> ConfigReferences {
