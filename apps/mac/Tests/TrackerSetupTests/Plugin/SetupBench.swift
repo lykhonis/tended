@@ -68,7 +68,7 @@ final class SetupBench: Sendable {
   ) -> PluginInstaller {
     PluginInstaller(
       opencode: opencode ?? self.opencode, files: files, paths: paths, bundledPlugin: bundled,
-      environment: environment ?? ["TRACKER_SANDBOX": root],
+      productName: "Tended Dev", environment: environment ?? ["TRACKER_SANDBOX": root],
       wait: wait ?? { [self] duration in waited.withLock { $0.append(duration) } })
   }
 

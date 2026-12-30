@@ -4,6 +4,17 @@ extension String {
   func isLonger(than limit: Int) -> Bool {
     !unicodeScalars.dropFirst(limit).isEmpty
   }
+
+  /// The whole characters at its start that have at most `limit` Unicode scalars together. Empty when the first alone
+  /// has more.
+  func shortened(to limit: Int) -> String {
+    var left = limit
+    return String(
+      prefix { character in
+        left -= character.unicodeScalars.count
+        return left >= 0
+      })
+  }
 }
 
 extension ConfigTreeEntry {

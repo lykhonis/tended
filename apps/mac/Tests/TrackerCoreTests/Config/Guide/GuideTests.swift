@@ -35,6 +35,11 @@ import Testing
     "A valid edit applies at once and from today.",
     "Never change or remove the `id` of a client or project",
     "`archived: true`",
+    "Make all changes of one request in one save.",
+    "Put the earlier text back only after a refused edit. When an accepted edit was wrong, tell the owner to undo it in "
+      + "the app.",
+    "a backslash is doubled, and a character that nobody sees is shown as its code, such as `\\u200B`.",
+    "In a `path`, `~1` stands for `/` and `~0` for `~`.",
   ])
   func itSays(sentence: String) {
     #expect(guide.contains(sentence))
@@ -64,12 +69,6 @@ import Testing
     #expect(section.contains("The app holds a change of its own that the file does not have yet"))
     #expect(section.contains("Nothing in the file is accepted until the owner has chosen in the app"))
     #expect(section.contains("Stop editing `config.yaml` and tell the owner"))
-  }
-
-  @Test func itNamesEachStateOfTheStatusFile() {
-    for state in ["current", "invalid", "missing", "conflict"] {
-      #expect(guide.contains("`\(state)`"))
-    }
   }
 
   /// Each table of keys against the table the reader uses.

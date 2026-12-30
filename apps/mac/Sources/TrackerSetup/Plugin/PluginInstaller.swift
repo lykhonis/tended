@@ -9,6 +9,7 @@ public actor PluginInstaller {
   private let files: any SetupFiles
   private let paths: AppPaths
   private let bundledPlugin: String
+  private let productName: String
   private let environment: [String: String]
   private let wait: @Sendable (Duration) async throws -> Void
   private let lock: InstallLock
@@ -22,16 +23,18 @@ public actor PluginInstaller {
   private let queue = DispatchSerialQueue(label: "plugin-installer")
   public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-  /// `bundledPlugin` is the folder of the plugin the app carries, and `environment` that of the app. `wait` returns
-  /// after the given time.
+  /// `bundledPlugin` is the folder of the plugin the app carries, and `environment` that of the app. `productName` is
+  /// the name of the app, which the skill has in its own. An installed skill with another one is damaged: an install
+  /// replaces it and a removal takes it away, as long as its install file is there. `wait` returns after the given time.
   public init(
-    opencode: any OpencodeRunning, files: any SetupFiles, paths: AppPaths, bundledPlugin: String,
+    opencode: any OpencodeRunning, files: any SetupFiles, paths: AppPaths, bundledPlugin: String, productName: String,
     environment: [String: String], wait: @escaping @Sendable (Duration) async throws -> Void
   ) {
     self.opencode = opencode
     self.files = files
     self.paths = paths
     self.bundledPlugin = bundledPlugin
+    self.productName = productName
     self.environment = environment
     self.wait = wait
     lock = InstallLock(files: files, paths: paths, wait: wait)
@@ -234,7 +237,7 @@ public actor PluginInstaller {
   /// The body matters only to an install of the skill and to whether the skill is current.
   private func folders(in config: String, skillBody: String? = nil) throws -> OwnedFolders {
     let plugin = try BundledPlugin(folder: bundledPlugin, files: files)
-    let skill = SkillText(productName: plugin.name.capitalized, body: skillBody ?? "")
+    let skill = SkillText(productName: productName, body: skillBody ?? "")
     return OwnedFolders(
       plugin: .plugin(plugin, in: config, paths: paths, files: files),
       skill: .skill(skill, in: config, paths: paths, files: files))

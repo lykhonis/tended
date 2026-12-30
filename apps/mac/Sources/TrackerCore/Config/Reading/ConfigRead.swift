@@ -17,8 +17,6 @@ extension Config {
   private static func check(
     _ tree: ConfigTree, current: ConfigDocument
   ) -> (document: ConfigDocument?, issues: [FoundIssue]) {
-    let aliases = ConfigAliases(in: tree).issues
-    guard aliases.isEmpty else { return (nil, aliases) }
     var reader = ConfigReader(current: current)
     let document = reader.document(tree)
     return (document, reader.issues)

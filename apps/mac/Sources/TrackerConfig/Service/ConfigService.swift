@@ -24,16 +24,25 @@ public actor ConfigService {
 
   /// What the service shows now.
   public private(set) var overview = ConfigOverview(
-    state: .current, issues: [], notice: nil, conflict: nil, fileWriteFailed: false, fileDiffersFromAppLayout: false)
-  /// Gives the overview each time it has changed, to one listener. One that is slow gets the latest.
-  public nonisolated let updates: AsyncStream<ConfigOverview>
-  private let continuation: AsyncStream<ConfigOverview>.Continuation
+    state: .current, issues: [], versionInForce: nil, notice: nil, conflict: nil, fileWriteFailed: false,
+    fileDiffersFromAppLayout: false)
+  /// A stream of its own for each caller: the overview as it is now, and then each time it has changed. A listener that
+  /// is slow gets the latest.
+  public var updates: AsyncStream<ConfigOverview> {
+    let (updates, continuation) = AsyncStream.makeStream(of: ConfigOverview.self, bufferingPolicy: .bufferingNewest(1))
+    let id = UUID()
+    listeners[id] = continuation
+    continuation.onTermination = { [weak self] _ in Task { await self?.forget(id) } }
+    continuation.yield(overview)
+    return updates
+  }
+  private(set) var listeners: [UUID: AsyncStream<ConfigOverview>.Continuation] = [:]
 
   /// The file as it was when the overview was made.
   private var shownFile: ConfigFileContent?
   private var shownStatus: ConfigStatus?
-  /// The last version that was accepted since the start and changed a value.
-  private var noticedVersion: Int?
+  /// The first version that this service accepted. The owner is told of no change before it.
+  private var firstAccepted: Int?
   private var fileWriteFailed = false
 
   private var watching: Task<Void, Never>?
@@ -59,12 +68,11 @@ public actor ConfigService {
     self.timeZone = timeZone
     self.wait = wait
     self.onFailure = onFailure
-    (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
   deinit {
     watching?.cancel()
-    continuation.finish()
+    for listener in listeners.values { listener.finish() }
   }
 
   // MARK: Looking at the file
@@ -147,7 +155,7 @@ public actor ConfigService {
     do {
       return try situation()
     } catch {
-      showAgain(notice: overview.notice, .storeFailed)
+      showAgain(afterStoring: false, .storeFailed)
       throw error
     }
   }
@@ -190,6 +198,7 @@ public actor ConfigService {
 
   /// Throws the error of the store when nothing was stored.
   public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
+    if let appliesFrom, !ZoneHistory.isDay(appliesFrom) { return .noSuchDay }
     let found = try situation()
     if let refusal = refusal(of: found) { return refusal.submitResult }
     let current = found.history.current
@@ -204,7 +213,7 @@ public actor ConfigService {
         issues.map { ConfigIssue(code: $0.code, path: $0.path, mark: nil, detail: $0.detail) })
     case .document(let document):
       try keepHashOfFile(found)
-      let version = try append(text, document, .app, replacing: current, appliesFrom: appliesFrom)
+      let version = try append(text, document, .app, appliesFrom: appliesFrom)
       finish(found)
       return .accepted(version: version)
     }
@@ -224,9 +233,11 @@ public actor ConfigService {
     return .undone
   }
 
-  /// Only for the latest version that is not undone. Throws the error of the store when nothing was stored.
+  /// Only for the latest version that is not undone and changed a value, which is the one the notice tells of. Versions
+  /// of comments alone can follow it. Throws the error of the store when nothing was stored.
   public func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
-    guard try store.configHistory().inForce?.version == version else { return .notLatest }
+    guard ZoneHistory.isDay(day) else { return .noSuchDay }
+    guard try store.configHistory().latestChange?.version.version == version else { return .notLatest }
     try store.appendConfigAction(version: version, kind: .applyFrom, day: day, at: now())
     afterStoring {
       if let shownFile { show(try situation(of: shownFile), overview.lookProblem) }
@@ -311,25 +322,24 @@ public actor ConfigService {
 
   private func storeStarterText() throws {
     guard files.read(.config) == .missing, try store.configHistory() == ConfigHistory(versions: []) else { return }
-    _ = try append(.starter, Config.empty, .app, replacing: Config.empty, appliesFrom: nil)
+    _ = try append(.starter, Config.empty, .app, appliesFrom: nil)
   }
 
   private func accept(_ document: ConfigDocument, from found: FileSituation) throws {
     guard case .text(let data, _) = found.file else { return }
-    _ = try append(ConfigText(data), document, .file, replacing: found.history.current, appliesFrom: nil)
+    _ = try append(ConfigText(data), document, .file, appliesFrom: nil)
     finish(found)
   }
 
   private func append(
-    _ text: ConfigText, _ document: ConfigDocument, _ origin: ConfigOrigin, replacing current: ConfigDocument,
-    appliesFrom: LocalDay?
+    _ text: ConfigText, _ document: ConfigDocument, _ origin: ConfigOrigin, appliesFrom: LocalDay?
   ) throws -> Int {
     let acceptedAt = now()
     let version = try store.appendConfigVersion(
       source: text.string, document: document, origin: origin, acceptedAt: acceptedAt,
       acceptedDay: ZoneHistory.day(at: acceptedAt, in: timeZone()), applyFrom: appliesFrom,
       fileSHA256: origin == .file ? text.sha256 : nil)
-    if !Config.changes(from: current, to: document).isEmpty { noticedVersion = version }
+    firstAccepted = firstAccepted ?? version
     return version
   }
 
@@ -354,7 +364,7 @@ public actor ConfigService {
       onFailure(error)
       // Without a status of its own, the one of an earlier run is still there.
       if shownStatus == nil, let found { show(found, overview.lookProblem) }
-      showAgain(notice: nil, overview.lookProblem)
+      showAgain(afterStoring: true, overview.lookProblem)
       if var status = shownStatus {
         status.fileInForce = false
         write(status)
@@ -415,12 +425,13 @@ public actor ConfigService {
     // A version that changed only comments or order leaves the changes before it to be shown.
     let latest = found.history.latestChange
     let notice = latest.flatMap { version, changes in
-      version.version == noticedVersion
+      version.version >= firstAccepted ?? .max
         ? ConfigNotice(version: version.version, changes: changes, appliesFrom: version.appliesFrom) : nil
     }
     show(
       ConfigOverview(
-        state: state, issues: issues, notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
+        state: state, issues: issues, versionInForce: inForce?.version, notice: notice, conflict: conflict,
+        fileWriteFailed: fileWriteFailed,
         fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
         lookProblem: lookProblem))
     write(
@@ -431,25 +442,29 @@ public actor ConfigService {
         issues: issues + (conflict?.issues ?? []), conflict: conflict?.changes ?? []))
   }
 
-  /// The rest stays as the last look that could read the store has found it.
-  private func showAgain(notice: ConfigNotice?, _ lookProblem: ConfigLookProblem?) {
+  /// The rest stays as the last look that could read the store has found it, and what is in force too, unless a row was
+  /// stored since.
+  private func showAgain(afterStoring: Bool, _ lookProblem: ConfigLookProblem?) {
     show(
       ConfigOverview(
-        state: overview.state, issues: overview.issues, notice: notice, conflict: overview.conflict,
-        fileWriteFailed: overview.fileWriteFailed, fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout,
-        lookProblem: lookProblem))
+        state: overview.state, issues: overview.issues,
+        versionInForce: afterStoring ? nil : overview.versionInForce, notice: afterStoring ? nil : overview.notice,
+        conflict: overview.conflict, fileWriteFailed: overview.fileWriteFailed,
+        fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem))
   }
 
   private func show(_ new: ConfigOverview) {
     guard new != overview else { return }
     overview = new
-    continuation.yield(new)
+    for listener in listeners.values { listener.yield(new) }
   }
+
+  private func forget(_ listener: UUID) { listeners[listener] = nil }
 
   private func write(_ status: ConfigStatus) {
     guard status != shownStatus else { return }
     reporting {
-      _ = try files.replace(.status, with: status.text(checkedAt: now()), ifStill: nil)
+      _ = try files.replace(.status, with: status.text(writtenAt: now()), ifStill: nil)
       shownStatus = status
     }
   }

@@ -67,11 +67,13 @@ import TrackerCore
   @Test func afterAnUndoTheClientItAddedMayBeMissing() throws {
     let before = document([client("client-a")])
     let after = document([client("client-a"), client("client-b")])
-    let history = ConfigHistory(versions: [
-      version(1, before, from: "2026-01-01"), version(2, after, from: "2026-01-02"),
-    ])
+    func history(isUndone: Bool) -> ConfigHistory {
+      ConfigHistory(versions: [
+        version(1, before, from: "2026-01-01"), version(2, after, from: "2026-01-02", undone: isUndone),
+      ])
+    }
     let tree = Config.write(before)
-    #expect(readIssues(tree, current: history.current).map(\.code) == [.removedID])
-    #expect(try readDocument(tree, current: history.without(version: 2).current) == before)
+    #expect(readIssues(tree, current: history(isUndone: false).current).map(\.code) == [.removedID])
+    #expect(try readDocument(tree, current: history(isUndone: true).current) == before)
   }
 }

@@ -20,7 +20,7 @@ import TrackerCore
       bench.disk.text(.status) == """
         # Written by the app. An edit of this file has no effect.
         state: current
-        checkedAt: "2026-05-04T13:00:02Z"
+        writtenAt: "2026-05-04T13:00:02Z"
         fileSHA256: "\(sha(handText(rate: "110.00")))"
         fileInForce: true
         version: 2
@@ -74,6 +74,50 @@ import TrackerCore
     #expect(try bench.statusText("appliesFrom") == "2026-04-15")
     _ = try await service.undo(version: 2)
     #expect(await service.overview.notice == nil)
+  }
+
+  /// The change from before the start gives none: the owner was told of it then.
+  @Test func anUndoBringsBackTheNoticeOfTheChangeBeforeIt() async throws {
+    let bench = try bench()
+    let service = bench.service()
+    _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
+    let notice = await service.overview.notice
+    #expect(notice?.version == 2)
+    _ = try await service.submit(sample(rate: 120), appliesFrom: nil)
+    #expect(await service.overview.notice?.version == 3)
+    #expect(try await service.undo(version: 3) == .undone)
+    #expect(await service.overview.notice == notice)
+    #expect(try await service.applyFrom(version: 2, day: "2026-04-01") == .applied)
+    #expect(await service.overview.notice?.appliesFrom == "2026-04-01")
+    #expect(try await service.undo(version: 2) == .undone)
+    #expect(await service.overview.notice == nil)
+
+    _ = try await service.submit(sample(rate: 130), appliesFrom: nil)
+    let next = bench.service()
+    _ = try await next.submit(sample(rate: 140), appliesFrom: nil)
+    #expect(await next.overview.notice?.version == 5)
+    #expect(try await next.undo(version: 5) == .undone)
+    #expect(await next.overview.notice == nil)
+  }
+
+  @Test func theVersionInForceIsTheOneThatUndoTakes() async throws {
+    let empty = try ServiceBench().service()
+    #expect(await empty.overview.versionInForce == nil)
+    let bench = try bench()
+    let service = bench.service()
+    try await service.look()
+    #expect(await service.overview.versionInForce == 1)
+    bench.disk.save(handText(rate: "110"))
+    try await service.look()
+    bench.disk.save(handText(rate: "110", note: "a comment"))
+    try await service.look()
+    for version in [3, 2, 1] {
+      let overview = await service.overview
+      #expect(overview.notice?.version == (version > 1 ? 2 : nil))
+      #expect(overview.versionInForce == version)
+      #expect(try await service.undo(version: #require(overview.versionInForce)) == .undone)
+    }
+    #expect(await service.overview.versionInForce == nil)
   }
 
   /// The owner has not seen the new rate yet, and a comment saved after it must not hide it.

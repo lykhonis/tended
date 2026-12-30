@@ -1,5 +1,5 @@
 /// A place in the configuration file. Line and column begin at 1.
-public struct SourceMark: Sendable, Equatable, Hashable, Codable {
+public struct SourceMark: Sendable, Equatable, Codable {
   public let line: Int
   public let column: Int
 
@@ -9,9 +9,10 @@ public struct SourceMark: Sendable, Equatable, Hashable, Codable {
   }
 }
 
-/// The configuration file as plain values, before any rule is applied.
+/// The configuration file as plain values, before any rule is applied. Whoever makes it from a text refuses aliases,
+/// tags and repeated keys, which it cannot show.
 public indirect enum ConfigTree: Sendable, Equatable, Codable {
-  /// The entries in the order of the file, no key twice.
+  /// The entries in the order of the file.
   case map([ConfigTreeEntry], SourceMark?)
   case list([ConfigTree], SourceMark?)
   /// The characters as written, never converted.

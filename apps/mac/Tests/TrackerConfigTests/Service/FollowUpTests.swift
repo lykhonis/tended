@@ -1,7 +1,8 @@
 import Foundation
 import Testing
-import TrackerConfig
 import TrackerCore
+
+@testable import TrackerConfig
 
 /// What follows from a change of the folder, and that nothing follows from the writes of the service itself. One look
 /// reads the file once, and twice when it accepts an edit.
@@ -161,7 +162,7 @@ import TrackerCore
 
   @Test func anUpdateHoldsWhatChanged() async throws {
     let (bench, service) = try await started()
-    var updates = service.updates.makeAsyncIterator()
+    var updates = await service.updates.makeAsyncIterator()
     _ = await updates.next()
     bench.disk.save(Self.edit)
     await bench.settle(service)
@@ -170,17 +171,49 @@ import TrackerCore
     #expect(update == (await service.overview))
   }
 
+  @Test func eachListenerGetsThePresentOverviewAndEveryUpdate() async throws {
+    let (bench, service) = try await started()
+    var first = await service.updates.makeAsyncIterator()
+    var second = await service.updates.makeAsyncIterator()
+    #expect(await first.next()?.versionInForce == 1)
+    #expect(await second.next()?.versionInForce == 1)
+    for version in 2...4 {
+      bench.disk.save(handText(rate: "\(100 + version)"))
+      await bench.settle(service)
+      #expect(await first.next()?.versionInForce == version)
+      #expect(await second.next()?.versionInForce == version)
+    }
+    var late = await service.updates.makeAsyncIterator()
+    #expect(await late.next() == (await service.overview))
+  }
+
+  @Test func aListenerThatIsCancelledEndsNothingForAnother() async throws {
+    let (bench, service) = try await started()
+    let cancelled = await service.updates
+    var other = await service.updates.makeAsyncIterator()
+    #expect(await other.next()?.versionInForce == 1)
+    let listening = Task { for await _ in cancelled {} }
+    listening.cancel()
+    await listening.value
+    bench.disk.save(Self.edit)
+    await bench.settle(service)
+    #expect(await other.next()?.versionInForce == 2)
+    // The one that is gone is forgotten.
+    while await service.listeners.count > 1 { await Task.yield() }
+  }
+
   @Test func theUpdatesAreEmptyAfterALookThatChangedNothing() async throws {
     let bench = try ServiceBench([(sample(rate: 100), Self.first)], file: Self.first, kept: Self.first)
     func updates() async throws -> AsyncStream<ConfigOverview> {
       let service = bench.service()
       try await service.look()
-      var iterator = service.updates.makeAsyncIterator()
+      let updates = await service.updates
+      var iterator = updates.makeAsyncIterator()
       #expect(await iterator.next()?.fileDiffersFromAppLayout == true)
       try await service.look()
       _ = try await service.undo(version: 7)
       try await service.restoreFile()
-      return service.updates
+      return updates
     }
     // The stream ends with the service, so whatever it still held would come now.
     for await update in try await updates() { Issue.record("\(update)") }

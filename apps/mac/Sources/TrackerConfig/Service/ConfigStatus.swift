@@ -17,11 +17,11 @@ struct ConfigStatus: Equatable {
   let issues: [ConfigIssue]
   let conflict: [ConfigChange]
 
-  func text(checkedAt: Int64) -> Data {
-    let checkedAt = Date(timeIntervalSince1970: TimeInterval(checkedAt / 1_000)).formatted(.iso8601)
+  func text(writtenAt: Int64) -> Data {
+    let writtenAt = Date(timeIntervalSince1970: TimeInterval(writtenAt / 1_000)).formatted(.iso8601)
     let entries: [(String, ConfigTree?)] = [
       ("state", .scalar(state.rawValue, quoted: false, nil)),
-      ("checkedAt", .text(checkedAt)),
+      ("writtenAt", .text(writtenAt)),
       ("fileSHA256", fileSHA256.map { .text($0) }),
       ("fileInForce", .scalar(String(fileInForce), quoted: false, nil)),
       ("version", version.map { .number($0) }),

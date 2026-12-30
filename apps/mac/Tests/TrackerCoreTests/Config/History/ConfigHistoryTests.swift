@@ -164,29 +164,41 @@ import TrackerCore
     #expect(history.adding(idle(360), appliesFrom: "2026-01-05").inForce?.version == 3)
   }
 
-  @Test func withoutAVersionIsTheHistoryAfterItsUndo() {
-    let versions = [version(1, idle(240), from: "2026-01-01"), version(2, idle(300), from: "2026-01-05")]
-    let history = ConfigHistory(versions: versions)
-    #expect(
-      history.without(version: 2)
-        == ConfigHistory(versions: [versions[0], version(2, idle(300), from: "2026-01-05", undone: true)]))
-    #expect(history.without(version: 2).current == idle(240))
-    #expect(idle(history.without(version: 2), on: "2026-01-05") == 240)
-    #expect(history.without(version: 1).current == idle(300))
-    #expect(idle(history.without(version: 1), on: "2026-01-04") == 180)
-    #expect(history.without(version: 9) == history)
+  /// Version 2 is the latest change, and two versions that change no value follow it: one the same, one in another order.
+  private func changeBelowOthers(from day: LocalDay, undone: Bool = false) -> ConfigHistory {
+    let (a, b) = (client("client-a"), client("client-b"))
+    let settings = GlobalSettings.defaults.with(idleAfterSeconds: 300)
+    return ConfigHistory(versions: [
+      version(1, document([a, b]), from: "2026-01-01"),
+      version(2, document(settings: settings, [a, b]), from: day, undone: undone),
+      version(3, document(settings: settings, [a, b]), from: "2026-01-12", undone: undone),
+      version(4, document(settings: settings, [b, a]), from: "2026-01-14", undone: undone),
+    ])
   }
 
-  @Test func applyingTheLatestVersionFromAnotherDayIsWithoutAndAdding() {
-    let history = ConfigHistory(versions: [
-      version(1, idle(240), from: "2026-01-01"), version(2, idle(300), from: "2026-01-10"),
-    ])
-    let preview = history.without(version: 2).adding(idle(300), appliesFrom: "2026-01-05")
-    let applied = ConfigHistory(versions: [
-      version(1, idle(240), from: "2026-01-01"), version(2, idle(300), from: "2026-01-05"),
-    ])
-    for day in (1...20).map(RandomConfigs<SystemRandomNumberGenerator>.day) {
-      #expect(idle(preview, on: day) == idle(applied, on: day))
+  @Test(arguments: ["2025-12-01", "2026-01-05", "2026-01-10", "2026-01-13", "2026-02-01"])
+  func movingTheLatestChangeGivesOnlyItAnotherDay(day: LocalDay) {
+    let moved = changeBelowOthers(from: "2026-01-10").movingLatestChange(to: day)
+    #expect(moved == changeBelowOthers(from: day))
+    for probe in ["2025-11-30", "2025-12-01", "2026-01-04", "2026-01-05", "2026-01-12", "2026-01-31", "2026-02-01"] {
+      #expect(idle(moved, on: probe) == (probe >= day ? 300 : 180), "\(probe)")
+    }
+  }
+
+  @Test func theEffectOfTheLatestChangeIsTheHistoryAfterItsUndo() {
+    let without = changeBelowOthers(from: "2026-01-10").withoutLatestChange()
+    #expect(without == changeBelowOthers(from: "2026-01-10", undone: true))
+    #expect(without.inForce?.version == 1)
+    #expect(idle(without, on: "2026-01-20") == 180)
+  }
+
+  @Test func withoutAChangeNothingIsMovedOrLeftOut() {
+    for history in [
+      ConfigHistory(versions: []), ConfigHistory(versions: [version(1, Config.empty, from: "2026-01-01")]),
+      ConfigHistory(versions: [version(1, idle(240), from: "2026-01-01", undone: true)]),
+    ] {
+      #expect(history.movingLatestChange(to: "2026-01-05") == history)
+      #expect(history.withoutLatestChange() == history)
     }
   }
 

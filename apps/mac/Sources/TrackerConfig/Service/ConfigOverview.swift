@@ -1,6 +1,6 @@
 import TrackerCore
 
-public enum ConfigFileState: String, Sendable, Equatable {
+public enum ConfigFileState: String, Sendable, Equatable, CaseIterable {
   case current, invalid, missing, conflict
 }
 
@@ -20,7 +20,9 @@ public struct ConfigConflict: Sendable, Equatable {
   }
 }
 
-/// The version in force, when it was accepted since the service started and changed any value.
+/// The latest version that is not undone and changed any value, when it was accepted since the service started. After an
+/// undo that is the change before the undone one. It is not the version in force when only comments or order were
+/// changed after it.
 public struct ConfigNotice: Sendable, Equatable {
   public let version: Int
   public let changes: [ConfigChange]
@@ -46,6 +48,8 @@ public struct ConfigOverview: Sendable, Equatable {
   public let state: ConfigFileState
   /// Why the file cannot be accepted, in the state `invalid`.
   public let issues: [ConfigIssue]
+  /// The version that `undo` takes. nil when none is in force, or while nobody knows which one is.
+  public let versionInForce: Int?
   public let notice: ConfigNotice?
   /// In the state `conflict`.
   public let conflict: ConfigConflict?
@@ -57,11 +61,13 @@ public struct ConfigOverview: Sendable, Equatable {
   public let lookProblem: ConfigLookProblem?
 
   public init(
-    state: ConfigFileState, issues: [ConfigIssue], notice: ConfigNotice?, conflict: ConfigConflict?,
-    fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool, lookProblem: ConfigLookProblem? = nil
+    state: ConfigFileState, issues: [ConfigIssue], versionInForce: Int?, notice: ConfigNotice?,
+    conflict: ConfigConflict?, fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool,
+    lookProblem: ConfigLookProblem? = nil
   ) {
     self.state = state
     self.issues = issues
+    self.versionInForce = versionInForce
     self.notice = notice
     self.conflict = conflict
     self.fileWriteFailed = fileWriteFailed

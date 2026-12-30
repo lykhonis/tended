@@ -22,7 +22,8 @@ private let sandbox = ProcessInfo.processInfo.environment["TRACKER_SANDBOX"]
     let paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "\(sandbox)/app-home")
     let installer = PluginInstaller(
       opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundled,
-      environment: ProcessInfo.processInfo.environment, wait: { try await Task.sleep(for: $0) })
+      productName: "Tended Dev", environment: ProcessInfo.processInfo.environment,
+      wait: { try await Task.sleep(for: $0) })
     for file in ["opencode.jsonc", "cli.json"] {
       try FileManager.default.copyItem(
         at: Fixtures.url("opencode-config/\(file)"), to: URL(filePath: "\(config)/\(file)"))
@@ -31,8 +32,8 @@ private let sandbox = ProcessInfo.processInfo.environment["TRACKER_SANDBOX"]
     let (plugin, skill) = ("plugins/\(paths.pluginFolderName)", "skills/\(paths.pluginFolderName)")
     let body = "# Sample guide\n"
     let listed = SkillList.Entry(
-      id: paths.pluginFolderName, name: "Tended configuration",
-      description: "Read or change the Tended time tracking configuration: "
+      id: paths.pluginFolderName, name: "Tended Dev configuration",
+      description: "Read or change the Tended Dev time tracking configuration: "
         + "clients, projects, folder rules, rates and limits.",
       path: "\(try TemporaryFolder.resolved(config))/\(skill)/SKILL.md", content: body)
 
