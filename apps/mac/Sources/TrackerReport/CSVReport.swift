@@ -12,7 +12,6 @@ struct CSVReport {
     case rate = "rate"
     case currency = "currency"
     case amount = "amount"
-    case seconds = "seconds"
     case sessions = "sessions"
   }
 
@@ -29,11 +28,10 @@ struct CSVReport {
     let columns = Column.allCases.filter { column in
       switch column {
       case .rate, .currency, .amount: report.isPriced
-      case .seconds: !report.warnings.isEmpty
       case .record, .day, .project, .kind, .hours, .sessions: true
       }
     }
-    let records = lines + total + warnings
+    let records = lines + total
     return CSVText.table([columns.map(\.rawValue)] + records.map { record in columns.map { record[$0] ?? "" } })
   }
 
@@ -68,13 +66,5 @@ struct CSVReport {
       .record: "total_amount", .kind: kind, .currency: money.currency,
       .amount: Self.figures.price(money.amount, currency: money.currency),
     ]
-  }
-
-  private var warnings: [[Column: String]] {
-    report.warnings.flatMap { warning in
-      [(ReportRowKind.attention, warning.attentionSeconds), (.agent, warning.agentSeconds)].map { kind, seconds in
-        [.record: warning.subject.rawValue, .kind: kind.rawValue, .seconds: String(seconds)]
-      }
-    }
   }
 }

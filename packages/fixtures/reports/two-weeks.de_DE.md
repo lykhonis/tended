@@ -27,10 +27,3 @@ Period: 5. Jan. 2026 to 16. Jan. 2026
 
 - =SUM(A1:A9)
 - 1\. Start page
-
-## Warning
-
-| Time | Attention (h:mm:ss) | Agent (h:mm:ss) |
-| --- | ---: | ---: |
-| Not assigned to any client, not in this report | 1:01:01 | 26:00:00 |
-| Estimated, in this report | 0:15:00 | 0:00:59 |

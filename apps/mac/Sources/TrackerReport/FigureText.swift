@@ -23,10 +23,6 @@ struct FigureText {
     "\(currency)\u{A0}\(price(figure, currency: currency))"
   }
 
-  func duration(seconds: Int) -> String {
-    Duration.seconds(seconds).formatted(.time(pattern: .hourMinuteSecond).locale(locale))
-  }
-
   /// A day that is none is shown as it is.
   func day(_ day: LocalDay) -> String {
     let style = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()

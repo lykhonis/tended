@@ -1,10 +1,8 @@
-record,day,project,kind,hours,rate,currency,amount,seconds,sessions
-line,2026-01-05,Website,attention,0.28,9000.5,JPY,2520,,New start page
-line,2026-01-05,Website,agent,0.12,9000.5,JPY,1080,,New start page
-total_hours,,,attention,0.28,,,,,
-total_amount,,,attention,,,JPY,2520,,
-total_hours,,,agent,0.12,,,,,
-total_amount,,,agent,,,JPY,1080,,
-total_amount,,,,,,JPY,3600,,
-estimated,,,attention,,,,,1020,
-estimated,,,agent,,,,,420,
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-05,Website,attention,0.28,9000.5,JPY,2520,New start page
+line,2026-01-05,Website,agent,0.12,9000.5,JPY,1080,New start page
+total_hours,,,attention,0.28,,,,
+total_amount,,,attention,,,JPY,2520,
+total_hours,,,agent,0.12,,,,
+total_amount,,,agent,,,JPY,1080,
+total_amount,,,,,,JPY,3600,
