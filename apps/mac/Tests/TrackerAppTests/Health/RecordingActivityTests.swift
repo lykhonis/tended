@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import TrackerCollect
+import TrackerConfig
 import TrackerCore
 
 @testable import TrackerApp
@@ -94,6 +95,38 @@ import TrackerCore
     bench.activity.works(source)
     await bench.model.refresh()
     #expect(bench.model.menuBarIndicator == .recording)
+  }
+
+  @Test(arguments: [
+    (ConfigSideWork.status, "The status file of the configuration could not be written."),
+    (.schema, "A file beside the configuration file could not be written."),
+    (.guide, "A file beside the configuration file could not be written."),
+    (.keptHash, "The state of the configuration file could not be stored."),
+  ])
+  func aFailedSideWorkOfTheConfigurationShowsWithItsWordsAndLosesNothing(work: ConfigSideWork, text: String) {
+    activity.report(work, .failure(SampleError("no space")))
+    #expect(activity.failures == [Explanation(text: text, technical: "no space")])
+    #expect(activity.isStoring)
+  }
+
+  @Test(arguments: ConfigSideWork.allCases)
+  func aSideWorkThatSucceedsAgainIsTakenAwayAndTheChangeIsGiven(work: ConfigSideWork) async {
+    activity.report(work, .failure(SampleError("no space")))
+    var changes = activity.changes.makeAsyncIterator()
+    await changes.next()
+    activity.report(work, .success(()))
+    #expect(activity.failures.isEmpty)
+    await changes.next()
+  }
+
+  @Test func aFailureOfTheSchemaAndOneOfTheGuideShowAsOneBanner() {
+    activity.report(ConfigSideWork.schema, .failure(SampleError("no space")))
+    activity.report(ConfigSideWork.guide, .failure(SampleError("no space")))
+    #expect(activity.failures.count == 1)
+    activity.report(ConfigSideWork.schema, .success(()))
+    #expect(activity.failures.count == 1)
+    activity.report(ConfigSideWork.guide, .success(()))
+    #expect(activity.failures.isEmpty)
   }
 }
 
