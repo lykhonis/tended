@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TrackerCore
 import TrackerTestSupport
@@ -32,6 +33,14 @@ import TrackerTestSupport
     let history = zones([("01-01 00:00", "Asia/Tokyo"), ("16:00", "Europe/Lisbon")])
     #expect(history.day(at: Moment("15:59:59").milliseconds) == "2026-01-06")
     #expect(history.day(at: Moment("16:00").milliseconds) == "2026-01-05")
+  }
+
+  @Test func theDayInOneZoneIsThatOfAHistoryWithThatZoneAlone() throws {
+    for (name, day) in [("Asia/Tokyo", "2026-01-06"), ("Europe/Lisbon", "2026-01-05")] {
+      let zone = try #require(TimeZone(identifier: name))
+      #expect(ZoneHistory.day(at: Moment("15:00").milliseconds, in: zone) == day)
+      #expect(zones([("12:00", name)]).day(at: Moment("15:00").milliseconds) == day)
+    }
   }
 
   @Test func aDayThatComesTwiceHasTwoRanges() {
@@ -69,6 +78,20 @@ import TrackerTestSupport
   @Test(arguments: ["", "today", "2026-02-30", "2026-13-01"])
   func aTextThatIsNoDayHasNoMoments(day: LocalDay) {
     #expect(zones([]).range(of: day).isEmpty)
+  }
+
+  @Test(arguments: ["2026-01-05", "2028-02-29", "1970-01-01", "9999-12-31"])
+  func aDayOfTheCalendarIsADay(day: LocalDay) {
+    #expect(ZoneHistory.isDay(day))
+  }
+
+  /// The last ones are days, but as texts they come before days that are earlier.
+  @Test(arguments: [
+    "", "today", "2026-02-30", "2027-02-29", "2026-13-01", "2026-1-5", "2026-01-05 ", "20260105", "12026-01-05",
+    "-001-01-01", "+2026-01-0", "-2026-01-05",
+  ])
+  func anyOtherTextIsNoDay(text: String) {
+    #expect(!ZoneHistory.isDay(text))
   }
 
   @Test func aZoneTheSystemDoesNotKnowChangesNothing() {

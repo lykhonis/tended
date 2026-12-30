@@ -10,8 +10,6 @@ public struct NoSuchDay: Error, Equatable {
 
   /// Throws for the first that is none.
   static func check(_ days: LocalDay...) throws {
-    let zones = ZoneHistory(changes: [])
-    // Days are compared as texts, and a year of five digits would come before this one.
-    for day in days where day.count != 10 || zones.range(of: day).isEmpty { throw NoSuchDay(text: day) }
+    for day in days where !ZoneHistory.isDay(day) { throw NoSuchDay(text: day) }
   }
 }

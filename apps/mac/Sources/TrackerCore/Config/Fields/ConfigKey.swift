@@ -24,14 +24,11 @@ struct ConfigKey: Sendable, Equatable {
   let isRequired: Bool
   /// The default as the file would write it; nil when leaving the key out means that there is no value here.
   let defaultText: String?
-  /// Whether a change of the value applies from a day. Without it, the latest version applies to every day.
-  let carriesDay: Bool
 
-  init(_ name: String, _ type: ConfigType, isRequired: Bool = false, defaultText: String? = nil, carriesDay: Bool) {
+  init(_ name: String, _ type: ConfigType, isRequired: Bool = false, defaultText: String? = nil) {
     self.name = name
     self.type = type
     self.isRequired = isRequired
     self.defaultText = defaultText
-    self.carriesDay = carriesDay
   }
 }

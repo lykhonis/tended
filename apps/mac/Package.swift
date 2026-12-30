@@ -14,16 +14,17 @@ let package = Package(
   ],
   targets: [
     .target(name: "TrackerCore", swiftSettings: strict),
+    .target(name: "TrackerFiles", swiftSettings: strict),
     .target(
       name: "TrackerStore",
-      dependencies: ["TrackerCore", .product(name: "GRDB", package: "GRDB.swift")],
+      dependencies: ["TrackerCore", "TrackerFiles", .product(name: "GRDB", package: "GRDB.swift")],
       swiftSettings: strict
     ),
-    .target(name: "TrackerCollect", dependencies: ["TrackerCore"], swiftSettings: strict),
-    .target(name: "TrackerSetup", dependencies: ["TrackerCore"], swiftSettings: strict),
+    .target(name: "TrackerCollect", dependencies: ["TrackerCore", "TrackerFiles"], swiftSettings: strict),
+    .target(name: "TrackerSetup", dependencies: ["TrackerCore", "TrackerFiles"], swiftSettings: strict),
     .target(
       name: "TrackerConfig",
-      dependencies: ["TrackerCore", .product(name: "Yams", package: "Yams")],
+      dependencies: ["TrackerCore", "TrackerFiles", .product(name: "Yams", package: "Yams")],
       swiftSettings: strict
     ),
     .target(name: "TrackerReport", dependencies: ["TrackerCore"], swiftSettings: strict),
@@ -51,6 +52,11 @@ let package = Package(
     .testTarget(
       name: "TrackerCoreTests",
       dependencies: ["TrackerCore", "TrackerTestSupport"],
+      swiftSettings: strict
+    ),
+    .testTarget(
+      name: "TrackerFilesTests",
+      dependencies: ["TrackerFiles"],
       swiftSettings: strict
     ),
     .testTarget(

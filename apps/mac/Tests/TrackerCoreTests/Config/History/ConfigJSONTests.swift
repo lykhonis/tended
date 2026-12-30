@@ -28,13 +28,17 @@ import TrackerTestSupport
     #expect(Config.encode(whole) == Config.encode(zeros))
   }
 
-  /// Stored documents are never rewritten, so these bytes must stay readable and must stay what is written.
-  private static let everyValueSet =
+  /// Every key and every raw value of a stored document. These bytes must stay readable and must stay what is written.
+  private static let everyKeyAndRawValue =
     #"{"clients":[{"archived":true,"folders":[{"path":"/work/a","projectID":"website"}],"id":"client-a","#
     + #""name":"Client A","projects":[{"archived":true,"id":"website","name":"Website"}],"#
     + #""terms":{"agentBilled":false,"agentGrouping":"merged","agentRate":{"currency":"USD","perHour":50.5},"#
     + #""attendedWaitBilled":false,"attendedWaitLimitSeconds":300,"rate":{"currency":"USD","perHour":100.1234},"#
-    + #""roundingMode":"nearest","roundingStepMinutes":6}}],"ignoredFolders":["/play"],"#
+    + #""roundingMode":"nearest","roundingStepMinutes":6}},"#
+    + #"{"archived":false,"folders":[],"id":"client-b","name":"Client B","projects":[],"#
+    + #""terms":{"agentBilled":true,"agentGrouping":"separate","agentRate":null,"attendedWaitBilled":true,"#
+    + #""attendedWaitLimitSeconds":null,"rate":null,"roundingMode":"up","roundingStepMinutes":null}}],"#
+    + #""ignoredFolders":["/play"],"#
     + #""settings":{"agentRunLimitSeconds":3600,"attendedWaitLimitSeconds":500,"idleAfterSeconds":240,"#
     + #""readingLimitSeconds":400,"readingSecondsPer1000Tokens":100,"roundingMode":"none","roundingStepMinutes":10}}"#
 
@@ -47,7 +51,7 @@ import TrackerTestSupport
     + #""settings":{"agentRunLimitSeconds":7200,"attendedWaitLimitSeconds":600,"idleAfterSeconds":180,"#
     + #""readingLimitSeconds":600,"readingSecondsPer1000Tokens":180,"roundingMode":"up","roundingStepMinutes":15}}"#
 
-  @Test func aStoredDocumentWithEveryValueSetIsReadAndWrittenExactly() throws {
+  @Test func aStoredDocumentWithEveryKeyAndRawValueIsReadAndWrittenExactly() throws {
     let expected = ConfigDocument(
       settings: GlobalSettings(
         idleAfterSeconds: 240, attendedWaitLimitSeconds: 500, readingSecondsPer1000Tokens: 100,
@@ -60,11 +64,12 @@ import TrackerTestSupport
             agentRate: amount(try #require(Decimal(string: "50.5")), "USD"), agentGrouping: .merged,
             attendedWaitBilled: false, attendedWaitLimitSeconds: 300, roundingStepMinutes: 6, roundingMode: .nearest),
           projects: [ConfigProject(id: "website", name: "Website", archived: true)],
-          folders: [ConfigFolder(path: "/work/a", projectID: "website")])
+          folders: [ConfigFolder(path: "/work/a", projectID: "website")]),
+        client("client-b", name: "Client B", terms(roundingMode: .up)),
       ],
       ignoredFolders: ["/play"])
-    #expect(try Config.decode(Data(Self.everyValueSet.utf8)) == expected)
-    #expect(String(decoding: Config.encode(expected), as: UTF8.self) == Self.everyValueSet)
+    #expect(try Config.decode(Data(Self.everyKeyAndRawValue.utf8)) == expected)
+    #expect(String(decoding: Config.encode(expected), as: UTF8.self) == Self.everyKeyAndRawValue)
   }
 
   @Test func aStoredDocumentWithoutOptionalValuesHoldsThemAsNull() throws {

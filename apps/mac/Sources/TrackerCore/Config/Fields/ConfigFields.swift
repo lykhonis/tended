@@ -3,11 +3,10 @@ import Foundation
 /// The one description of the configuration file: every key with its type, range and default.
 enum ConfigFields {
   static let file = ConfigType.map([version, settings, clients, ignoredFolders])
-  static let version = ConfigKey(
-    "version", .integer(currentVersion...currentVersion), isRequired: true, carriesDay: false)
-  static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)), carriesDay: true)
-  static let clients = ConfigKey("clients", .list(.map(Client.keys)), carriesDay: false)
-  static let ignoredFolders = ConfigKey("ignoredFolders", .list(folderPath), carriesDay: true)
+  static let version = ConfigKey("version", .integer(currentVersion...currentVersion), isRequired: true)
+  static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)))
+  static let clients = ConfigKey("clients", .list(.map(Client.keys)))
+  static let ignoredFolders = ConfigKey("ignoredFolders", .list(folderPath))
 
   static let folderPath = ConfigType.path(maximumLength: 1024)
   static let currentVersion = 1
@@ -78,13 +77,13 @@ enum ConfigFields {
   }
 
   enum Client {
-    static let id = ConfigKey("id", identifier, isRequired: true, carriesDay: false)
+    static let id = ConfigKey("id", identifier, isRequired: true)
     static let name = ConfigField<ConfigClient>(
-      key: ConfigKey("name", ConfigFields.name, isRequired: true, carriesDay: false), text: { $0.name })
+      key: ConfigKey("name", ConfigFields.name, isRequired: true), text: { $0.name })
     static let archived = ConfigSetting<ConfigClient, Bool>(
-      "archived", .boolean, defaultValue: false, carriesDay: false, value: { $0.archived })
-    static let projects = ConfigKey("projects", .list(.map(Project.keys)), carriesDay: false)
-    static let folders = ConfigKey("folders", .list(.map(Folder.all.map(\.key))), carriesDay: true)
+      "archived", .boolean, defaultValue: false, value: { $0.archived })
+    static let projects = ConfigKey("projects", .list(.map(Project.keys)))
+    static let folders = ConfigKey("folders", .list(.map(Folder.all.map(\.key))))
 
     static let keys: [ConfigKey] =
       [id, name.key, archived.field.key] + Terms.all.map(\.key) + [projects, folders]
@@ -94,14 +93,14 @@ enum ConfigFields {
     static let id = Client.id
     static let name = ConfigField<ConfigProject>(key: Client.name.key, text: { $0.name })
     static let archived = ConfigSetting<ConfigProject, Bool>(
-      "archived", .boolean, defaultValue: false, carriesDay: false, value: { $0.archived })
+      "archived", .boolean, defaultValue: false, value: { $0.archived })
 
     static let keys: [ConfigKey] = [id, name.key, archived.field.key]
   }
 
   enum Folder {
     static let path = ConfigField<ConfigFolder>(
-      key: ConfigKey("path", folderPath, isRequired: true, carriesDay: true), text: { $0.path })
+      key: ConfigKey("path", folderPath, isRequired: true), text: { $0.path })
     static let project = ConfigSetting<ConfigFolder, String?>(
       "project", identifier, defaultValue: nil, value: { $0.projectID })
 

@@ -14,10 +14,9 @@ struct ConfigSetting<Owner, Value: ConfigText>: Sendable {
   let value: @Sendable (Owner) -> Value
 
   init(
-    _ name: String, _ type: ConfigType, defaultValue: Value, carriesDay: Bool = true,
-    value: @escaping @Sendable (Owner) -> Value
+    _ name: String, _ type: ConfigType, defaultValue: Value, value: @escaping @Sendable (Owner) -> Value
   ) {
-    let key = ConfigKey(name, type, defaultText: defaultValue.configText, carriesDay: carriesDay)
+    let key = ConfigKey(name, type, defaultText: defaultValue.configText)
     field = ConfigField(key: key) { value($0).configText }
     self.defaultValue = defaultValue
     self.value = value

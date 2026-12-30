@@ -10,56 +10,55 @@ import Testing
   @Test func theSettingsAreDescribed() {
     #expect(
       ConfigFields.Settings.all.map(\.key) == [
-        dated("idleAfterSeconds", .integer(120...3600), "180"),
-        dated("attendedWaitLimitSeconds", wait, "600"),
-        dated("readingSecondsPer1000Tokens", .integer(0...3600), "180"),
-        dated("readingLimitSeconds", .integer(0...3600), "600"),
-        dated("agentRunLimitSeconds", .integer(60...86400), "7200"),
-        dated("roundingStepMinutes", step, "15"),
-        dated("roundingMode", mode, "up"),
+        key("idleAfterSeconds", .integer(120...3600), "180"),
+        key("attendedWaitLimitSeconds", wait, "600"),
+        key("readingSecondsPer1000Tokens", .integer(0...3600), "180"),
+        key("readingLimitSeconds", .integer(0...3600), "600"),
+        key("agentRunLimitSeconds", .integer(60...86400), "7200"),
+        key("roundingStepMinutes", step, "15"),
+        key("roundingMode", mode, "up"),
       ])
   }
 
   @Test func theBillingTermsAreDescribed() {
     #expect(
       ConfigFields.Terms.all.map(\.key) == [
-        dated("rate", .amount(maximumDecimals: 4), nil),
-        dated("currency", .currency, nil),
-        dated("agentBilled", .boolean, "true"),
-        dated("agentRate", .amount(maximumDecimals: 4), nil),
-        dated("agentGrouping", .choice(["separate", "merged"]), "separate"),
-        dated("attendedWaitBilled", .boolean, "true"),
-        dated("attendedWaitLimitSeconds", wait, nil),
-        dated("roundingStepMinutes", step, nil),
-        dated("roundingMode", mode, nil),
+        key("rate", .amount(maximumDecimals: 4), nil),
+        key("currency", .currency, nil),
+        key("agentBilled", .boolean, "true"),
+        key("agentRate", .amount(maximumDecimals: 4), nil),
+        key("agentGrouping", .choice(["separate", "merged"]), "separate"),
+        key("attendedWaitBilled", .boolean, "true"),
+        key("attendedWaitLimitSeconds", wait, nil),
+        key("roundingStepMinutes", step, nil),
+        key("roundingMode", mode, nil),
       ])
   }
 
   @Test func theFileIsDescribedFromItsRoot() {
-    let id = ConfigKey(
-      "id", .text(length: 1...64, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"), isRequired: true, carriesDay: false)
-    let name = ConfigKey("name", .line(length: 1...100), isRequired: true, carriesDay: false)
-    let archived = ConfigKey("archived", .boolean, defaultText: "false", carriesDay: false)
+    let id = ConfigKey("id", .text(length: 1...64, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"), isRequired: true)
+    let name = ConfigKey("name", .line(length: 1...100), isRequired: true)
+    let archived = ConfigKey("archived", .boolean, defaultText: "false")
     let folder = ConfigType.map([
-      ConfigKey("path", .path(maximumLength: 1024), isRequired: true, carriesDay: true),
-      ConfigKey("project", id.type, carriesDay: true),
+      ConfigKey("path", .path(maximumLength: 1024), isRequired: true),
+      ConfigKey("project", id.type),
     ])
     let client = ConfigType.map(
       [id, name, archived] + ConfigFields.Terms.all.map(\.key) + [
-        ConfigKey("projects", .list(.map([id, name, archived])), carriesDay: false),
-        ConfigKey("folders", .list(folder), carriesDay: true),
+        ConfigKey("projects", .list(.map([id, name, archived]))),
+        ConfigKey("folders", .list(folder)),
       ])
     #expect(
       ConfigFields.file
         == .map([
-          ConfigKey("version", .integer(1...1), isRequired: true, carriesDay: false),
-          ConfigKey("settings", .map(ConfigFields.Settings.all.map(\.key)), carriesDay: true),
-          ConfigKey("clients", .list(client), carriesDay: false),
-          ConfigKey("ignoredFolders", .list(.path(maximumLength: 1024)), carriesDay: true),
+          ConfigKey("version", .integer(1...1), isRequired: true),
+          ConfigKey("settings", .map(ConfigFields.Settings.all.map(\.key))),
+          ConfigKey("clients", .list(client)),
+          ConfigKey("ignoredFolders", .list(.path(maximumLength: 1024))),
         ]))
   }
 
-  private func dated(_ name: String, _ type: ConfigType, _ defaultText: String?) -> ConfigKey {
-    ConfigKey(name, type, defaultText: defaultText, carriesDay: true)
+  private func key(_ name: String, _ type: ConfigType, _ defaultText: String?) -> ConfigKey {
+    ConfigKey(name, type, defaultText: defaultText)
   }
 }

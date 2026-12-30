@@ -11,7 +11,7 @@ public struct SourceMark: Sendable, Equatable, Hashable, Codable {
 
 /// The configuration file as plain values, before any rule is applied.
 public indirect enum ConfigTree: Sendable, Equatable, Codable {
-  /// The entries in the order of the file.
+  /// The entries in the order of the file, no key twice.
   case map([ConfigTreeEntry], SourceMark?)
   case list([ConfigTree], SourceMark?)
   /// The characters as written, never converted.

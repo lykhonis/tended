@@ -36,7 +36,17 @@ public struct ZoneHistory: Sendable {
 
   public func day(at moment: Int64) -> LocalDay {
     let zone = stretches.last(atOrBefore: moment, by: \.range.start)?.zone ?? .gmt
-    return Self.day(at: Date(milliseconds: moment), in: zone)
+    return Self.day(at: moment, in: zone)
+  }
+
+  /// The day of the moment in one zone, whatever the changes.
+  public static func day(at moment: Int64, in zone: TimeZone) -> LocalDay {
+    day(at: Date(milliseconds: moment), in: zone)
+  }
+
+  /// Whether the text is a day of the calendar as `YYYY-MM-DD`. Days are compared as texts, so a year has four digits.
+  public static func isDay(_ text: String) -> Bool {
+    text.utf8.count == 10 && range(of: text, in: .gmt) != nil
   }
 
   /// The moments that fall on that local day. A day has two ranges when a change of the zone goes back over midnight.

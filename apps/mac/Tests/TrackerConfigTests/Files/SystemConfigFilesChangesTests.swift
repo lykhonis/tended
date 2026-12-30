@@ -5,7 +5,7 @@ import Testing
 @testable import TrackerConfig
 
 /// With the real events of the system. They can come late, so each test waits for one that must come.
-@Suite(.serialized) struct FolderChangesTests {
+@Suite(.serialized) struct SystemConfigFilesChangesTests {
   private let root: TemporaryFolder
   private let files: SystemConfigFiles
 
