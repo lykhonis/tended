@@ -43,7 +43,7 @@ final class HealthModel {
   /// Whether the plugin is being installed or removed, or that is being prepared.
   private(set) var isChangingPlugin = false
   /// Whether this build may change the plugin at all.
-  let isPluginChangeEnabled: Bool
+  private let canChangePlugin: Bool
 
   private var foreignFolder: String?
   private var plugin: Result<PluginHealth, any Error>?
@@ -98,7 +98,7 @@ final class HealthModel {
     self.untilNextLook = untilNextLook
     self.activity = activity
     self.paths = paths
-    self.isPluginChangeEnabled = canChangePlugin
+    self.canChangePlugin = canChangePlugin
     self.preferences = preferences
     self.now = now
     self.time = time
@@ -130,18 +130,23 @@ final class HealthModel {
   var isChecking: Bool { runningCheck != nil || automaticCheck != nil }
   var pluginAction: PluginAction? { summary?.action }
   var canRemovePlugin: Bool { summary?.canRemove ?? false }
+  /// Why this build may not make the change of the plugin that fits the state. `nil` when it may, or none does.
+  var pluginChangeRefusal: String? {
+    guard !canChangePlugin, pluginAction != nil || canRemovePlugin else { return nil }
+    return Explanation.of(InstallError.outsideSandbox).text
+  }
   var canCheckAgain: Bool { summary?.canCheckAgain ?? false }
 
   /// `nil` while it is not known.
   var lastActivity: String? {
     guard case .success(let records) = records else { return nil }
-    return records.ingest.lastObservationAt.map { "Last activity \(time.dayAndTime($0))" } ?? "No activity yet"
+    return records.ingest.lastActivityAt.map { "Last activity \(time.dayAndTime($0))" } ?? "No activity yet"
   }
 
   /// `nil` when nothing is missing, as far as it is known.
   var missingEvents: MissingEvents? {
     guard case .success(let records) = records else { return nil }
-    return MissingEvents(records.ingest, locale: time.locale)
+    return MissingEvents(records.ingest)
   }
 
   var banners: [Banner] {
@@ -169,7 +174,8 @@ final class HealthModel {
     guard RecordingIndicator(status).isHealthy else {
       let text = status == .unknown ? summary.detail?.text : nil
       return Overview.Problem(
-        text: text ?? summary.title, action: summary.action.map(Overview.Action.change) ?? .details)
+        text: text ?? summary.title, action: summary.action.map(Overview.Action.change) ?? .details,
+        refusal: summary.action == nil ? nil : pluginChangeRefusal)
     }
     if let failure = banners.first(where: \.isError) {
       return Overview.Problem(text: failure.explanation.text, action: .details)
@@ -362,7 +368,7 @@ final class HealthModel {
   }
 
   func removePlugin() async {
-    guard isPluginChangeEnabled, canRemovePlugin else { return }
+    guard canChangePlugin, canRemovePlugin else { return }
     await changePlugin {
       let result = try await installer.remove()
       let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
@@ -376,7 +382,7 @@ final class HealthModel {
   func dismissNotice() { notice = nil }
 
   private func changePlugin(_ change: () async throws -> Void) async {
-    guard isPluginChangeEnabled, !isChangingPlugin else { return }
+    guard canChangePlugin, !isChangingPlugin else { return }
     isChangingPlugin = true
     defer { isChangingPlugin = false }
     notice = nil

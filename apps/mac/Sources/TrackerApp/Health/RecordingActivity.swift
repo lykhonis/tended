@@ -55,18 +55,28 @@ public final class RecordingActivity: Sendable {
 
   /// A failure that repeats is no change.
   public func failed(_ error: any Error, _ source: Source) {
-    let text =
-      switch source {
-      case .spool(.positions), .spool(.cleaning): "opencode activity that is already stored could not be cleaned up."
-      case .spool(.listingAside): "opencode activity that waits for a newer version of the app could not be read."
-      case .spool(.status): "The state of the opencode activity could not be read."
-      case .spool(.listing), .spool(.reading), .reader: "opencode activity could not be stored."
-      case .presence(.storage), .monitor: "Your presence could not be stored."
-      case .presence(.runningTime): "The running time of the app could not be stored."
-      case .presence(.pauses): "Your pauses could not be read."
-      case .presence(.wakeTime): "The time your Mac woke could not be read."
-      }
-    let explanation = Explanation.of(error, otherwise: text)
+    set(.of(error, otherwise: Self.text(source)), source)
+  }
+
+  /// The part ended although nobody stopped it.
+  func ended(_ source: Source) { set(Explanation(text: Self.text(source)), source) }
+
+  private static func text(_ source: Source) -> String {
+    switch source {
+    case .spool(.positions), .spool(.cleaning): "opencode activity that is already stored could not be cleaned up."
+    case .spool(.listingAside): "opencode activity that waits for a newer version of the app could not be read."
+    case .spool(.status): "The state of the opencode activity could not be read."
+    case .spool(.listing), .spool(.reading): "opencode activity could not be stored."
+    case .presence(.storage): "Your presence could not be stored."
+    case .reader: "opencode activity is no longer stored. Quit and open the app again."
+    case .monitor: "Your presence is no longer stored. Quit and open the app again."
+    case .presence(.runningTime): "The running time of the app could not be stored."
+    case .presence(.pauses): "Your pauses could not be read."
+    case .presence(.wakeTime): "The time your Mac woke could not be read."
+    }
+  }
+
+  private func set(_ explanation: Explanation, _ source: Source) {
     let isNew = failing.withLock { $0.updateValue(explanation, forKey: source) != explanation }
     if isNew { changed.yield() }
   }

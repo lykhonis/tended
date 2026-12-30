@@ -94,7 +94,7 @@
     func ingestHealth() throws -> IngestHealth {
       IngestHealth(
         issues: hasProblems ? [.damaged: 2, .unknownKind: 1204] : [:],
-        droppedLines: hasProblems ? [.writeFailed: 31] : [:], lastObservationAt: day.inputMinutes.last)
+        droppedLines: hasProblems ? [.writeFailed: 31] : [:], lastActivityAt: day.inputMinutes.last)
     }
 
     func store(_ batch: SpoolBatch) throws -> Int { 0 }
@@ -130,7 +130,7 @@
     var prepare: (HealthModel) async -> Void = { _ in }
 
     var body: some View {
-      Form { HealthView(model: model) }
+      Form { HealthView(model: model, look: {}) }
         .formStyle(.grouped)
         .frame(width: Look.Settings.width, height: Look.Settings.height)
         .task {

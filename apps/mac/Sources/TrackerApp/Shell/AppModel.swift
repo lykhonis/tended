@@ -114,6 +114,14 @@ public final class AppModel {
     }
   }
 
+  /// The Recording pane appeared, or its window came to the front. macOS tells this also to a pane behind the one that is
+  /// shown, whose content the owner does not see.
+  func recordingPaneSeen() async {
+    guard settings.pane == .recording else { return }
+    await health?.review()
+    await health?.check()
+  }
+
   private var health: HealthModel? {
     if case .running(let health) = phase { health } else { nil }
   }
@@ -162,6 +170,7 @@ public final class AppModel {
     Task {
       do {
         try await part()
+        if !Task.isCancelled { activity.ended(source) }
       } catch {
         activity.failed(error, source)
       }

@@ -2,6 +2,14 @@ import Testing
 import TrackerCore
 
 @Suite struct ObservationRulesTests {
+  @Test func onlyWhatTheOwnerOrAnAgentDoesMeansActivity() {
+    #expect(
+      Set(ObservationKind.allCases.filter(\.meansActivity)) == [
+        .promptSent, .runStarted, .runAlive, .runEnded, .responseFinished, .ownerAsked, .ownerAnswered, .resultViewed,
+        .viewAlive, .inputMinute,
+      ])
+  }
+
   @Test func everySamplePasses() {
     for sample in SampleObservations.all {
       #expect(throws: Never.self, "\(sample.id)") { try sample.validate() }

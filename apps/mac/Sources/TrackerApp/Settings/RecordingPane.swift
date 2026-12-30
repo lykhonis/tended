@@ -8,7 +8,7 @@ struct RecordingPane: View {
     Form {
       switch model.phase {
       case .starting: Section { HealthHeader(indicator: .checking, summary: nil) }
-      case .running(let health): HealthView(model: health)
+      case .running(let health): HealthView(model: health, look: look)
       case .failed(let summary):
         Section {
           HealthHeader(indicator: .notRecording, summary: summary)
@@ -17,5 +17,8 @@ struct RecordingPane: View {
       }
     }
     .formStyle(.grouped)
+    .onChange(of: model.settings.pane) { look() }
   }
+
+  private func look() { Task { await model.recordingPaneSeen() } }
 }

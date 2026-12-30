@@ -74,9 +74,15 @@ struct OverviewView: View {
       }
       .contentTransition(.opacity)
       ActivityRibbon(ribbon: overview.ribbon, indicator: overview.indicator)
-      if let action = overview.problem?.action {
-        PrimaryButton(title: action.title, fills: true) { solve(action) }
+      if let problem = overview.problem {
+        PrimaryButton(title: problem.action.title, fills: true) { solve(problem.action) }
           .controlSize(.large)
+          .disabled(problem.refusal != nil)
+        if let refusal = problem.refusal {
+          Text(refusal)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
     }
     .animation(Look.change(reduceMotion: reduceMotion), value: overview)

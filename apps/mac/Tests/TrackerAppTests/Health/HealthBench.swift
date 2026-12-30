@@ -117,12 +117,12 @@ final class FakeStore: ObservationStoring {
 
 extension IngestHealth {
   static func sample(
-    issues: [IngestIssueReason: Int] = [:], dropped: [DropReason: Int] = [:], lastObservationAt: Int64? = nil
+    issues: [IngestIssueReason: Int] = [:], dropped: [DropReason: Int] = [:], lastActivityAt: Int64? = nil
   ) -> IngestHealth {
     IngestHealth(
       issues: Dictionary(uniqueKeysWithValues: IngestIssueReason.allCases.map { ($0, issues[$0, default: 0]) }),
       droppedLines: Dictionary(uniqueKeysWithValues: DropReason.allCases.map { ($0, dropped[$0, default: 0]) }),
-      lastObservationAt: lastObservationAt)
+      lastActivityAt: lastActivityAt)
   }
 }
 

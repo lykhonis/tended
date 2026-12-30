@@ -102,7 +102,7 @@ import TrackerSetup
       await bench.model.check()
       await bench.model.prepareInstall()
       await bench.model.removePlugin()
-      #expect(!bench.model.isPluginChangeEnabled)
+      #expect(bench.model.pluginChangeRefusal != nil)
       #expect(bench.installer.calls == [.check])
     }
   }

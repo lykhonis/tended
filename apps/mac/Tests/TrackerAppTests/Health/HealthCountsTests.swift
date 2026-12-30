@@ -12,23 +12,17 @@ import TrackerCore
     #expect(bench.model.missingEvents == nil)
   }
 
-  @Test func missingEventsAreOneSentenceWithTheReasonsThatOccurred() async {
+  /// Each open location counts the same loss again, so no number of them is one of events.
+  @Test func missingEventsAreOneSentenceWithTheReasonsThatOccurredAndNoNumber() async {
     let bench = HealthBench()
     bench.store.health.withLock { $0 = .success(.sample(issues: [.damaged: 1000], dropped: [.sizeLimit: 234])) }
     await bench.model.check()
-    #expect(bench.model.missingEvents?.sentence == "1,234 events could not be recorded")
-    #expect(bench.model.missingEvents?.reasons.map(\.count) == ["1,000", "234"])
-  }
-
-  @Test func oneMissingEventIsInTheSingular() async {
-    let bench = HealthBench()
-    bench.store.health.withLock { $0 = .success(.sample(issues: [.damaged: 1])) }
-    await bench.model.check()
-    #expect(bench.model.missingEvents?.sentence == "1 event could not be recorded")
+    #expect(bench.model.missingEvents?.sentence == "Some activity could not be recorded")
+    #expect(bench.model.missingEvents?.reasons == ["Cut off", "Storage folder full"])
   }
 
   @Test func everyReasonHasItsOwnWords() async {
-    let bench = HealthBench(locale: Locale(identifier: "de_DE"))
+    let bench = HealthBench()
     bench.store.health.withLock {
       $0 = .success(
         .sample(
@@ -37,8 +31,7 @@ import TrackerCore
     }
     await bench.model.check()
     let count = IngestIssueReason.allCases.count + DropReason.allCases.count
-    #expect(Set(bench.model.missingEvents?.reasons.map(\.label) ?? []).count == count)
-    #expect(bench.model.missingEvents?.reasons.allSatisfy { $0.count == "1.000" } == true)
+    #expect(Set(bench.model.missingEvents?.reasons ?? []).count == count)
   }
 
   @Test(arguments: [
@@ -50,7 +43,7 @@ import TrackerCore
   ) async throws {
     let bench = HealthBench(locale: Locale(identifier: locale), timeZone: try #require(TimeZone(identifier: zone)))
     // 15 January 2026, 10:00 UTC.
-    bench.store.health.withLock { $0 = .success(.sample(lastObservationAt: 1_768_471_200_000)) }
+    bench.store.health.withLock { $0 = .success(.sample(lastActivityAt: 1_768_471_200_000)) }
     await bench.model.check()
     let shown = try #require(bench.model.lastActivity)
     #expect(shown.hasPrefix("Last activity") && shown.contains(day) && shown.contains(time))
@@ -58,7 +51,7 @@ import TrackerCore
 
   @Test func theActivityOfTodayIsNamedSo() async {
     let bench = HealthBench()
-    bench.store.health.withLock { $0 = .success(.sample(lastObservationAt: bench.now.value)) }
+    bench.store.health.withLock { $0 = .success(.sample(lastActivityAt: bench.now.value)) }
     await bench.model.check()
     #expect(bench.model.lastActivity?.hasPrefix("Last activity today at") == true)
   }

@@ -9,10 +9,13 @@ import TrackerStore
 @MainActor @Suite struct AppModelTests {
   private let bench = HealthBench()
   private let steps = SharedValue<[String]>([])
+  /// The part that ends by itself, without an error.
+  private let ending = SharedValue<String?>(nil)
 
   private func part(_ name: String, failing error: SampleError? = nil) -> @Sendable () async throws -> Void {
-    { [steps] in
+    { [steps, ending] in
       steps.update { $0.append("\(name) runs") }
+      if ending.value == name { return }
       if let error { throw error }
       while !Task.isCancelled { try? await Task.sleep(for: .seconds(600)) }
       // Something the part still has to do after it was cancelled.
@@ -135,6 +138,36 @@ import TrackerStore
     #expect(steps.value.contains("monitor runs"))
     await model.stop()
     #expect(steps.value.contains("monitor stopped"))
+  }
+
+  @Test(arguments: ["reader", "monitor"])
+  func aPartThatEndsByItselfIsShown(part: String) async {
+    ending.value = part
+    let model = model()
+    await model.start()
+    // The menu bar warns already while the first check runs, and a problem is told only after it.
+    await until { model.overview.problem != nil }
+    #expect(model.menuBarIndicator == .notRecording)
+    #expect(model.overview.problem?.text.hasSuffix("Quit and open the app again.") == true)
+    await model.stop()
+    #expect(bench.activity.failures.count == 1)
+  }
+
+  /// macOS keeps the pane alive behind the one that is shown, and tells it that the window came to the front.
+  @Test func whatIsMissingIsSeenOnlyWhileItsPaneIsShown() async {
+    let model = model()
+    await model.start()
+    await until { model.overview.indicator == .recording }
+    bench.store.health.withLock { $0 = .success(.sample(dropped: [.writeFailed: 3])) }
+    await model.refresh()
+    #expect(model.overview.problem?.action == .review)
+    model.settings.pane = .general
+    await model.recordingPaneSeen()
+    #expect(model.overview.problem?.action == .review)
+    model.settings.pane = .recording
+    await model.recordingPaneSeen()
+    #expect(model.overview.problem == nil)
+    await model.stop()
   }
 
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {

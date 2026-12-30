@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import TrackerCore
+import TrackerSetup
 
 @testable import TrackerApp
 
@@ -8,7 +9,7 @@ import TrackerCore
 @MainActor @Suite struct OverviewTests {
   @Test func recordingShowsTheLastTimeAndNoProblem() async {
     let bench = HealthBench()
-    bench.store.health.withLock { $0 = .success(.sample(lastObservationAt: 1_768_471_200_000)) }
+    bench.store.health.withLock { $0 = .success(.sample(lastActivityAt: 1_768_471_200_000)) }
     await bench.model.check()
     #expect(bench.model.overview.title == "Recording")
     #expect(bench.model.overview.detail == bench.model.lastActivity)
@@ -55,6 +56,33 @@ import TrackerCore
     await bench.model.check()
     #expect(bench.model.overview.title == "Recording")
     #expect(bench.model.overview.problem?.text == bench.activity.failures.first?.text)
+  }
+
+  @Test func whyThePluginCannotBeChangedIsToldWhereAChangeIsOffered() async {
+    let reason = Explanation.of(InstallError.outsideSandbox).text
+    let bench = HealthBench(canChangePlugin: false)
+    for state in [PluginHealth.notInstalled, .damaged, .outdated] {
+      bench.installer.set { $0.check = .success(state) }
+      await bench.model.check()
+      #expect(bench.model.pluginChangeRefusal == reason)
+      #expect(bench.model.overview.problem?.refusal == reason)
+    }
+    // The settings offer to remove the plugin, and the popover only leads there.
+    bench.installer.set { $0.check = .success(.notLoaded) }
+    await bench.model.check()
+    #expect(bench.model.pluginChangeRefusal == reason)
+    #expect(bench.model.overview.problem != nil && bench.model.overview.problem?.refusal == nil)
+
+    bench.installer.set { $0.check = .success(.foreignFolder) }
+    await bench.model.check()
+    #expect(bench.model.pluginChangeRefusal == nil)
+  }
+
+  @Test(arguments: [PluginHealth.notInstalled, .outdated, .installed])
+  func nothingIsRefusedWhereTheBuildMayChangeThePlugin(state: PluginHealth) async {
+    let bench = HealthBench(state: state)
+    await bench.model.check()
+    #expect(bench.model.pluginChangeRefusal == nil && bench.model.overview.problem?.refusal == nil)
   }
 
   @Test func aCheckThatThrowsShowsItsError() async {
