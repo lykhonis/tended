@@ -72,8 +72,7 @@ public struct ObservationStore: ObservationStoring {
   private static func write(_ observations: [Observation], receivedAt: Int64, to db: Database) throws -> Int {
     for observation in observations { try observation.validate() }
 
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    let encoder = JSONEncoder.stored
     let insert = try db.makeStatement(
       sql: """
         INSERT INTO observation (id, source, kind, at, session_id, data, received_at)

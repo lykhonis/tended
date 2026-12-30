@@ -9,10 +9,28 @@ public struct TrackerDatabase: Sendable {
 
   /// Opens the file at `path`, or creates it. The folder must exist. A read or a write waits a few seconds for the
   /// lock of another process before it fails.
+  ///
+  /// Before a migration changes a file that holds data, the file is copied to `<path>.before-<migration>`. When that
+  /// fails, this throws `MigrationCopyError`.
   public init(path: String) throws {
     var configuration = Configuration()
     configuration.busyMode = .timeout(Self.lockTimeout)
     queue = try DatabaseQueue(path: path, configuration: configuration)
-    try Migrations.all.migrate(queue)
+    try Self.migrate(queue, copy: MigrationCopy(databasePath: path))
+  }
+
+  private static func migrate(_ queue: DatabaseQueue, copy: MigrationCopy) throws {
+    // The first look keeps other openings from making the table before the second.
+    let isNew = try queue.read { db in
+      try !db.tableExists("grdb_migrations") || DatabaseMigrator().appliedIdentifiers(db).isEmpty
+    }
+    let migrator = Migrations.all { migration in if !isNew { try copy.make(before: migration) } }
+    while true {
+      do {
+        return try migrator.migrate(queue)
+      } catch is MigratedMeanwhile {
+        continue
+      }
+    }
   }
 }
