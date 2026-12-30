@@ -4,13 +4,13 @@ Period: Jan 5, 2026 to Jan 5, 2026
 
 | Day | Project | Time | Hours | Rate per hour | Amount |
 | --- | --- | --- | ---: | ---: | ---: |
-| Jan 5, 2026 | — | Attention hours | 0.70 | EUR 80.00 | EUR 56.00 |
-| Jan 5, 2026 | — | Agent hours | 1.00 | EUR 80.00 | EUR 80.00 |
+| Jan 5, 2026 | — | Attention hours | 0.50 | EUR 80.00 | EUR 40.00 |
+| Jan 5, 2026 | — | Agent hours | 1.20 | EUR 80.00 | EUR 96.00 |
 
 ## Total
 
 | Time | Hours | Amount |
 | --- | ---: | ---: |
-| Attention hours | 0.70 | EUR 56.00 |
-| Agent hours | 1.00 | EUR 80.00 |
+| Attention hours | 0.50 | EUR 40.00 |
+| Agent hours | 1.20 | EUR 96.00 |
 | Total amount | | EUR 136.00 |

@@ -156,14 +156,13 @@ import TrackerCore
       day.attention().rows == [.elsewhere("10:00", "10:01"), onA("10:01", "10:14"), .elsewhere("10:14", "10:30")])
   }
 
-  @Test func onlyAPromptIsFollowedByTheRunItStarts() {
+  @Test func afterALookTheRunThatStartsLaterPutsNoSessionInFront() {
     var day = day()
     day.look("ses-a", at: "10:01")
     day.agentRun("ses-a", from: "10:01:02", until: "10:02")
     day.agentRun("ses-a", from: "10:03", until: "10:09")
-    #expect(day.attention(until: "10:04").rows == [.elsewhere("10:00", "10:01"), onA("10:01", "10:04")])
     #expect(
-      day.attention(from: "10:04", until: "10:09").rows == [.wait("10:04", "10:09", "ses-a", SampleRules.clientA)])
+      day.attention().rows == [.elsewhere("10:00", "10:01"), onA("10:01", "10:04"), .elsewhere("10:04", "10:30")])
   }
 
   @Test func anAnswerIsFollowedByTheRunThatGoesOn() {

@@ -5,7 +5,6 @@ struct CountedRuns {
     let evidence: [String]
   }
 
-  /// Whose runs the owner waits for: those of the client, and without one only those of the same family of sessions.
   private enum Party: Hashable {
     case client(String)
     case family(String?)
@@ -53,6 +52,11 @@ struct CountedRuns {
   /// The evidence of a run the owner can be waiting for after that attention.
   func waitedFor(after attention: AttentionSegment, at moment: Int64) -> [String]? {
     byParty[Self.party(attention.target, sessionID: attention.sessionID, topLevelIDs)]?.value(at: moment)
+  }
+
+  func isWaitedOn(sessionID: String, target: Target, after attention: AttentionSegment) -> Bool {
+    Self.party(target, sessionID: sessionID, topLevelIDs)
+      == Self.party(attention.target, sessionID: attention.sessionID, topLevelIDs)
   }
 
   /// The run in progress in the session at the moment, or the first that starts before `latestStart`.

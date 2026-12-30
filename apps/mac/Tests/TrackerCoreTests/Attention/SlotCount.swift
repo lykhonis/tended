@@ -90,7 +90,9 @@ struct SlotCount {
       return Result(reason: .sessionInFront, kind: .active, session: front, target: decision.target, basis: basis)
     }
     // 5
-    if let last, isRunFor(last, at: moment), moment < last.end + waitLimit(last.target, at: last.end) {
+    if !isPresent, let last, isOnSession(ofTheClientOf: last.target, last.session, at: moment),
+      isRunFor(last, at: moment), moment < last.end + waitLimit(last.target, at: last.end)
+    {
       return Result(
         reason: .attendedWait, kind: .attendedWait, session: last.session, target: last.target, basis: basis)
     }
@@ -132,7 +134,7 @@ struct SlotCount {
     known.last { $0.at <= moment && kinds.contains($0.data.kind) }
   }
 
-  private func isPresent(at moment: Int64) -> Bool {
+  func isPresent(at moment: Int64) -> Bool {
     guard let input = inputs.last(where: { $0 <= moment }) else { return false }
     let next = inputs.first { $0 > moment } ?? day.now
     return next - input <= Int64(settings(at: input).idleAfterSeconds) * 1000
@@ -224,17 +226,30 @@ struct SlotCount {
     (waited(for: action)?.end ?? action.at) + Int64(settings(at: action.at).idleAfterSeconds) * 1000
   }
 
+  func isOnSession(ofTheClientOf target: Target, _ session: String?, at moment: Int64) -> Bool {
+    guard let front = sessionInFront(at: moment) else { return false }
+    let shown = day.targets.decision(sessionID: front, at: moment).target
+    return isSameClientOrFamily((target, session), (shown, front))
+  }
+
   private func isRunFor(_ last: LastAttention, at moment: Int64) -> Bool {
-    func family(_ session: String?) -> String? { day.sessions.first { $0.id == session }?.topLevelID }
-    return day.runs.contains { run in
-      guard !run.automation, run.range.start <= moment, moment < run.range.end else { return false }
-      switch (last.target, run.target) {
-      case (.client(let attended, _), .client(let running, _)): return attended == running
-      case (.client, _), (_, .client): return false
-      default: return family(last.session) == family(run.sessionID)
-      }
+    day.runs.contains { run in
+      !run.automation && run.range.start <= moment && moment < run.range.end
+        && isSameClientOrFamily((last.target, last.session), (run.target, run.sessionID))
     }
   }
+
+  private func isSameClientOrFamily(
+    _ one: (target: Target, session: String?), _ other: (target: Target, session: String?)
+  ) -> Bool {
+    switch (one.target, other.target) {
+    case (.client(let one, _), .client(let other, _)): one == other
+    case (.client, _), (_, .client): false
+    default: family(one.session) == family(other.session)
+    }
+  }
+
+  private func family(_ session: String?) -> String? { day.sessions.first { $0.id == session }?.topLevelID }
 }
 
 extension Observation {

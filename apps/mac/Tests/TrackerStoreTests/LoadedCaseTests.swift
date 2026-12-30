@@ -251,24 +251,18 @@ import TrackerStore
     ("on a session with nothing near", .viewChanged(instanceID: "win", focus: .notFocused), "ses-other"),
   ]
 
-  /// The prompt of 09:44 has a run of an hour, so its session is in front until 09:57 and waited for until 10:07. The
-  /// window starts at 09:46.
-  private mutating func promptAndInputEveryMinute() {
+  /// The prompt has to lie before the loaded window, which starts at 09:46.
+  private mutating func promptAndSessionInFrontAgain() {
     seen("ses-a", folder: "/work/a", 1, "10:00")
     prompt("ses-a", 7, "09:44")
     add(.runStarted, "ses-a", 7, "09:44")
     add(.runEnded(outcome: .succeeded), "ses-a", 7, "10:44")
-    for minute in 584..<660 as Range<Int64> {
-      let at = time(7, "00:00") + minute * 60_000
-      made += 1
-      day.observations.append(
-        Observation(
-          id: "id-\(1000 + made)", source: .presence, at: at, sessionID: nil, data: .inputMinute(lastInputAt: at)))
-    }
+    for minute in Array(584...597) + Array(630..<660) { input("00:\(minute)") }
+    for minute in 600...610 { add(.viewAlive(instanceID: "later"), "ses-a", 7, "00:\(minute)", from: .terminal) }
   }
 
   @Test mutating func withoutALossOfFocusTheSessionIsWaitedFor() throws {
-    promptAndInputEveryMinute()
+    promptAndSessionInFrontAgain()
     let wait = try result("10:00", "11:00").attention.filter { $0.kind == .attendedWait }
     #expect(wait.map(\.range.end).max() == time(7, "10:07"))
   }
@@ -277,35 +271,35 @@ import TrackerStore
   @Test(arguments: losses.map(\.0))
   mutating func aLossOfFocusBeforeTheWindowEndsThePromptBeforeIt(name: String) throws {
     let loss = try #require(Self.losses.first { $0.0 == name })
-    promptAndInputEveryMinute()
+    promptAndSessionInFrontAgain()
     add(loss.1, loss.2, 7, "09:45", from: .terminal)
     let result = try result("10:00", "11:00")
     #expect(Set(result.attention.map(\.kind)) == [.elsewhere])
   }
 
   @Test mutating func anotherTerminalThatGainsAndLosesTheFocusEndsThePromptBeforeIt() throws {
-    promptAndInputEveryMinute()
+    promptAndSessionInFrontAgain()
     add(.viewChanged(instanceID: "other", focus: .focused), "ses-other", 7, "09:45", from: .terminal)
     add(.viewClosed(instanceID: "other"), nil, 7, "09:45", from: .terminal)
     #expect(Set(try result("10:00", "11:00").attention.map(\.kind)) == [.elsewhere])
   }
 
-  /// The terminal has the focus again two minutes later, so its loss is over, and the prompt counts again.
   @Test mutating func aLossOfFocusEndsWhenTheTerminalSpeaksAgain() throws {
-    promptAndInputEveryMinute()
+    promptAndSessionInFrontAgain()
     add(.viewChanged(instanceID: "win", focus: .notFocused), nil, 7, "09:44", from: .terminal)
     add(.viewAlive(instanceID: "win"), "ses-other", 7, "09:45", from: .terminal)
     let wait = try result("10:00", "11:00").attention.filter { $0.kind == .attendedWait }
     #expect(wait.map(\.range.end).max() == time(7, "10:07"))
   }
 
-  /// The earliest action that reaches the range: in front for 13 min, and waited for during 10 more.
+  /// The wait after an earlier prompt would end before the range.
   @Test mutating func aLossOfFocusCountsAsFarBackAsAnActionReaches() throws {
     seen("ses-a", folder: "/work/a", 1, "10:00")
     prompt("ses-a", 7, "09:38")
     add(.runStarted, "ses-a", 7, "09:38")
     add(.runEnded(outcome: .succeeded), "ses-a", 7, "10:44")
     for clock in ["09:38", "09:40", "09:42", "09:44", "09:46", "09:48", "09:50", "09:52"] { input(clock) }
+    add(.viewAlive(instanceID: "later"), "ses-a", 7, "10:00", from: .terminal)
     #expect(try result("10:00", "11:00").attention.map(\.kind) == [.attendedWait])
     add(.viewClosed(instanceID: "win"), nil, 7, "09:39", from: .terminal)
     #expect(try result("10:00", "11:00").attention.isEmpty)

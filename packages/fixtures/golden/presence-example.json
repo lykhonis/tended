@@ -61,6 +61,31 @@
       {
         "range": {
           "start": 1767607350000,
+          "end": 1767607380000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1",
+          "input-2",
+          "run-1-start",
+          "prompt-1"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607380000,
           "end": 1767607650000
         },
         "clientID": "client-a",

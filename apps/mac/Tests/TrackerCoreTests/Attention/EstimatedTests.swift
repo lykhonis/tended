@@ -115,6 +115,7 @@ import TrackerCore
     day.busy(from: "09:59", until: "10:02")
     day.prompt("ses-a", at: "10:00")
     day.agentRun("ses-a", from: "10:00", until: "10:20")
+    day.inFront("ses-a", from: "10:06", until: "10:20")
     day.busy(from: "10:08", until: "10:09")
     #expect(
       day.attention().rows == [
