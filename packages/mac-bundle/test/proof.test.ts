@@ -46,7 +46,7 @@ test("makes a debug bundle of its own without the plugin, signs it, and starts i
     `xcrun actool /app/Assets/AppIcon.icon /app/Assets/Symbols.xcassets --compile ${bundle}/Contents/Resources --app-icon AppIcon --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /app/.build/bundle/Sample Proof.assets.plist --output-format human-readable-text --errors --warnings`,
     "plutil -extract CFBundleIconName raw -o - /app/.build/bundle/Sample Proof.assets.plist",
     `write ${bundle}/Contents/Resources/build.txt ${buildTime}\n`,
-    `codesign --force --sign ${hash} ${bundle}`,
+    `codesign --force --sign ${hash} --options runtime ${bundle}`,
     `create ${output}`,
     `remove ${errors}`,
     `open -n -W --stderr ${errors} ${bundle} --args --output ${output} --results ${output}/results.md --build ${buildTime} --identifier dev.example.sample-proof --signed-by Sample Signing --certificate ${hash} --rows 1`,
