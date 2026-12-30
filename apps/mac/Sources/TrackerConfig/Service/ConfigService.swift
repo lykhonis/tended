@@ -325,11 +325,10 @@ public actor ConfigService {
     appliesFrom: LocalDay?
   ) throws -> Int {
     let acceptedAt = now()
-    let day = Date(timeIntervalSince1970: TimeInterval(acceptedAt) / 1_000)
-      .formatted(Date.ISO8601FormatStyle(timeZone: timeZone()).year().month().day())
     let version = try store.appendConfigVersion(
-      source: text.string, document: document, origin: origin, acceptedAt: acceptedAt, acceptedDay: day,
-      applyFrom: appliesFrom, fileSHA256: origin == .file ? text.sha256 : nil)
+      source: text.string, document: document, origin: origin, acceptedAt: acceptedAt,
+      acceptedDay: ZoneHistory.day(at: acceptedAt, in: timeZone()), applyFrom: appliesFrom,
+      fileSHA256: origin == .file ? text.sha256 : nil)
     if !Config.changes(from: current, to: document).isEmpty { noticedVersion = version }
     return version
   }

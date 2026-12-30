@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TrackerCore
 import TrackerTestSupport
@@ -32,6 +33,14 @@ import TrackerTestSupport
     let history = zones([("01-01 00:00", "Asia/Tokyo"), ("16:00", "Europe/Lisbon")])
     #expect(history.day(at: Moment("15:59:59").milliseconds) == "2026-01-06")
     #expect(history.day(at: Moment("16:00").milliseconds) == "2026-01-05")
+  }
+
+  @Test func theDayInOneZoneIsThatOfAHistoryWithThatZoneAlone() throws {
+    for (name, day) in [("Asia/Tokyo", "2026-01-06"), ("Europe/Lisbon", "2026-01-05")] {
+      let zone = try #require(TimeZone(identifier: name))
+      #expect(ZoneHistory.day(at: Moment("15:00").milliseconds, in: zone) == day)
+      #expect(zones([("12:00", name)]).day(at: Moment("15:00").milliseconds) == day)
+    }
   }
 
   @Test func aDayThatComesTwiceHasTwoRanges() {
