@@ -28,6 +28,16 @@ extension [TimeRange] {
     }
   }
 
+  func united() -> [TimeRange] {
+    sorted { $0.start < $1.start }.reduce(into: []) { united, range in
+      if let last = united.last, range.start <= last.end {
+        united[united.count - 1] = TimeRange(start: last.start, end: Swift.max(last.end, range.end))
+      } else {
+        united.append(range)
+      }
+    }
+  }
+
   /// The first ranges, in their order, up to that much time in all.
   func keepingFirst(milliseconds: Int64) -> [TimeRange] {
     var left = milliseconds
