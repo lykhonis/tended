@@ -58,6 +58,7 @@ public protocol SnapshotStoring: Sendable {
 public protocol CalculationLoading: Sendable {
   /// What gives the same result for the range as everything stored would. `config` nil takes the stored history; a
   /// preview passes its own.
+  /// Any range, even an empty one, holds every stored change of the time zone, because the days of a report need them.
   func calculationInput(range: TimeRange, now: Int64, config: ConfigHistory?) throws -> CalculationInput
 
   /// A stream of its own for each caller, with an element after every write that changed the store. Writes that follow

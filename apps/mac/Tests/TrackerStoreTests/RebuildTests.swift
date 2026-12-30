@@ -11,8 +11,9 @@ import TrackerTestSupport
     "report_snapshot",
   ]
   private static let days = [
-    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "shared-agent-time",
-    "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "seven-projects",
+    "shared-agent-time", "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "three-lines",
   ]
 
   private struct Versions: Decodable {
