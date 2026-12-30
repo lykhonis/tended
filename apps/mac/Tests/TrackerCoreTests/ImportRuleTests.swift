@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrackerTestSupport
 
 @Suite struct ImportRuleTests {
   @Test func trackerCoreImportsOnlyFoundation() throws {
@@ -34,8 +35,7 @@ import Testing
   }
 
   private var sources: URL {
-    (0..<3).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
-      .appending(path: "Sources/TrackerCore")
+    Repository.macApp.appending(path: "Sources/TrackerCore")
   }
 
   private func swiftFiles(under folder: URL) throws -> [URL] {

@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 import TrackerCore
 import TrackerStore
+import TrackerTestSupport
 
 @testable import TrackerApp
 
@@ -176,9 +177,9 @@ import TrackerStore
     #expect(Set(all.map(\.label)).count == all.count)
     #expect(Set(all.map(RecordingSign.bars)).count == all.count)
     #expect(all.map(\.label) == ["Checking", "Recording", "Ready", "Not recording"])
-    let app = (0..<4).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
     for indicator in all {
-      let contents = app.appending(path: "Assets/Symbols.xcassets/\(indicator.symbol).imageset/Contents.json")
+      let contents = Repository.macApp.appending(
+        path: "Assets/Symbols.xcassets/\(indicator.symbol).imageset/Contents.json")
       #expect(FileManager.default.fileExists(atPath: contents.path))
     }
   }

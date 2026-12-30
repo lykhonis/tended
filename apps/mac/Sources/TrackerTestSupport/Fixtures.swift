@@ -2,7 +2,7 @@ import Foundation
 
 public enum Fixtures {
   public static func url(_ relativePath: String) -> URL {
-    repositoryRoot.appending(path: "packages/fixtures").appending(path: relativePath)
+    Repository.root.appending(path: "packages/fixtures").appending(path: relativePath)
   }
 
   public struct NoRecording: Error {}
@@ -14,9 +14,5 @@ public enum Fixtures {
     ).filter { try $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true && $0.lastPathComponent != "v1" }
     guard !folders.isEmpty else { throw NoRecording() }
     return folders
-  }
-
-  private static let repositoryRoot = (0..<5).reduce(URL(filePath: #filePath)) { url, _ in
-    url.deletingLastPathComponent()
   }
 }
