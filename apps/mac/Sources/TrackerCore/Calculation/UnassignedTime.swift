@@ -16,6 +16,45 @@ public struct UnassignedTime: Sendable, Equatable, Codable {
       attentionSeconds: days.reduce(0) { $0 + $1.time.attentionSeconds },
       agentSeconds: days.reduce(0) { $0 + $1.time.agentSeconds })
   }
+
+  /// The own ranges as they are, and the agent ranges as one clock, each cut at local midnight and in order.
+  static func byDay(own: [TimeRange], agent: [TimeRange], days: inout LocalDayLookup) -> [LocalDay: DayTime] {
+    let ownByDay = Dictionary(
+      grouping: own.flatMap { days.split($0) }.sorted { $0.range.start < $1.range.start }, by: \.day
+    ).mapValues { $0.map(\.range) }
+    let agentByDay = Dictionary(
+      grouping: oneClock(agent).flatMap { days.split($0) }, by: \.day
+    ).mapValues { $0.map(\.range) }
+    return Dictionary(
+      uniqueKeysWithValues: Set(ownByDay.keys).union(agentByDay.keys).map { day -> (LocalDay, DayTime) in
+        let own = ownByDay[day] ?? []
+        let agent = agentByDay[day] ?? []
+        let time = UnassignedTime(attentionSeconds: seconds(own), agentSeconds: seconds(agent))
+        return (day, DayTime(time: time, own: own, agent: agent))
+      })
+  }
+
+  /// A moment counts once, and ranges that overlap or touch are one.
+  private static func oneClock(_ ranges: [TimeRange]) -> [TimeRange] {
+    Stretches<Void>(ranges).stretches.map(\.range).reduce(into: []) { joined, range in
+      if let last = joined.last, last.end == range.start {
+        joined[joined.count - 1] = TimeRange(start: last.start, end: range.end)
+      } else {
+        joined.append(range)
+      }
+    }
+  }
+
+  private static func seconds(_ ranges: [TimeRange]) -> Int {
+    Int(ranges.reduce(Int64(0)) { $0 + $1.end - $1.start } / 1000)
+  }
+}
+
+/// The time without a client on one local day, with the ranges that make it up.
+struct DayTime {
+  let time: UnassignedTime
+  let own: [TimeRange]
+  let agent: [TimeRange]
 }
 
 /// The time without a client on one local day.
@@ -32,23 +71,19 @@ public struct UnassignedDay: Sendable, Equatable, Codable {
   /// cut at midnight. Time elsewhere has no client either, so its target says it all.
   static func all(attention: [AttentionSegment], agentRuns: [AgentRun], zones: ZoneHistory) -> [UnassignedDay] {
     var days = LocalDayLookup(zones: zones)
-    let running = Stretches<Void>(agentRuns.filter { $0.target == .unassigned && !$0.automation }.map(\.range))
-    let attended = days.milliseconds(of: attention.filter { $0.target == .unassigned }.map(\.range))
-    let ran = days.milliseconds(of: running.stretches.map(\.range))
-    return Set(attended.keys).union(ran.keys).sorted().map { day in
-      UnassignedDay(
-        day: day,
-        time: UnassignedTime(
-          attentionSeconds: Int((attended[day] ?? 0) / 1000), agentSeconds: Int((ran[day] ?? 0) / 1000)))
-    }
+    let byDay = UnassignedTime.byDay(
+      own: attention.filter(\.isWithoutClient).map(\.range), agent: agentRuns.filter(\.isWithoutClient).map(\.range),
+      days: &days)
+    return byDay.sorted { $0.key < $1.key }.map { UnassignedDay(day: $0.key, time: $0.value.time) }
   }
 }
 
-extension LocalDayLookup {
-  /// How much of the ranges lies in each day.
-  fileprivate mutating func milliseconds(of ranges: [TimeRange]) -> [LocalDay: Int64] {
-    var byDay: [LocalDay: Int64] = [:]
-    for part in ranges.flatMap({ split($0) }) { byDay[part.day, default: 0] += part.range.end - part.range.start }
-    return byDay
-  }
+extension AttentionSegment {
+  /// Whether its time is without a client: its target is `unassigned`.
+  var isWithoutClient: Bool { target == .unassigned }
+}
+
+extension AgentRun {
+  /// Whether its time is without a client: its target is `unassigned` and no automation started it.
+  var isWithoutClient: Bool { target == .unassigned && !automation }
 }
