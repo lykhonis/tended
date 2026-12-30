@@ -39,7 +39,7 @@ public enum Calculation {
       sessions: sessions.behind(attention, agentRuns), attention: attention, agentRuns: agentRuns, clock: clock,
       lines: Billing.lines(
         clock: clock, sessions: sessions, shared: shared, settings: settings, terms: terms, zones: zones),
-      unassigned: UnassignedTime(attention: attention, agentRuns: agentRuns), sharedSessions: shared,
+      unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: zones), sharedSessions: shared,
       now: NowState(attention: allAttention, isPaused: pauses.isPaused(at: input.now), now: input.now))
   }
 

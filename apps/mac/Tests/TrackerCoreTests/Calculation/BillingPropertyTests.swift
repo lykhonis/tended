@@ -45,9 +45,11 @@ import TrackerCore
       try check(rows: line.rows, of: line, expected, terms)
     }
 
-    let slotTotal = count.unassigned
-    #expect(result.unassigned.attentionSeconds == slotTotal.attention / 1000)
-    #expect(result.unassigned.agentSeconds == slotTotal.agent / 1000)
+    let unassigned = count.unassigned.sorted { $0.key < $1.key }.map { day, time in
+      UnassignedDay(
+        day: day, time: UnassignedTime(attentionSeconds: time.attention / 1000, agentSeconds: time.agent / 1000))
+    }
+    #expect(result.unassigned == unassigned)
     try check(totals: Billing.totals(lines: result.lines), of: keys, count)
   }
 

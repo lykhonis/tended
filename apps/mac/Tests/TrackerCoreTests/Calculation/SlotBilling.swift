@@ -40,7 +40,8 @@ struct SlotBilling {
 
   let day: AttentionDay
   private(set) var times: [Key: Time] = [:]
-  private(set) var unassigned = (attention: 0, agent: 0)
+  /// In milliseconds. A day without such time is not in it.
+  private(set) var unassigned: [LocalDay: (attention: Int, agent: Int)] = [:]
 
   init(_ day: AttentionDay, in range: TimeRange) {
     self.day = day
@@ -52,8 +53,12 @@ struct SlotBilling {
       let isRunning = day.coverage.contains { $0.start <= moment && moment < $0.end }
       let runs = day.runs.filter { !$0.automation && $0.range.start <= moment && moment < $0.range.end }
       let owner = results[moment]
-      if owner?.target == .unassigned { unassigned.attention += slot / Self.parts }
-      if runs.contains(where: { $0.target == .unassigned }) { unassigned.agent += slot / Self.parts }
+      if owner?.target == .unassigned {
+        unassigned[localDay, default: (0, 0)].attention += slot / Self.parts
+      }
+      if runs.contains(where: { $0.target == .unassigned }) {
+        unassigned[localDay, default: (0, 0)].agent += slot / Self.parts
+      }
 
       for client in clients {
         let terms = terms(client, localDay)

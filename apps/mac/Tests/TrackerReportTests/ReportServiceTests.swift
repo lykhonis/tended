@@ -31,7 +31,7 @@ import TrackerReport
       made.content
         == ReportInput(
           clientName: "Client A", startDay: "2026-01-05", endDay: "2026-01-05", lines: lines,
-          total: Billing.totals(lines: lines).first, unassigned: result.unassigned,
+          total: Billing.totals(lines: lines).first, unassigned: UnassignedTime.total(result.unassigned),
           projectNames: ["app": "App", "website": "Website"]))
   }
 
@@ -45,8 +45,9 @@ import TrackerReport
   }
 
   /// On 6 January at 00:30 in Berlin the owner is in New York again, where it is 18:30 on the 5th. Between the two
-  /// parts of the 6th lies the evening of the 5th, which is not in the period.
-  @Test func aDayOutsideThePeriodHasNoLine() throws {
+  /// parts of the 6th lies the evening of the 5th, which is not in the period. A run without a client goes from 23:50 to
+  /// 01:20 in Berlin: 10 min on the 5th, 30 on the 6th, and 50 on the 5th again.
+  @Test func aDayOutsideThePeriodHasNoLineAndNoUnassignedTime() throws {
     let midnight: Int64 = 1_767_654_000_000
     let minute: Int64 = 60_000
     let fixture = try MemoryCalculation(day: "across-midnight")
@@ -56,7 +57,11 @@ import TrackerReport
         id: "zone\(offset)", source: .presence, at: midnight + Int64(offset) * minute, sessionID: nil,
         data: .timezoneChanged(identifier: identifier))
     }
-    let facts = fixture.observations.filter { $0.data.kind != .timezoneChanged } + zones
+    let run = [(-10, ObservationData.runStarted), (80, .runEnded(outcome: .succeeded))].map { offset, data in
+      Observation(
+        id: "run\(offset)", source: .server, at: midnight + Int64(offset) * minute, sessionID: "ses-nobody", data: data)
+    }
+    let facts = fixture.observations.filter { $0.data.kind != .timezoneChanged } + zones + run
     let calculation = MemoryCalculation(
       CalculationInput(
         observations: facts, imports: fixture.imports, appRuns: fixture.appRuns, corrections: fixture.corrections,
@@ -66,6 +71,8 @@ import TrackerReport
     let sixth = try service.report(clientID: "client-a", startDay: "2026-01-06", endDay: "2026-01-06", now: fixture.now)
     #expect(Set(fifth.content.lines.map(\.day)) == ["2026-01-05"])
     #expect(Set(sixth.content.lines.map(\.day)) == ["2026-01-06"])
+    #expect(fifth.content.unassigned == UnassignedTime(attentionSeconds: 0, agentSeconds: 60 * 60))
+    #expect(sixth.content.unassigned == UnassignedTime(attentionSeconds: 0, agentSeconds: 30 * 60))
   }
 
   @Test func aPeriodWithoutTimeHasNoTotal() throws {
