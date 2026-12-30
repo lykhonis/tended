@@ -95,6 +95,18 @@
       },
       "cache": false
     },
+    "export-icon": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "\"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool\" Assets/AppIcon.icon --export-image --output-file Assets/Exported/icon-light.png --platform macOS --rendition Default --width 128 --height 128 --scale 2",
+          "\"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool\" Assets/AppIcon.icon --export-image --output-file Assets/Exported/icon-dark.png --platform macOS --rendition Dark --width 128 --height 128 --scale 2"
+        ],
+        "parallel": false,
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
     "run-sandbox-sample": {
       "executor": "nx:run-commands",
       "options": {
