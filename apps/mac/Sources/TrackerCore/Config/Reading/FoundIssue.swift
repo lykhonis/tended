@@ -1,10 +1,19 @@
 /// An issue with the place of its value. The text of its path is made only when it is reported, because a small file
 /// can have thousands of issues below names of any length.
-struct FoundIssue {
-  let code: ConfigIssueCode
-  let place: [String]
-  let mark: SourceMark?
-  let detail: String
+public struct FoundIssue: Sendable {
+  public let code: ConfigIssueCode
+  /// The keys and the numbers of the items that lead to the value.
+  public let place: [String]
+  public let mark: SourceMark?
+  /// Holds no text of the file, because it is reported as it is.
+  public let detail: String
+
+  public init(code: ConfigIssueCode, place: [String], mark: SourceMark?, detail: String) {
+    self.code = code
+    self.place = place
+    self.mark = mark
+    self.detail = detail
+  }
 }
 
 extension ConfigIssue {
@@ -12,7 +21,7 @@ extension ConfigIssue {
   private static let longestPart = 200
 
   /// The first issues in the order of the file. When there are more, the last one says how many.
-  static func reported(_ found: [FoundIssue]) -> [ConfigIssue] {
+  public static func reported(_ found: [FoundIssue]) -> [ConfigIssue] {
     let left = found.count - mostReported
     let issues = found.sorted { SourceMark.isBefore($0.mark, $1.mark) }.prefix(mostReported)
     return issues.enumerated().map { index, issue in

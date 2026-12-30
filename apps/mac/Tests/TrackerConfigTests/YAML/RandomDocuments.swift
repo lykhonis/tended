@@ -1,0 +1,43 @@
+import Foundation
+import TrackerCore
+
+/// Valid documents whose texts are hard for YAML.
+struct RandomDocuments<Generator: RandomNumberGenerator> {
+  var generator: Generator
+
+  private static var texts: [String] {
+    [
+      "no", "1e3", "~", "a: b", "a #b", "# a", " a", "  a  ", "- a", "? a", "a:", "'", "\"", "\\", "a\\", "*a", "&a",
+      "!a", "%a", "@a", "`a", "| a", "> a", "[a", "{a: b}", ",", "---", "...", "<<", "=", "ü", "日本", "👩‍💻", "e\u{301}",
+      "\u{A0}", "\u{E000}", "x" + String(repeating: " y", count: 20),
+    ]
+  }
+
+  mutating func integer(_ range: ClosedRange<Int>) -> Int {
+    Int.random(in: range, using: &generator)
+  }
+
+  mutating func text() -> String {
+    (0..<integer(1...2)).map { _ in Self.texts.randomElement(using: &generator) ?? "" }.joined()
+  }
+
+  mutating func document() -> ConfigDocument {
+    let clients = (0..<integer(0...4)).map { number in
+      let rate = integer(0...1) == 0 ? Rate(perHour: Decimal(integer(0...999_999)) / 100, currency: "EUR") : nil
+      let terms = BillingTerms(
+        rate: rate, agentBilled: integer(0...1) == 0, agentRate: nil,
+        agentGrouping: integer(0...1) == 0 ? .merged : .separate, attendedWaitBilled: true,
+        attendedWaitLimitSeconds: integer(0...1) == 0 ? integer(0...7200) : nil, roundingStepMinutes: nil,
+        roundingMode: nil)
+      return ConfigClient(
+        id: "client-\(number)", name: "\(text())\(number)", archived: integer(0...1) == 0, terms: terms,
+        projects: [ConfigProject(id: "1e3", name: text(), archived: false)],
+        folders: [ConfigFolder(path: "/\(number)/\(text())", projectID: integer(0...1) == 0 ? "1e3" : nil)])
+    }
+    let settings = GlobalSettings(
+      idleAfterSeconds: integer(120...3600), attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
+      readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 15, roundingMode: .up)
+    return ConfigDocument(
+      settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" })
+  }
+}

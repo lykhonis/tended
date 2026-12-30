@@ -1,0 +1,4 @@
+version: 1
+clients:
+  - id: Client A
+    name: "Client A"

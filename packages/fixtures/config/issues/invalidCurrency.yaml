@@ -1,0 +1,6 @@
+version: 1
+clients:
+  - id: client-a
+    name: "Client A"
+    rate: "100.00"
+    currency: euro

@@ -1,0 +1,5 @@
+version: 1
+clients:
+  - id: client-a
+    name: "Client A"
+    colour: blue
