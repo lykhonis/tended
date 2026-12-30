@@ -66,7 +66,7 @@ public struct ReportService: Sendable {
     let (startDay, endDay) = (report.content.startDay, report.content.endDay)
     return try snapshots.snapshots(clientID: report.clientID, overlapping: (startDay, endDay)).map { snapshot in
       let before = snapshot.lines.filter { Self.isDay($0.day, from: startDay, to: endDay) }
-      let after = report.content.lines.filter { Self.isDay($0.day, from: snapshot.startDay, to: snapshot.endDay) }
+      let after = report.content.lines.filter { snapshot.covers($0.day) }
       return SnapshotComparison(snapshot: snapshot, differences: Billing.differences(before: before, after: after))
     }
   }
