@@ -40,13 +40,20 @@ public struct ReportSnapshot: Sendable, Equatable, Codable {
     self.lines = lines
     self.createdAt = createdAt
   }
+
+  public func hasSameContent(as other: ReportSnapshot) -> Bool {
+    clientID == other.clientID && startDay == other.startDay && endDay == other.endDay && lines == other.lines
+  }
+}
+
+public enum SnapshotSaveError: Error, Equatable {
+  case otherContent(id: String)
 }
 
 /// Keeps every saved report. None is ever changed.
 public protocol SnapshotStoring: Sendable {
-  func saveSnapshot(
-    clientID: String, startDay: LocalDay, endDay: LocalDay, lines: [ReportLine], at: Int64
-  ) throws
+  /// A caller that tries again passes the same id, because another id stores a second copy for good.
+  func saveSnapshot(_ snapshot: ReportSnapshot) throws
 
   /// Those with a day in common with the given ones, both ends included, in the order in which they were saved.
   func snapshots(

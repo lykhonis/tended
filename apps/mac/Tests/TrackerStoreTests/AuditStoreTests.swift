@@ -81,28 +81,72 @@ import TrackerStore
 
   // MARK: Saved reports
 
+  private static func report(
+    _ id: String = "report-1", client: String = "client-a", from start: LocalDay = "2026-01-01",
+    to end: LocalDay = "2026-01-31", lines: [ReportLine] = [SampleReport.line(project: nil), SampleReport.line()],
+    at moment: Int64 = 1000
+  ) -> ReportSnapshot {
+    ReportSnapshot(id: id, clientID: client, startDay: start, endDay: end, lines: lines, createdAt: moment)
+  }
+
+  private func savedInJanuary() throws -> [ReportSnapshot] {
+    try snapshots.snapshots(clientID: "client-a", overlapping: (start: "2026-01-01", end: "2026-01-31"))
+  }
+
   @Test func aSavedReportComesBackExactly() throws {
-    let lines = [SampleReport.line(project: nil), SampleReport.line()]
-    try snapshots.saveSnapshot(
-      clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-31", lines: lines, at: 1000)
-    let saved = try snapshots.snapshots(clientID: "client-a", overlapping: (start: "2026-01-01", end: "2026-01-31"))
-    let id = try #require(saved.first?.id)
-    #expect(
-      saved == [
-        ReportSnapshot(
-          id: id, clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-31", lines: lines, createdAt: 1000)
-      ])
+    try snapshots.saveSnapshot(Self.report())
+    #expect(try savedInJanuary() == [Self.report()])
     let text = try #require(try plain.rows("SELECT lines FROM report_snapshot").first?.first ?? nil)
     #expect(text.contains(#""amount":98765432109876543.21,"#) && text.contains(#""perHour":49.4001}"#))
     #expect(text.contains(#""agentAmount":null,"#) && text.contains(#""hours":0.0833333333,"#))
   }
 
-  /// `Decimal` can be no number, and that has no JSON.
+  @Test func theSameReportSavedAgainStoresNothing() throws {
+    try snapshots.saveSnapshot(Self.report(at: 1000))
+    let before = try plain.dump("report_snapshot")
+    try snapshots.saveSnapshot(Self.report(at: 1000))
+    try snapshots.saveSnapshot(Self.report(at: 2000))
+    #expect(try plain.dump("report_snapshot") == before)
+    #expect(try savedInJanuary() == [Self.report(at: 1000)])
+  }
+
+  @Test func linesStoredAsOtherTextWithTheSameValuesAreTheSame() throws {
+    try plain.execute(
+      "INSERT INTO report_snapshot VALUES ('report-1', 'client-a', '2026-01-01', '2026-01-31', '[ ]', 1000)")
+    let before = try plain.dump("report_snapshot")
+    try snapshots.saveSnapshot(Self.report(lines: []))
+    #expect(try plain.dump("report_snapshot") == before)
+  }
+
+  @Test(arguments: [
+    report(lines: [SampleReport.line(project: nil), SampleReport.line(hours: 1)]), report(client: "client-b"),
+    report(from: "2026-01-02"), report(to: "2026-01-30"),
+  ])
+  func otherContentUnderAStoredIdentifierIsRefused(other: ReportSnapshot) throws {
+    try snapshots.saveSnapshot(Self.report())
+    let before = try plain.dump("report_snapshot")
+    #expect(throws: SnapshotSaveError.otherContent(id: "report-1")) { try snapshots.saveSnapshot(other) }
+    #expect(try plain.dump("report_snapshot") == before)
+  }
+
+  @Test func theSameContentUnderTwoIdentifiersIsTwoReports() throws {
+    try snapshots.saveSnapshot(Self.report("report-1"))
+    try snapshots.saveSnapshot(Self.report("report-2"))
+    #expect(try savedInJanuary() == [Self.report("report-1"), Self.report("report-2")])
+  }
+
+  @Test func theSameReportSavedByManyAtOnceIsStoredOnce() async throws {
+    let store = snapshots
+    try await withThrowingTaskGroup { group in
+      for _ in 0..<8 { group.addTask { try store.saveSnapshot(Self.report()) } }
+      try await group.waitForAll()
+    }
+    #expect(try savedInJanuary() == [Self.report()])
+  }
+
   @Test func aReportThatCouldNotBeReadAgainIsNotSaved() throws {
     #expect(throws: (any Error).self) {
-      try snapshots.saveSnapshot(
-        clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-31", lines: [SampleReport.line(hours: .nan)],
-        at: 1000)
+      try snapshots.saveSnapshot(Self.report(lines: [SampleReport.line(hours: .nan)]))
     }
     #expect(try plain.dump("report_snapshot").isEmpty)
   }
@@ -110,7 +154,7 @@ import TrackerStore
   @Test(arguments: [("2026-02-30", "2026-03-01"), ("2026-01-01", "2026-1-31")])
   func aReportOfNoDayIsNotSaved(start: String, end: String) throws {
     #expect(throws: NoSuchDay.self) {
-      try snapshots.saveSnapshot(clientID: "client-a", startDay: start, endDay: end, lines: [], at: 1000)
+      try snapshots.saveSnapshot(Self.report(from: start, to: end))
     }
     #expect(try plain.dump("report_snapshot").isEmpty)
   }
@@ -122,10 +166,10 @@ import TrackerStore
     ("2025-01-01", "2027-01-01", ["10-20", "21-25"]),
   ])
   func savedReportsAreFoundByTheirDays(start: LocalDay, end: LocalDay, expected: [String]) throws {
-    for (client, start, end) in [("client-a", "10", "20"), ("client-a", "21", "25"), ("client-b", "01", "31")] {
-      try snapshots.saveSnapshot(
-        clientID: client, startDay: "2026-01-\(start)", endDay: "2026-01-\(end)", lines: [], at: 1000)
-    }
+    for report in [
+      Self.report("report-1", from: "2026-01-10", to: "2026-01-20"),
+      Self.report("report-2", from: "2026-01-21", to: "2026-01-25"), Self.report("report-3", client: "client-b"),
+    ] { try snapshots.saveSnapshot(report) }
     let found = try snapshots.snapshots(clientID: "client-a", overlapping: (start: start, end: end))
     #expect(found.map { "\($0.startDay.suffix(2))-\($0.endDay.suffix(2))" } == expected)
   }

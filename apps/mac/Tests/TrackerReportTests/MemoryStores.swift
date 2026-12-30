@@ -43,13 +43,11 @@ final class MemorySnapshots: SnapshotStoring {
 
   var all: [ReportSnapshot] { stored.withLock { $0 } }
 
-  func saveSnapshot(clientID: String, startDay: LocalDay, endDay: LocalDay, lines: [ReportLine], at: Int64) throws {
+  func saveSnapshot(_ snapshot: ReportSnapshot) throws {
     guard !isFull else { throw Full() }
-    stored.withLock {
-      $0.append(
-        ReportSnapshot(
-          id: "snapshot-\($0.count + 1)", clientID: clientID, startDay: startDay, endDay: endDay, lines: lines,
-          createdAt: at))
+    try stored.withLock { stored in
+      guard let known = stored.first(where: { $0.id == snapshot.id }) else { return stored.append(snapshot) }
+      guard known.hasSameContent(as: snapshot) else { throw SnapshotSaveError.otherContent(id: snapshot.id) }
     }
   }
 

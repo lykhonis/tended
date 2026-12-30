@@ -194,13 +194,16 @@ import TrackerStore
       }, receivedAt: 1)
     let snapshots = SnapshotStore(database: database)
     try snapshots.saveSnapshot(
-      clientID: "reported", startDay: "2026-01-01", endDay: "2026-01-31",
-      lines: [
-        SampleReport.line(client: "reported", project: nil), SampleReport.line(client: "reported", project: "app"),
-      ],
-      at: 1)
+      ReportSnapshot(
+        id: "report-1", clientID: "reported", startDay: "2026-01-01", endDay: "2026-01-31",
+        lines: [
+          SampleReport.line(client: "reported", project: nil), SampleReport.line(client: "reported", project: "app"),
+        ],
+        createdAt: 1))
     try snapshots.saveSnapshot(
-      clientID: "without-lines", startDay: "2026-01-01", endDay: "2026-01-31", lines: [], at: 1)
+      ReportSnapshot(
+        id: "report-2", clientID: "without-lines", startDay: "2026-01-01", endDay: "2026-01-31", lines: [],
+        createdAt: 1))
     #expect(
       try store.configReferences()
         == ConfigReferences(

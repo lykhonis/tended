@@ -159,18 +159,18 @@ import TrackerReport
 
   @Test func aSavedReportHoldsNoWithheldTitle() throws {
     let made = try #require(try reports(ofSharedSessions: ["Price list"]).first)
-    try service().save(made, at: 1)
+    try service().save(made, id: "report-1", at: 1)
     #expect(snapshots.all.map(\.lines) == [made.content.lines])
     #expect(snapshots.all.flatMap(\.lines).flatMap(\.sessionTitles).isEmpty)
   }
 
   @Test func savingKeepsTheLinesAsTheyAre() throws {
     let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
-    try service().save(made, at: 1_767_700_000_000)
+    try service().save(made, id: "report-1", at: 1_767_700_000_000)
     #expect(
       snapshots.all == [
         ReportSnapshot(
-          id: "snapshot-1", clientID: "client-b", startDay: "2026-01-05", endDay: "2026-01-05",
+          id: "report-1", clientID: "client-b", startDay: "2026-01-05", endDay: "2026-01-05",
           lines: made.content.lines, createdAt: 1_767_700_000_000)
       ])
     let line = try #require(snapshots.all.first?.lines.first)
@@ -182,20 +182,46 @@ import TrackerReport
     let service = ReportService(
       calculation: try MemoryCalculation(day: "presence-example"), snapshots: MemorySnapshots(isFull: true))
     #expect(throws: MemorySnapshots.Full.self) {
-      try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", []), at: 1)
+      try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", []), id: "report-1", at: 1)
     }
+  }
+
+  @Test func aReportSavedTwiceUnderOneIdentifierIsComparedOnce() throws {
+    let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
+    let service = try service()
+    try service.save(made, id: "report-1", at: 1)
+    try service.save(made, id: "report-1", at: 2)
+    #expect(snapshots.all.map(\.createdAt) == [1])
+    #expect(try service.comparisons(with: made).map(\.snapshot.id) == ["report-1"])
+  }
+
+  @Test func aReportSavedUnderTwoIdentifiersIsTwoSavedReports() throws {
+    let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
+    let service = try service()
+    try service.save(made, id: "report-1", at: 1)
+    try service.save(made, id: "report-2", at: 2)
+    #expect(snapshots.all.map(\.id) == ["report-1", "report-2"])
+    #expect(try service.comparisons(with: made).map(\.snapshot.id) == ["report-1", "report-2"])
+  }
+
+  @Test func otherContentUnderASavedIdentifierIsAnError() throws {
+    let service = try service()
+    try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", []), id: "report-1", at: 1)
+    let saved = snapshots.all
+    #expect(throws: SnapshotSaveError.otherContent(id: "report-1")) {
+      try service.save(clientReport(from: "2026-01-05", to: "2026-01-06", []), id: "report-1", at: 2)
+    }
+    #expect(snapshots.all == saved)
   }
 
   @Test func theSameReportAgainHasNoDifference() throws {
     let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
-    try service().save(made, at: 1)
+    try service().save(made, id: "report-1", at: 1)
     let comparisons = try service().comparisons(with: made)
     #expect(comparisons.map(\.snapshot) == snapshots.all)
     #expect(comparisons.map(\.differences) == [[]])
   }
 
-  /// Saved: 5 to 8 January. Later: 6 to 9 January, with the 6th the same, the 7th changed, and the 8th gone for one
-  /// project and new for another. The 5th and the 9th are in one report only.
   @Test func aLaterReportListsExactlyTheLinesThatDiffer() throws {
     let line = { (day: LocalDay, project: String?, hours: String) in
       SampleReport.line(on: day, project: project, [row(.attention, hours)])
@@ -208,7 +234,7 @@ import TrackerReport
       line("2026-01-06", nil, "2"), line("2026-01-07", nil, "3.25"), line("2026-01-08", "website", "4"),
       line("2026-01-09", nil, "5"),
     ]
-    try service().save(clientReport(from: "2026-01-05", to: "2026-01-08", before), at: 1)
+    try service().save(clientReport(from: "2026-01-05", to: "2026-01-08", before), id: "report-1", at: 1)
     let comparisons = try service().comparisons(with: clientReport(from: "2026-01-06", to: "2026-01-09", after))
     #expect(
       comparisons.map(\.differences) == [
@@ -223,11 +249,11 @@ import TrackerReport
   @Test func eachSavedReportWithACommonDayIsCompared() throws {
     let line = { (hours: String) in SampleReport.line(on: "2026-01-05", [row(.attention, hours)]) }
     let service = try service()
-    try service.save(clientReport(from: "2026-01-01", to: "2026-01-04", []), at: 1)
-    try service.save(clientReport(from: "2026-01-01", to: "2026-01-31", [line("1")]), at: 2)
-    try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", [line("2")]), at: 3)
+    try service.save(clientReport(from: "2026-01-01", to: "2026-01-04", []), id: "report-1", at: 1)
+    try service.save(clientReport(from: "2026-01-01", to: "2026-01-31", [line("1")]), id: "report-2", at: 2)
+    try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", [line("2")]), id: "report-3", at: 3)
     try service.save(
-      ClientReport(clientID: "client-b", content: SampleReport.report([line("9")])), at: 4)
+      ClientReport(clientID: "client-b", content: SampleReport.report([line("9")])), id: "report-4", at: 4)
     let comparisons = try service.comparisons(with: clientReport(from: "2026-01-05", to: "2026-01-05", [line("2")]))
     #expect(comparisons.map(\.snapshot.createdAt) == [2, 3])
     #expect(comparisons.map(\.differences.count) == [1, 0])
