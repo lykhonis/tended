@@ -64,7 +64,7 @@ import TrackerSetup
         RemovalResult(projectLeftInOpencode: "/support/check", pluginRemoved: true, skillRemoved: false))
     }
     await bench.model.check()
-    await bench.model.removePlugin()
+    await bench.model.remove(skill: nil)
     #expect(bench.installer.calls == [.check, .remove, .check])
     #expect(bench.model.status == .known(.plugin(.notInstalled)))
     #expect(bench.model.banners.count == 1)
@@ -72,11 +72,77 @@ import TrackerSetup
     #expect(bench.model.banners.first?.explanation.text.contains("opencode") == true)
   }
 
+  @Test(arguments: [
+    (true, true, "Plugin and skill removed. What was recorded stays."),
+    (true, false, "Plugin removed. What was recorded stays."),
+    (false, true, "Skill removed. What was recorded stays."),
+    (false, false, "There was nothing to remove. What was recorded stays."),
+  ])
+  func theNoticeNamesWhatWasTakenAway(plugin: Bool, skill: Bool, notice: String) async {
+    let bench = HealthBench(state: .installed)
+    bench.installer.set {
+      $0.remove = .success(
+        RemovalResult(projectLeftInOpencode: nil, pluginRemoved: plugin, skillRemoved: skill))
+    }
+    await bench.model.check()
+    await bench.model.remove(skill: .installed)
+    #expect(bench.model.banners.map(\.explanation.text) == [notice])
+  }
+
+  private nonisolated static let ours: [SkillState] = [.installed, .outdated, .damaged]
+  private nonisolated static let notOurs: [SkillState?] = [
+    nil, .notInstalled, .placeTaken(path: "/config/skills/tended-dev"),
+  ]
+
+  @Test(arguments: ours) func aSkillOfOursIsRemovedAlsoWithoutThePlugin(skill: SkillState) async {
+    let bench = HealthBench(state: .notInstalled)
+    await bench.model.check()
+    #expect(bench.model.canRemove(skill: skill))
+    await bench.model.remove(skill: skill)
+    #expect(bench.installer.calls == [.check, .remove, .check])
+  }
+
+  @Test(arguments: notOurs) func withoutAnythingOfOursNoRemovalIsOffered(skill: SkillState?) async {
+    let bench = HealthBench(state: .notInstalled)
+    await bench.model.check()
+    #expect(!bench.model.canRemove(skill: skill))
+    await bench.model.remove(skill: skill)
+    #expect(bench.installer.calls == [.check])
+  }
+
+  @Test(arguments: ours + [.notInstalled, .placeTaken(path: "/config/skills/tended-dev")])
+  func thePluginIsRemovedWhateverTheSkillIs(skill: SkillState) async {
+    let bench = HealthBench(state: .installed)
+    await bench.model.check()
+    #expect(bench.model.canRemove(skill: skill))
+  }
+
+  @Test func besideAPluginThatIsNotOursNothingIsRemoved() async {
+    let bench = HealthBench(state: .foreignFolder)
+    #expect(!bench.model.canRemove(skill: .installed))
+    await bench.model.check()
+    #expect(!bench.model.canRemove(skill: .installed))
+  }
+
+  @Test func theQuestionOfARemovalNamesThePluginAndTheSkill() {
+    #expect(HealthModel.Removal.title == "Remove plugin and skill")
+    #expect(HealthModel.Removal.message.contains("plugin") && HealthModel.Removal.message.contains("skill"))
+  }
+
+  @Test func twoClicksRemoveOnce() async {
+    let bench = HealthBench(state: .installed)
+    await bench.model.check()
+    async let first: Void = bench.model.remove(skill: .installed)
+    async let second: Void = bench.model.remove(skill: .installed)
+    _ = await (first, second)
+    #expect(bench.installer.calls.count { $0 == .remove } == 1)
+  }
+
   @Test func aFailedRemovalShowsItsError() async {
     let bench = HealthBench(state: .installed)
     bench.installer.set { $0.remove = .failure(InstallError.foreignFolder) }
     await bench.model.check()
-    await bench.model.removePlugin()
+    await bench.model.remove(skill: nil)
     #expect(bench.model.banners.map(\.explanation) == [Explanation.of(InstallError.foreignFolder)])
     #expect(bench.model.status == .known(.recording))
     #expect(bench.model.menuBarIndicator == .recording)
@@ -84,7 +150,7 @@ import TrackerSetup
     bench.installer.set {
       $0.remove = .success(RemovalResult(projectLeftInOpencode: nil, pluginRemoved: true, skillRemoved: false))
     }
-    await bench.model.removePlugin()
+    await bench.model.remove(skill: nil)
     #expect(bench.model.banners.allSatisfy { !$0.isError })
   }
 
@@ -95,7 +161,7 @@ import TrackerSetup
     Task { await bench.model.check() }
     await until { bench.model.isChecking }
     bench.installer.set { $0.checkNeverEnds = false }
-    await bench.model.removePlugin()
+    await bench.model.remove(skill: nil)
     #expect(bench.model.status == .known(.plugin(.notInstalled)))
     #expect(bench.model.banners.allSatisfy { !$0.isError })
   }
@@ -106,7 +172,7 @@ import TrackerSetup
       bench.installer.set { $0.check = .success(state) }
       await bench.model.check()
       await bench.model.prepareInstall()
-      await bench.model.removePlugin()
+      await bench.model.remove(skill: nil)
       #expect(bench.model.pluginChangeRefusal != nil)
       #expect(bench.installer.calls == [.check])
     }

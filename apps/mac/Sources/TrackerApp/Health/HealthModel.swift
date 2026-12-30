@@ -39,6 +39,12 @@ final class HealthModel {
     let currentHalfHour: Int?
   }
 
+  enum Removal {
+    fileprivate static let kept = "What was recorded stays."
+    static let title = "Remove plugin and skill"
+    static let message = "opencode loses the plugin and the skill. Recording stops. \(kept)"
+  }
+
   private(set) var confirmation: Confirmation?
   /// Whether the plugin is being installed or removed, or that is being prepared.
   private(set) var isChangingPlugin = false
@@ -130,6 +136,14 @@ final class HealthModel {
   var isChecking: Bool { runningCheck != nil || automaticCheck != nil }
   var pluginAction: PluginAction? { summary?.action }
   var canRemovePlugin: Bool { summary?.canRemove ?? false }
+
+  func canRemove(skill: SkillState?) -> Bool {
+    switch skill {
+    case .installed, .outdated, .damaged: canRemovePlugin || status == .known(.plugin(.notInstalled))
+    case .notInstalled, .placeTaken, nil: canRemovePlugin
+    }
+  }
+
   /// Why this build may not make the change of the plugin that fits the state. `nil` when it may, or none does.
   var pluginChangeRefusal: String? {
     guard !canChangePlugin, pluginAction != nil || canRemovePlugin else { return nil }
@@ -358,16 +372,24 @@ final class HealthModel {
     await checkAnew()
   }
 
-  func removePlugin() async {
-    guard canChangePlugin, canRemovePlugin else { return }
+  func remove(skill: SkillState?) async {
+    guard canChangePlugin, canRemove(skill: skill) else { return }
     await changePlugin {
-      let result = try await installer.remove()
-      let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
-      notice = Banner(
-        explanation: Explanation(text: "Plugin removed. What was recorded stays.\(kept)"), isError: false,
-        canDismiss: true)
+      notice = Banner(explanation: Self.explanation(try await installer.remove()), isError: false, canDismiss: true)
     }
     await checkAnew()
+  }
+
+  private static func explanation(_ result: RemovalResult) -> Explanation {
+    let removed =
+      switch (result.pluginRemoved, result.skillRemoved) {
+      case (true, true): "Plugin and skill removed."
+      case (true, false): "Plugin removed."
+      case (false, true): "Skill removed."
+      case (false, false): "There was nothing to remove."
+      }
+    let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
+    return Explanation(text: "\(removed) \(Removal.kept)\(kept)")
   }
 
   func dismissNotice() { notice = nil }

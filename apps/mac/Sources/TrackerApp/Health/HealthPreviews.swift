@@ -132,7 +132,7 @@
     var prepare: (HealthModel) async -> Void = { _ in }
 
     var body: some View {
-      Form { HealthView(model: model, look: {}) }
+      Form { HealthView(model: model, look: {}, remove: { await model.remove(skill: nil) }) }
         .formStyle(.grouped)
         .frame(width: Look.Settings.width, height: Look.Settings.height)
         .task {
@@ -155,7 +155,7 @@
     }
   }
   #Preview("Removed") {
-    HealthPreview(model: .preview(PreviewInstaller())) { await $0.removePlugin() }
+    HealthPreview(model: .preview(PreviewInstaller())) { await $0.remove(skill: nil) }
   }
   #Preview("Damaged") { HealthPreview(model: .preview(PreviewInstaller(health: .damaged))) }
   #Preview("Outdated") { HealthPreview(model: .preview(PreviewInstaller(health: .outdated))) }

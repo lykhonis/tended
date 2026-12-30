@@ -8,7 +8,8 @@ struct RecordingPane: View {
     Form {
       switch model.phase {
       case .starting: Section { HealthHeader(indicator: .checking, summary: nil) }
-      case .running(let health): HealthView(model: health, look: look)
+      case .running(let health):
+        HealthView(model: health, look: look, remove: { await health.remove(skill: nil) })
       case .failed(let summary):
         Section {
           HealthHeader(indicator: .notRecording, summary: summary)
