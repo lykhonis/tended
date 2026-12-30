@@ -31,30 +31,43 @@ export interface Bundle {
   readonly executablePath: string;
 }
 
+export interface BundleParts {
+  readonly name: string;
+  readonly executable: string | undefined;
+  readonly plugin: boolean;
+}
+
 export function createBundle(configuration: Configuration, appFolder: string, dependencies: Dependencies): string {
   return assembleBundle(configuration, appFolder, dependencies).path;
 }
 
-export function assembleBundle(
+function readRequired(files: Files, appFolder: string, name: string): string {
+  const text = files.read(join(appFolder, name));
+  if (text === undefined) throw new Error(`apps/mac/${name} is missing`);
+  return text;
+}
+
+export function assembleBundle(configuration: Configuration, appFolder: string, dependencies: Dependencies): Bundle {
+  const name = bundleName(productName(readRequired(dependencies.files, appFolder, "product.env")), configuration);
+  return assemble({ name, executable: undefined, plugin: true }, configuration, appFolder, dependencies);
+}
+
+export function assemble(
+  parts: BundleParts,
   configuration: Configuration,
   appFolder: string,
   { prefix, run, capture, files, copyPlugin }: Dependencies,
 ): Bundle {
-  const readRequired = (name: string): string => {
-    const text = files.read(join(appFolder, name));
-    if (text === undefined) throw new Error(`apps/mac/${name} is missing`);
-    return text;
-  };
-
-  const name = bundleName(productName(readRequired("product.env")), configuration);
-  const identifier = bundleIdentifier(identifierPrefix(prefix, files.read(join(appFolder, "local.env"))), name);
-  const { executable, minimumSystemVersion } = readPackageDescription(capture("swift", ["package", "dump-package"]));
+  const identifier = bundleIdentifier(identifierPrefix(prefix, files.read(join(appFolder, "local.env"))), parts.name);
+  const description = readPackageDescription(capture("swift", ["package", "dump-package"]));
+  const executable = parts.executable ?? description.executable;
+  const { minimumSystemVersion } = description;
 
   const build = ["build", "--configuration", configuration, "--product", executable];
   run("swift", build);
   const binaries = capture("swift", [...build, "--show-bin-path"]).trim();
 
-  const bundle = join(appFolder, ".build", "bundle", `${name}.app`);
+  const bundle = join(appFolder, ".build", "bundle", `${parts.name}.app`);
   const contents = join(bundle, "Contents");
   const infoFile = join(contents, "Info.plist");
   files.remove(bundle);
@@ -63,8 +76,8 @@ export function assembleBundle(
   files.copy(join(binaries, executable), executablePath);
   files.write(
     infoFile,
-    fillTemplate(readRequired("Info.plist.template"), {
-      BUNDLE_NAME: name,
+    fillTemplate(readRequired(files, appFolder, "Info.plist.template"), {
+      BUNDLE_NAME: parts.name,
       BUNDLE_ID: identifier,
       EXECUTABLE: executable,
       MINIMUM_SYSTEM_VERSION: minimumSystemVersion,
@@ -72,10 +85,10 @@ export function assembleBundle(
     }),
   );
   run("plutil", ["-lint", "-s", infoFile]);
-  copyPlugin(join(contents, "Resources", "plugin"));
+  if (parts.plugin) copyPlugin(join(contents, "Resources", "plugin"));
   const resources = join(contents, "Resources");
   files.createFolder(resources);
-  const iconInfo = join(appFolder, ".build", "bundle", `${name}.assets.plist`);
+  const iconInfo = join(appFolder, ".build", "bundle", `${parts.name}.assets.plist`);
   run("xcrun", [
     "actool",
     join(appFolder, "Assets", `${iconName}.icon`),
