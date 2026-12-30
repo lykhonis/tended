@@ -37,7 +37,7 @@
 
     func remove() async throws -> RemovalResult {
       health = .notInstalled
-      return RemovalResult(projectLeftInOpencode: "/Users/sample/check")
+      return RemovalResult(projectLeftInOpencode: "/Users/sample/check", pluginRemoved: true, skillRemoved: false)
     }
   }
 

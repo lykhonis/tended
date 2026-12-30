@@ -123,7 +123,10 @@ import TrackerSetup
     _ = try await bench.installer().check()
     try #require(bench.exists(bench.paths.checkLocation))
     let removal = try await bench.installer().remove()
-    #expect(removal == RemovalResult(projectLeftInOpencode: bench.paths.checkLocation))
+    #expect(
+      removal
+        == RemovalResult(
+          projectLeftInOpencode: bench.paths.checkLocation, pluginRemoved: true, skillRemoved: false))
     #expect(try bench.names(in: bench.paths.applicationSupport) == ["installer.lock", "staging"])
     #expect(try await bench.installer().check() == .notInstalled)
   }
@@ -138,7 +141,10 @@ import TrackerSetup
 
   @Test func removeWithNothingInstalledChangesNoConfiguration() async throws {
     let before = try bench.configuration()
-    #expect(try await bench.installer().remove() == RemovalResult(projectLeftInOpencode: nil))
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(
+          projectLeftInOpencode: nil, pluginRemoved: false, skillRemoved: false))
     #expect(try bench.configuration() == before)
   }
 

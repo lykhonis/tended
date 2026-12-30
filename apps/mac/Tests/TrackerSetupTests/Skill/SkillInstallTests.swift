@@ -146,6 +146,18 @@ import TrackerSetup
     #expect(bench.opencode.calls.isEmpty)
   }
 
+  @Test(arguments: [true, false], [true, false])
+  func aRemovalSaysWhatItTookAway(plugin: Bool, isCurrent: Bool) async throws {
+    try await bench.installWithSkill(isCurrent ? SetupBench.skillBody : "old\n")
+    #expect(
+      try await bench.installer().skillState(body: SetupBench.skillBody) == (isCurrent ? .installed : .outdated))
+    if !plugin { try FileManager.default.removeItem(atPath: bench.installed) }
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(projectLeftInOpencode: nil, pluginRemoved: plugin, skillRemoved: true))
+    #expect(!bench.exists(bench.installed) && !bench.exists(bench.skill))
+  }
+
   @Test func theStateChangesNothing() async throws {
     let before = try bench.everything()
     _ = try await bench.installer().skillState(body: SetupBench.skillBody)

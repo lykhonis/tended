@@ -59,7 +59,10 @@ import TrackerSetup
 
   @Test func removingChecksAgainAndSaysWhatStaysInOpencode() async {
     let bench = HealthBench(state: .installed)
-    bench.installer.set { $0.remove = .success(RemovalResult(projectLeftInOpencode: "/support/check")) }
+    bench.installer.set {
+      $0.remove = .success(
+        RemovalResult(projectLeftInOpencode: "/support/check", pluginRemoved: true, skillRemoved: false))
+    }
     await bench.model.check()
     await bench.model.removePlugin()
     #expect(bench.installer.calls == [.check, .remove, .check])
@@ -78,7 +81,9 @@ import TrackerSetup
     #expect(bench.model.status == .known(.recording))
     #expect(bench.model.menuBarIndicator == .recording)
 
-    bench.installer.set { $0.remove = .success(RemovalResult(projectLeftInOpencode: nil)) }
+    bench.installer.set {
+      $0.remove = .success(RemovalResult(projectLeftInOpencode: nil, pluginRemoved: true, skillRemoved: false))
+    }
     await bench.model.removePlugin()
     #expect(bench.model.banners.allSatisfy { !$0.isError })
   }

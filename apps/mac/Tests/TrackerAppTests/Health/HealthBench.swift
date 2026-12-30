@@ -35,7 +35,8 @@ final class FakeInstaller: PluginInstalling {
     var checkIsHeld = false
     var plan: Result<InstallPlan, any Error> = .success(FakeInstaller.samplePlan)
     var install: Result<PluginHealth, any Error> = .success(.installed)
-    var remove: Result<RemovalResult, any Error> = .success(RemovalResult(projectLeftInOpencode: nil))
+    var remove: Result<RemovalResult, any Error> = .success(
+      RemovalResult(projectLeftInOpencode: nil, pluginRemoved: true, skillRemoved: false))
   }
 
   private let answers = Mutex(Answers())

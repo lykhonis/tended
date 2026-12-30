@@ -99,7 +99,9 @@ import TrackerSetup
     #expect(try await plan == bench.installer().plan())
     try await bench.installer().install(plan)
     #expect(try bench.configuration().leavingOut(bench.installedName) == before)
-    try await bench.installer().remove()
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(projectLeftInOpencode: nil, pluginRemoved: true, skillRemoved: false))
     #expect(try bench.configuration() == before)
   }
 
@@ -118,7 +120,9 @@ import TrackerSetup
   func aDamagedSkillOfOursIsRemoved(folder: Folder) async throws {
     let before = try bench.configuration()
     try bench.putFolder(folder.files, at: bench.skill)
-    try await bench.installer().remove()
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(projectLeftInOpencode: nil, pluginRemoved: false, skillRemoved: true))
     #expect(try bench.configuration().leavingOut("skills") == before)
     #expect(try bench.names(in: bench.skills).isEmpty)
   }
