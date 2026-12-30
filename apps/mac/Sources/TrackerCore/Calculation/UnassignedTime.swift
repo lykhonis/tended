@@ -29,7 +29,8 @@ public struct UnassignedTime: Sendable, Equatable, Codable {
       uniqueKeysWithValues: Set(ownByDay.keys).union(agentByDay.keys).map { day -> (LocalDay, DayTime) in
         let own = ownByDay[day] ?? []
         let agent = agentByDay[day] ?? []
-        let time = UnassignedTime(attentionSeconds: seconds(own), agentSeconds: seconds(agent))
+        let time = UnassignedTime(
+          attentionSeconds: Int(own.totalMilliseconds / 1000), agentSeconds: Int(agent.totalMilliseconds / 1000))
         return (day, DayTime(time: time, own: own, agent: agent))
       })
   }
@@ -43,10 +44,6 @@ public struct UnassignedTime: Sendable, Equatable, Codable {
         joined.append(range)
       }
     }
-  }
-
-  private static func seconds(_ ranges: [TimeRange]) -> Int {
-    Int(ranges.reduce(Int64(0)) { $0 + $1.end - $1.start } / 1000)
   }
 }
 

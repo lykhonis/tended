@@ -28,6 +28,8 @@ extension [TimeRange] {
     }
   }
 
+  var totalMilliseconds: Int64 { reduce(0) { $0 + $1.end - $1.start } }
+
   func united() -> [TimeRange] {
     sorted { $0.start < $1.start }.reduce(into: []) { united, range in
       if let last = united.last, range.start <= last.end {

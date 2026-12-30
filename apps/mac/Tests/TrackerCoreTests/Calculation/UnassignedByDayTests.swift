@@ -40,6 +40,17 @@ import Testing
     #expect(result[day("01-06 00:10")]?.time == UnassignedTime(attentionSeconds: 0, agentSeconds: 600))
   }
 
+  @Test func everyMillisecondCountsWhereAFullSecondIsReached() {
+    let first = range("10:00", "10:01")
+    let end: Moment = "10:06"
+    let full = [first, range("10:05", end)]
+    let short = [first, range("10:05", Moment(milliseconds: end.milliseconds - 1))]
+    #expect(
+      byDay(own: full, agent: full)[day("10:00")]?.time == UnassignedTime(attentionSeconds: 120, agentSeconds: 120))
+    #expect(
+      byDay(own: short, agent: short)[day("10:00")]?.time == UnassignedTime(attentionSeconds: 119, agentSeconds: 119))
+  }
+
   @Test func aDayWithLessThanASecondIsInTheAnswerWithNoSeconds() {
     let start: Moment = "10:00"
     let short = range(start, Moment(milliseconds: start.milliseconds + 500))
