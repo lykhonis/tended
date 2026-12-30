@@ -44,6 +44,11 @@ public struct ZoneHistory: Sendable {
     day(at: Date(milliseconds: moment), in: zone)
   }
 
+  /// Whether the text is a day of the calendar as `YYYY-MM-DD`. Days are compared as texts, so a year has four digits.
+  public static func isDay(_ text: String) -> Bool {
+    text.utf8.count == 10 && range(of: text, in: .gmt) != nil
+  }
+
   /// The moments that fall on that local day. A day has two ranges when a change of the zone goes back over midnight.
   public func range(of day: LocalDay) -> [TimeRange] {
     stretches.reduce(into: []) { ranges, stretch in

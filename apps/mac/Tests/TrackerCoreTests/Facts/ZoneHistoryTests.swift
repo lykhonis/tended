@@ -80,6 +80,20 @@ import TrackerTestSupport
     #expect(zones([]).range(of: day).isEmpty)
   }
 
+  @Test(arguments: ["2026-01-05", "2028-02-29", "1970-01-01", "9999-12-31"])
+  func aDayOfTheCalendarIsADay(day: LocalDay) {
+    #expect(ZoneHistory.isDay(day))
+  }
+
+  /// The last ones are days, but as texts they come before days that are earlier.
+  @Test(arguments: [
+    "", "today", "2026-02-30", "2027-02-29", "2026-13-01", "2026-1-5", "2026-01-05 ", "20260105", "12026-01-05",
+    "-001-01-01", "+2026-01-0", "-2026-01-05",
+  ])
+  func anyOtherTextIsNoDay(text: String) {
+    #expect(!ZoneHistory.isDay(text))
+  }
+
   @Test func aZoneTheSystemDoesNotKnowChangesNothing() {
     let history = zones([("01-01 00:00", "Asia/Tokyo"), ("12:00", "Nowhere/Invented")])
     #expect(history.day(at: Moment("15:00").milliseconds) == "2026-01-06")
