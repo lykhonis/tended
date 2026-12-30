@@ -101,13 +101,3 @@ public final class OpencodeCommand: OpencodeRunning {
     return text
   }
 }
-
-extension CommandOutput {
-  /// What the command printed, when it reported no failure.
-  func successfulOutput() throws -> Data {
-    guard exitCode == 0 else {
-      throw OpencodeError.commandFailed(exitCode: exitCode, stderr: String(decoding: stderr, as: UTF8.self))
-    }
-    return stdout
-  }
-}
