@@ -26,9 +26,17 @@ public actor ConfigService {
   public private(set) var overview = ConfigOverview(
     state: .current, issues: [], versionInForce: nil, notice: nil, conflict: nil, fileWriteFailed: false,
     fileDiffersFromAppLayout: false)
-  /// Gives the overview each time it has changed, to one listener. One that is slow gets the latest.
-  public nonisolated let updates: AsyncStream<ConfigOverview>
-  private let continuation: AsyncStream<ConfigOverview>.Continuation
+  /// A stream of its own for each caller: the overview as it is now, and then each time it has changed. A listener that
+  /// is slow gets the latest.
+  public var updates: AsyncStream<ConfigOverview> {
+    let (updates, continuation) = AsyncStream.makeStream(of: ConfigOverview.self, bufferingPolicy: .bufferingNewest(1))
+    let id = UUID()
+    listeners[id] = continuation
+    continuation.onTermination = { [weak self] _ in Task { await self?.forget(id) } }
+    continuation.yield(overview)
+    return updates
+  }
+  private(set) var listeners: [UUID: AsyncStream<ConfigOverview>.Continuation] = [:]
 
   /// The file as it was when the overview was made.
   private var shownFile: ConfigFileContent?
@@ -60,12 +68,11 @@ public actor ConfigService {
     self.timeZone = timeZone
     self.wait = wait
     self.onFailure = onFailure
-    (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
   }
 
   deinit {
     watching?.cancel()
-    continuation.finish()
+    for listener in listeners.values { listener.finish() }
   }
 
   // MARK: Looking at the file
@@ -449,8 +456,10 @@ public actor ConfigService {
   private func show(_ new: ConfigOverview) {
     guard new != overview else { return }
     overview = new
-    continuation.yield(new)
+    for listener in listeners.values { listener.yield(new) }
   }
+
+  private func forget(_ listener: UUID) { listeners[listener] = nil }
 
   private func write(_ status: ConfigStatus) {
     guard status != shownStatus else { return }

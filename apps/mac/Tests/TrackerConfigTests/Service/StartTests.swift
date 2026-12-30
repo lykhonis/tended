@@ -159,7 +159,7 @@ import TrackerCore
   @Test(.timeLimit(.minutes(1))) func theFolderIsWatchedAsLongAsTheServiceExists() async throws {
     let bench = try ServiceBench()
     var service: ConfigService? = try await start(bench)
-    let updates = try #require(service?.updates)
+    let updates = try #require(await service?.updates)
     #expect(bench.disk.feed.isOpen)
     service = nil
     await bench.disk.feed.closed()
