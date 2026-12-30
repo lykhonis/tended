@@ -21,6 +21,13 @@ struct SourceText {
         }
         scalars.append(scalar)
       case .emptyInput:
+        if let place = loneCarriageReturn(in: scalars) {
+          let detail = """
+            The character U+000D (carriage return) without a line feed ends a line in YAML, but not in many editors. \
+            Remove it, or put a line feed in its place.
+            """
+          return .failure(Refusal(.syntax, mark(after: scalars[..<place]), detail))
+        }
         return .success(SourceText(bytes: bytes, scalars: scalars))
       case .error:
         return .failure(Refusal(.syntax, mark(after: scalars), "The file must be UTF-8 text."))
@@ -42,6 +49,14 @@ struct SourceText {
       previous = scalar
     }
     return SourceMark(line: line, column: column)
+  }
+
+  /// The first one in a text that has line feeds too. A text whose lines all end with it looks the same everywhere.
+  private static func loneCarriageReturn(in scalars: [Unicode.Scalar]) -> Int? {
+    guard scalars.contains("\n") else { return nil }
+    return scalars.indices.first { index in
+      scalars[index] == "\r" && (index + 1 == scalars.count || scalars[index + 1] != "\n")
+    }
   }
 
   private static func hiddenLineEnd(_ scalar: Unicode.Scalar) -> String? {

@@ -146,8 +146,9 @@ import TrackerTestSupport
   @Test(arguments: ["\n", "\r", "\r\n"], ["", "# a\n%YAML 1.1\n", "a: 1\n...\n"])
   func manyTagNamesAreFast(lineEnd: String, beginning: String) throws {
     let names = (0..<17_000).map { "%TAG !\(String($0, radix: 36))! b\(lineEnd)" }.joined()
+    let start = beginning.replacingOccurrences(of: "\n", with: lineEnd)
     let clock = ThreadClock()
-    let found = issues(read(beginning + names + "---\na: 1"))
+    let found = issues(read("\(start)\(names)---\(lineEnd)a: 1"))
     #expect(clock.seconds < 0.25)
     #expect(found.map(\.code) == [.tagNotAllowed])
     #expect(found.map(\.mark) == [mark(beginning.split(separator: "\n").count + 1, 1)])

@@ -29,6 +29,25 @@ import TrackerCore
     #expect(found.first?.detail.contains(name) == true)
   }
 
+  /// Many tools show no line end there, so the owner would see one comment and not that a value follows it.
+  @Test(arguments: [
+    ("# old rate was\rrate: \"900\"\na: 1", mark(1, 15)), ("a: 1\nb: 2\r", mark(2, 5)),
+    ("a: 1\r\nb: 2\rc: 3\r\n", mark(2, 5)),
+    ("a: 1\n\rb: 2", mark(2, 1)), ("a: 1\r\r\nb: 2", mark(1, 5)), ("a: \"b\rc\"\n", mark(1, 6)),
+    ("a: 1\rb: 2\rc: 3\n", mark(1, 5)), ("\u{FEFF}\r\n\r", mark(2, 1)),
+  ])
+  func aLoneCarriageReturnBesideLineFeedsIsNotAllowed(text: String, place: SourceMark) {
+    let found = issues(read(text))
+    #expect(found.map(\.code) == [.syntax])
+    #expect(found.map(\.mark) == [place])
+    #expect(found.first?.detail.contains("carriage return") == true)
+  }
+
+  @Test(arguments: ["a: 1\rb: 2\r", "a: 1\r\nb: 2\r\n", "a: 1\nb: 2\n", "a: 1\r", "a: \"b\\rc\"\nb: 2\n"])
+  func oneKindOfLineEndIsRead(text: String) throws {
+    _ = try tree(read(text))
+  }
+
   @Test func whatWasFoundBeforeASyntaxErrorIsToldToo() {
     let found = issues(read("a: !x 1\na: 2\nb: \"c"))
     #expect(found.map(\.code) == [.tagNotAllowed, .duplicateKey, .syntax])

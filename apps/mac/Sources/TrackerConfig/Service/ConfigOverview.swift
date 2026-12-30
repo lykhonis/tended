@@ -1,0 +1,71 @@
+import TrackerCore
+
+public enum ConfigFileState: String, Sendable, Equatable {
+  case current, invalid, missing, conflict
+}
+
+/// The app holds a change of its own that the file does not have yet, and the file was edited in the meantime.
+public struct ConfigConflict: Sendable, Equatable {
+  /// Of the file this conflict describes. Empty when the file cannot be read.
+  public let fileSHA256: String
+  /// From the configuration in force to the file; empty when the file gives no document.
+  public let changes: [ConfigChange]
+  /// Why the file cannot be accepted; empty when it can.
+  public let issues: [ConfigIssue]
+
+  public init(fileSHA256: String, changes: [ConfigChange], issues: [ConfigIssue]) {
+    self.fileSHA256 = fileSHA256
+    self.changes = changes
+    self.issues = issues
+  }
+}
+
+/// The version in force, when it was accepted since the service started and changed any value.
+public struct ConfigNotice: Sendable, Equatable {
+  public let version: Int
+  public let changes: [ConfigChange]
+  public let appliesFrom: LocalDay
+
+  public init(version: Int, changes: [ConfigChange], appliesFrom: LocalDay) {
+    self.version = version
+    self.changes = changes
+    self.appliesFrom = appliesFrom
+  }
+}
+
+/// Why the last look could not settle what the file holds. The next look tries again.
+public enum ConfigLookProblem: Sendable, Equatable {
+  /// The store could not be read, or could not take the edit in the file.
+  case storeFailed
+  /// The file was another one at every reading, so nothing in it was accepted.
+  case fileKeepsChanging
+}
+
+/// Everything the service shows the interface.
+public struct ConfigOverview: Sendable, Equatable {
+  public let state: ConfigFileState
+  /// Why the file cannot be accepted, in the state `invalid`.
+  public let issues: [ConfigIssue]
+  public let notice: ConfigNotice?
+  /// In the state `conflict`.
+  public let conflict: ConfigConflict?
+  /// The configuration file could not be written, and file and store have not agreed since.
+  public let fileWriteFailed: Bool
+  /// The next change made in the app will replace the comments, order or quoting of the file.
+  public let fileDiffersFromAppLayout: Bool
+  /// nil when the last look settled.
+  public let lookProblem: ConfigLookProblem?
+
+  public init(
+    state: ConfigFileState, issues: [ConfigIssue], notice: ConfigNotice?, conflict: ConfigConflict?,
+    fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool, lookProblem: ConfigLookProblem? = nil
+  ) {
+    self.state = state
+    self.issues = issues
+    self.notice = notice
+    self.conflict = conflict
+    self.fileWriteFailed = fileWriteFailed
+    self.fileDiffersFromAppLayout = fileDiffersFromAppLayout
+    self.lookProblem = lookProblem
+  }
+}

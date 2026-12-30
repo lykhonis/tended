@@ -48,6 +48,17 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     folders.rule(folder: folder, on: day)
   }
 
+  /// The latest version that is not undone and changed any value, with its changes. nil when there is none.
+  public var latestChange: (version: ConfigVersion, changes: [ConfigChange])? {
+    let counted = versions.filter { !$0.undone }
+    let earlier = [Config.empty] + counted.map(\.document)
+    // Most versions can be of comments only, and comparing is far quicker than listing the changes.
+    return zip(counted, earlier).reversed().lazy
+      .filter { $0.document != $1 }
+      .map { (version: $0, changes: Config.changes(from: $1, to: $0.document)) }
+      .first { !$0.changes.isEmpty }
+  }
+
   /// The target of the longest path with a rule on that day; `.unassigned` when there is none.
   public func target(folder: String, on day: LocalDay) -> Target {
     rule(folder: folder, on: day)?.target ?? .unassigned

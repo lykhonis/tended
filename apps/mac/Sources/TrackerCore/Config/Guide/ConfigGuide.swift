@@ -21,7 +21,8 @@ extension Config {
 
     1. Read `status.yaml`. When its `state` is `conflict`, do not edit; see below. When it is `invalid`, the file has \
     errors from an earlier edit, which may be unfinished work of the owner: do not edit, and tell the owner. Correct \
-    them only when the owner asks for it.
+    them only when the owner asks for it. When `state` is `current` and `fileInForce` is `false`, the file holds a \
+    text that is not in force: do not edit, and tell the owner.
     2. Read `config.yaml` now, not from memory, because the app writes it too. Keep its text, to put it back if needed.
     3. Change only the lines the request needs. Keep every other line, comments included. Save the file.
     4. Get the hash of the saved file with the command below.
@@ -33,9 +34,15 @@ extension Config {
     | --- | --- | --- |
     | `state` is `missing` | There was no `config.yaml`. The app writes it again | Start again from step 1 |
     | `fileSHA256` is another hash | The app has not read your edit | Read it again for up to 30 seconds. Still \
-    another: the app is not running. Tell the owner that the edit applies from the day the app next starts |
-    | Your hash, `state` is `current` | Accepted and in force | Check that `changes` lists the changes you meant, with \
-    `before` and `after`, and no others. An amount is shown without zeros at its end. Tell the owner what changed and the day in `appliesFrom` |
+    another: the app is not running, cannot read its data, or `config.yaml` is a link. Tell the owner that the edit \
+    applies from the day the app next reads it |
+    | Your hash, `state` is `current`, `fileInForce` is `true` | Accepted and in force | Check that `changes` lists the \
+    changes you meant, with `before` and `after`, and no others. An amount is shown without zeros at its end. Tell the \
+    owner what changed and the day in `appliesFrom`. After an edit of comments or order alone, `changes` and \
+    `appliesFrom` stay those of the last version that changed a value |
+    | Your hash, `state` is `current`, `fileInForce` is `false` | Not in force. The app could not store your edit, the \
+    file keeps changing, or the app could not write a change of its own to the file | Do not edit. Read it again for \
+    up to 30 seconds. Still `false`: tell the owner that the values in the file are not in force |
     | Your hash, `state` is `invalid` | Refused. The earlier configuration stays in force | Correct what `issues` \
     lists, each with `line`, `column`, `path` and `detail`, and go on from step 4. When you cannot, put the \
     earlier text back |

@@ -19,6 +19,36 @@ import TrackerCore
     #expect(history.target(folder: "/work", on: "2026-01-01") == .unassigned)
   }
 
+  @Test func theLatestChangeSkipsVersionsThatChangedNoValue() {
+    func latest(_ versions: [ConfigVersion]) -> Int? { ConfigHistory(versions: versions).latestChange?.version.version }
+    #expect(latest([]) == nil)
+    #expect(latest([version(1, Config.empty, from: "2026-01-01")]) == nil)
+    let first = version(1, idle(240), from: "2026-01-01")
+    let second = version(2, idle(300), from: "2026-01-02")
+    let same = version(3, idle(300), from: "2026-01-03")
+    #expect(latest([first]) == 1)
+    #expect(latest([first, second, same]) == 2)
+    #expect(ConfigHistory(versions: [first, second, same]).latestChange?.version == second)
+    #expect(
+      ConfigHistory(versions: [first, second, same]).latestChange?.changes
+        == Config.changes(from: idle(240), to: idle(300)))
+    // Against the version before it that counts.
+    let undone = version(2, idle(300), from: "2026-01-02", undone: true)
+    #expect(latest([first, undone, same]) == 3)
+    #expect(latest([first, undone]) == 1)
+    #expect(latest([first, undone, version(3, idle(240), from: "2026-01-03")]) == 1)
+  }
+
+  /// It is asked for at every look, and comments can be saved for years.
+  @Test func theLatestChangeIsFoundQuicklyBelowManyEqualVersions() {
+    let clients = (0..<100).map { client("client-\($0)", terms(amount(100))) }
+    let history = ConfigHistory(versions: (1...1_000).map { version($0, document(clients), from: "2026-01-01") })
+    var latest: Int?
+    let time = ContinuousClock().measure { latest = history.latestChange?.version.version }
+    #expect(latest == 1)
+    #expect(time < .seconds(1))
+  }
+
   @Test func aValueAppliesFromTheStartDayOfItsVersion() {
     let history = ConfigHistory(versions: [
       version(1, idle(240), from: "2026-01-05"), version(2, idle(300), from: "2026-01-10"),
