@@ -23,7 +23,7 @@ final class FakeInstaller: PluginInstalling {
     paths: [
       "/config/plugins", "/config/plugins/tended-dev", "/config/plugins/tended-dev/install.json",
       "/config/plugins/tended-dev/src", "/config/plugins/tended-dev/src/index.ts",
-    ])
+    ], replacesPlugin: false)
 
   struct Answers {
     var check: Result<PluginHealth, any Error> = .success(.installed)

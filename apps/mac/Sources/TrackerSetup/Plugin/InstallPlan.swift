@@ -6,11 +6,13 @@ public struct InstallPlan: Sendable, Equatable {
     /// Every folder and file that would be created for the skill, in the same form as those of the plugin.
     public let paths: [String]
     public let body: String
+    public let isReplacement: Bool
 
-    public init(folder: String, paths: [String], body: String) {
+    public init(folder: String, paths: [String], body: String, isReplacement: Bool) {
       self.folder = folder
       self.paths = paths
       self.body = body
+      self.isReplacement = isReplacement
     }
   }
 
@@ -19,11 +21,13 @@ public struct InstallPlan: Sendable, Equatable {
   /// skill are in `skill` only.
   public let paths: [String]
   public let skill: Skill?
+  public let replacesPlugin: Bool
 
-  public init(pluginFolder: String, paths: [String], skill: Skill? = nil) {
+  public init(pluginFolder: String, paths: [String], skill: Skill? = nil, replacesPlugin: Bool) {
     self.pluginFolder = pluginFolder
     self.paths = paths
     self.skill = skill
+    self.replacesPlugin = replacesPlugin
   }
 }
 

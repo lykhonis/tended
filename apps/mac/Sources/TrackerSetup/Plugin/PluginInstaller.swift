@@ -59,9 +59,11 @@ public actor PluginInstaller {
         var skill: InstallPlan.Skill?
         if let skillBody, try place(of: folders.skill).found != .foreign {
           let place = try changeablePlace(of: folders.skill)
-          skill = InstallPlan.Skill(folder: place.owned.path, paths: place.created, body: skillBody)
+          skill = InstallPlan.Skill(
+            folder: place.owned.path, paths: place.created, body: skillBody, isReplacement: place.found != .absent)
         }
-        return InstallPlan(pluginFolder: plugin.owned.path, paths: created, skill: skill)
+        return InstallPlan(
+          pluginFolder: plugin.owned.path, paths: created, skill: skill, replacesPlugin: plugin.found != .absent)
       }
     }
   }

@@ -13,7 +13,9 @@ import TrackerSetup
     #expect(bench.model.confirmation == .init(action: .install, plan: FakeInstaller.samplePlan))
     #expect(bench.installer.calls == [.check, .plan])
 
-    bench.installer.set { $0.plan = .success(InstallPlan(pluginFolder: "/other", paths: ["/other"])) }
+    bench.installer.set {
+      $0.plan = .success(InstallPlan(pluginFolder: "/other", paths: ["/other"], replacesPlugin: false))
+    }
     await bench.model.confirmInstall()
     #expect(bench.installer.calls == [.check, .plan, .install(FakeInstaller.samplePlan), .check])
     #expect(bench.model.confirmation == nil)

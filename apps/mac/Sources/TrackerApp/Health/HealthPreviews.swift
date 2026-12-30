@@ -27,7 +27,9 @@
     func plan() async throws -> InstallPlan {
       let folder = "/Users/sample/.config/opencode/plugins"
       let files = ["", "/install.json", "/package.json", "/src", "/src/index.ts", "/src/install.ts", "/src/spool.ts"]
-      return InstallPlan(pluginFolder: "\(folder)/tended", paths: [folder] + files.map { "\(folder)/tended\($0)" })
+      return InstallPlan(
+        pluginFolder: "\(folder)/tended", paths: [folder] + files.map { "\(folder)/tended\($0)" },
+        replacesPlugin: health != .notInstalled)
     }
 
     func install(_ plan: InstallPlan) async throws {

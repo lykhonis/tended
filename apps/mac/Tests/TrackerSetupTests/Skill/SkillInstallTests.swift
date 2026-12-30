@@ -24,9 +24,24 @@ import TrackerSetup
     #expect(try bench.everything() == before)
   }
 
+  @Test func aPlanNamesWhatItReplaces() async throws {
+    func replaced() async throws -> [Bool?] {
+      let plan = try await bench.installer().plan(skillBody: SetupBench.skillBody)
+      return [plan.replacesPlugin, plan.skill?.isReplacement]
+    }
+    #expect(try await replaced() == [false, false])
+    try await bench.install()
+    #expect(try await replaced() == [true, false])
+    try await bench.installWithSkill("an older guide")
+    #expect(try await replaced() == [true, true])
+    try FileManager.default.removeItem(atPath: "\(bench.skill)/SKILL.md")
+    try FileManager.default.removeItem(atPath: bench.installed)
+    #expect(try await replaced() == [false, true])
+  }
+
   @Test func aPlanWithoutABodyIsThatOfThePluginAlone() async throws {
     let plan = try await bench.installer().plan()
-    #expect(plan == InstallPlan(pluginFolder: bench.installed, paths: plan.paths))
+    #expect(plan == InstallPlan(pluginFolder: bench.installed, paths: plan.paths, replacesPlugin: false))
     #expect(try await bench.installer().plan(skillBody: nil) == plan)
     #expect(!plan.paths.contains { $0.hasPrefix(bench.skills) })
   }
@@ -46,7 +61,8 @@ import TrackerSetup
     for paths in [[], Array(skill.paths.dropLast())] {
       let other = InstallPlan(
         pluginFolder: plan.pluginFolder, paths: plan.paths,
-        skill: .init(folder: skill.folder, paths: paths, body: skill.body))
+        skill: .init(folder: skill.folder, paths: paths, body: skill.body, isReplacement: false),
+        replacesPlugin: false)
       await #expect(throws: InstallError.planChanged) { try await bench.installer().install(other) }
     }
     #expect(try bench.everything() == before)
