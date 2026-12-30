@@ -97,12 +97,9 @@ import TrackerCore
 
   @Test func twoBeforeThree() {
     var day = day()
-    day.pin("client-b", at: "10:00")
-    day.pause(from: "10:02", until: "10:08")
-    #expect(
-      day.attention(until: "10:10").rows == [
-        Row("10:00", "10:02", .pin, nil, SampleRules.clientB), Row("10:08", "10:10", .pin, nil, SampleRules.clientB),
-      ])
+    day.lock(from: "10:00", until: "10:08")
+    day.pin("client-b", at: "10:02")
+    #expect(day.attention(until: "10:10").rows == [Row("10:08", "10:10", .pin, nil, SampleRules.clientB)])
   }
 
   @Test func threeBeforeFour() {

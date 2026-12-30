@@ -75,7 +75,6 @@ extension Timeline {
       coverage: Stretches(coverage),
       corrections: Stretches(ofTimeRanges: corrections),
       correctionsByID: Dictionary(corrections.map { ($0.id, $0) }, uniquingKeysWith: { $1 }),
-      pauses: Stretches(PauseHistory(observations: past).ranges(in: TimeRange(start: .min, end: .max))),
       absences: Stretches(Absence.ranges(in: past, coverage: coverage)),
       pins: PinHistory(observations: past, coverage: coverage),
       inputs: InputMoment.all(in: past, now: now, idleLimit: limits.idle),
@@ -130,7 +129,6 @@ private struct AttentionRules {
   let coverage: Stretches<Void>
   let corrections: Stretches<Correction>
   let correctionsByID: [String: Correction]
-  let pauses: Stretches<Void>
   let absences: Stretches<Void>
   let pins: PinHistory
   let inputs: Stretches<InputMoment>
@@ -144,10 +142,10 @@ private struct AttentionRules {
   /// The first rule that applies decides.
   private func outcome(_ scene: Scene) -> Outcome {
     guard scene.isAppRunning else {
-      return corrected(scene) ?? paused(scene) ?? away(scene) ?? estimated(scene) ?? .nothing
+      return corrected(scene) ?? away(scene) ?? estimated(scene) ?? .nothing
     }
     return corrected(scene)  // 1
-      ?? paused(scene) ?? away(scene)  // 2
+      ?? away(scene)  // 2
       ?? pinned(scene)  // 3
       ?? onSession(scene)  // 4
       ?? waiting(scene)  // 5
@@ -159,8 +157,7 @@ private struct AttentionRules {
   /// `changes` are the moments at which something was recorded, or the app started or stopped.
   func segments(changingAt changes: [Int64], until end: Int64) -> [AttentionSegment] {
     let edges = [
-      changes, corrections.edges, pauses.edges, absences.edges, inputs.edges, inFront.edges, estimates.edges,
-      runs.edges,
+      changes, corrections.edges, absences.edges, inputs.edges, inFront.edges, estimates.edges, runs.edges,
     ].joined()
     let moments = Set(edges.filter { $0 < end }).sorted()
     var segments: [AttentionSegment] = []
@@ -215,10 +212,6 @@ private struct AttentionRules {
     case .assign: return attention(scene, .correction, target: target, evidence: [correction.id])
     case .exclude: return .nothing
     }
-  }
-
-  private func paused(_ scene: Scene) -> Outcome? {
-    pauses.contains(scene.moment) ? .nothing : nil
   }
 
   private func away(_ scene: Scene) -> Outcome? {

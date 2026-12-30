@@ -225,7 +225,7 @@ struct RandomDays {
     let changes: [ObservationData] = [
       .pinStarted(clientID: "client-a", projectID: nil), .pinStarted(clientID: "client-b", projectID: "app"),
       .pinStarted(clientID: "client-c", projectID: nil), .pinEnded, .screenLocked, .screenLocked, .screenUnlocked,
-      .screenUnlocked, .pauseStarted, .pauseEnded, .pauseEnded,
+      .screenUnlocked,
     ]
     add(changes[integer(0...(changes.count - 1))], at: moment())
   }
@@ -343,7 +343,7 @@ extension ObservationKind {
     switch self {
     case .viewChanged, .viewAlive, .viewClosed: .terminal
     case .inputMinute, .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged: .presence
-    case .pinStarted, .pinEnded, .pauseStarted, .pauseEnded: .manual
+    case .pinStarted, .pinEnded: .manual
     default: .server
     }
   }

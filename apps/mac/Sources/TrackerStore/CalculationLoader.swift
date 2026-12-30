@@ -200,7 +200,7 @@ private struct NeededObservations {
 
   // MARK: The Mac and the owner
 
-  /// Pins, locks, sleeps and pauses. The client of a turn depends on the pin that was on when it started, and the limit
+  /// Pins, locks and sleeps. The client of a turn depends on the pin that was on when it started, and the limit
   /// of a run on the sleep in it, so they are needed since the earliest turn and run.
   private mutating func addState(from earliest: Int64, to window: TimeRange) throws {
     let sinceEarliest: [ObservationKind] = [.pinStarted, .pinEnded, .screenLocked, .systemSlept, .systemWoke]
@@ -218,9 +218,7 @@ private struct NeededObservations {
     earlierStarts.formUnion(try SQLRequest<Int64>(literal: "SELECT at FROM observation WHERE \(locks)").fetchSet(db))
     let lastPin: SQL = "SELECT MAX(at) FROM observation WHERE \(Self.isOf(.pinStarted)) AND at < \(earliest)"
     if let lastPin = try Int64.fetchOne(db, SQLRequest(literal: lastPin)) { earlierStarts.insert(lastPin) }
-    for kind in [ObservationKind.screenUnlocked, .pauseStarted, .pauseEnded] {
-      try addLast("\(Self.isOf(kind)) AND at < \(window.start)")
-    }
+    try addLast("\(Self.isOf(.screenUnlocked)) AND at < \(window.start)")
     try addFirst("\(Self.isOf(.systemSlept, .systemWoke)) AND at >= \(window.end)")
     try addFirst("\(Self.isOf(.screenLocked, .screenUnlocked)) AND at >= \(window.end)")
     // Where a sleep ends whose wake was lost.

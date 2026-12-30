@@ -119,15 +119,6 @@ import TrackerCore
     #expect(day.result(now: "10:11").now == .idle)
   }
 
-  @Test func aPauseRanksAboveEverythingElse() {
-    var day = day()
-    day.pin("client-a", at: "10:00")
-    day.pause(from: "10:10", until: "10:20")
-    #expect(day.result(now: "10:09").now == .client(clientID: "client-a", projectID: nil))
-    #expect(day.result(now: "10:10").now == .paused)
-    #expect(day.result(now: "10:21").now == .client(clientID: "client-a", projectID: nil))
-  }
-
   @Test func nowDoesNotDependOnTheRange() {
     let day = working(on: "ses-a")
     let result = day.result(from: "08:00", until: "09:00", now: "10:11")

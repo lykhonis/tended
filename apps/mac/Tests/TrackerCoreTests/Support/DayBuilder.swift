@@ -137,12 +137,6 @@ struct DayBuilder {
     if let unlocked { add(.screenUnlocked, from: .presence, at: unlocked) }
   }
 
-  /// Without an end the pause stays on.
-  mutating func pause(from start: Moment, until end: Moment? = nil) {
-    add(.pauseStarted, from: .manual, at: start)
-    if let end { add(.pauseEnded, from: .manual, at: end) }
-  }
-
   /// Gives the client, or excludes when there is none.
   mutating func correct(
     _ id: String, to clientID: String?, project: String? = nil, session: String? = nil, from start: Moment? = nil,

@@ -71,7 +71,6 @@ struct SlotCount {
         target: .client(clientID: clientID, projectID: ofMoment.projectID), basis: basis)
     }
     // 2
-    if latest(at: moment, [.pauseStarted, .pauseEnded])?.data == .pauseStarted { return nil }
     if isLocked(at: moment) || isAsleep(at: moment) { return nil }
     guard isRunning else {
       guard let front, let decision, let action = lastAction(at: moment) else { return nil }
