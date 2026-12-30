@@ -1,0 +1,25 @@
+{
+  "user": {
+    "first": {
+      "data": [
+        {"id": "msg_open_1", "time": {"created": 1767614400000}, "text": "Sample prompt", "type": "user"},
+        {"id": "msg_open_3", "time": {"created": 1767616200000}, "text": "Sample prompt", "type": "user", "metadata": {"automation": {"id": "aut_1"}}}
+      ],
+      "cursor": {}
+    }
+  },
+  "synthetic": {
+    "first": {
+      "data": [],
+      "cursor": {}
+    }
+  },
+  "idle": {
+    "first": {
+      "data": [
+        {"id": "msg_open_2", "time": {"created": 1767614700000}, "type": "idle", "outcome": "succeeded"}
+      ],
+      "cursor": {}
+    }
+  }
+}

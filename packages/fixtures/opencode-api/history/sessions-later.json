@@ -1,0 +1,20 @@
+{
+  "sessions": {
+    "first": {
+      "data": [
+        {"id": "ses_before", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767596400000, "updated": 1767603599999}, "location": {"directory": "/work/client-a"}, "title": "Before the range"},
+        {"id": "ses_child", "parentID": "ses_parent", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767605700000, "updated": 1767606300000}, "location": {"directory": "/work/client-a"}, "title": "Look for examples"},
+        {"id": "ses_parent", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767605400000, "updated": 1767606600000}, "location": {"directory": "/work/client-a"}, "title": "Order form"},
+        {"id": "ses_plain", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767603600000, "updated": 1767607800000}, "location": {"directory": "/work/client-a"}, "title": "Price list"},
+        {"id": "ses_fork", "fork": {"sessionID": "ses_plain", "boundary": {"type": "through", "messageID": "msg_plain_4"}}, "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767610800000, "updated": 1767612600000}, "location": {"directory": "/work/client-a"}, "title": "Price list (fork)"},
+        {"id": "ses_open", "projectID": "prj_b", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767614400000, "updated": 1767616800000}, "location": {"directory": "/work/client-b"}},
+        {"id": "ses_moved", "projectID": "prj_b", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767621600000, "updated": 1767624000000}, "location": {"directory": "/work/client-b"}, "title": "Landing page"},
+        {"id": "ses_twin", "projectID": "prj_b", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767625200000, "updated": 1767625500000}, "location": {"directory": "/work/client-b"}, "title": "Two at once"},
+        {"id": "ses_after", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767632400000, "updated": 1767632700000}, "location": {"directory": "/work/client-a"}, "title": "After the range"},
+        {"id": "ses_renamed", "projectID": "prj_b", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767618000000, "updated": 1767636000000}, "location": {"directory": "/work/client-b"}, "title": "Newsletter"},
+        {"id": "ses_long", "projectID": "prj_a", "agent": "build", "cost": 0.1, "tokens": {"input": 10, "output": 5, "reasoning": 0, "cache": {"read": 0, "write": 0}}, "time": {"created": 1767513600000, "updated": 1767643200000}, "location": {"directory": "/work/client-a"}, "title": "Long work"}
+      ],
+      "cursor": {}
+    }
+  }
+}

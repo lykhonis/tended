@@ -1,0 +1,26 @@
+{
+  "user": {
+    "first": {
+      "data": [
+        {"id": "msg_moved_1", "time": {"created": 1767621600000}, "text": "Sample prompt", "type": "user"},
+        {"id": "msg_moved_3", "time": {"created": 1767623400000}, "text": "Sample prompt", "type": "user"}
+      ],
+      "cursor": {}
+    }
+  },
+  "synthetic": {
+    "first": {
+      "data": [],
+      "cursor": {}
+    }
+  },
+  "idle": {
+    "first": {
+      "data": [
+        {"id": "msg_moved_2", "time": {"created": 1767622200000}, "type": "idle", "outcome": "succeeded"},
+        {"id": "msg_moved_4", "time": {"created": 1767624000000}, "type": "idle", "outcome": "succeeded"}
+      ],
+      "cursor": {}
+    }
+  }
+}

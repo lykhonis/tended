@@ -1,0 +1,31 @@
+{
+  "user": {
+    "first": {
+      "data": [
+        {"id": "msg_plain_1", "time": {"created": 1767603600000}, "text": "Sample prompt", "type": "user"},
+        {"id": "msg_plain_3", "time": {"created": 1767604800000}, "text": "Sample prompt", "type": "user"},
+        {"id": "msg_plain_4", "time": {"created": 1767605100000}, "text": "Sample prompt", "type": "user"},
+        {"id": "msg_plain_7", "time": {"created": 1767607320000}, "text": "Sample prompt", "type": "user"}
+      ],
+      "cursor": {}
+    }
+  },
+  "synthetic": {
+    "first": {
+      "data": [
+        {"id": "msg_plain_6", "time": {"created": 1767607200000}, "text": "Sample note", "type": "synthetic"}
+      ],
+      "cursor": {}
+    }
+  },
+  "idle": {
+    "first": {
+      "data": [
+        {"id": "msg_plain_2", "time": {"created": 1767604200000}, "type": "idle", "outcome": "succeeded"},
+        {"id": "msg_plain_5", "time": {"created": 1767606000000}, "type": "idle", "outcome": "interrupted"},
+        {"id": "msg_plain_8", "time": {"created": 1767607800000}, "type": "idle", "outcome": "succeeded"}
+      ],
+      "cursor": {}
+    }
+  }
+}
