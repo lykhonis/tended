@@ -29,6 +29,31 @@ enum Look {
     static let lowHeight: CGFloat = 12
   }
 
+  enum Session {
+    static let width: CGFloat = Popover.width - 2 * Popover.padding
+    static let closedRow: CGFloat = 58
+    static let padding: CGFloat = 7
+    static let gap: CGFloat = 8
+    static let textGap: CGFloat = 1
+    static let sign: CGFloat = 13
+    static let smallSign: CGFloat = 9
+    static let signGap: CGFloat = 2
+    static let signWidth: CGFloat = 3 * Ribbon.bar + 2 * signGap
+    static let signInset: CGFloat = 2
+    static let lowBarPart: CGFloat = 0.4
+    static let textIndent: CGFloat = signWidth + gap
+    static let stroke: CGFloat = 6
+    static let strokeWithoutWork: CGFloat = 2
+    static let strokeGap: CGFloat = 6
+    static let rail: CGFloat = 1
+    static let fade: CGFloat = 32
+    static let line: CGFloat = 20
+    static let linesPadding: CGFloat = 4
+    static let chevronOffset: CGFloat = 13
+    static let cornerRadius: CGFloat = 8
+    static let markOverhang: CGFloat = 15
+  }
+
   enum Settings {
     static let width: CGFloat = 480
     static let height: CGFloat = 260

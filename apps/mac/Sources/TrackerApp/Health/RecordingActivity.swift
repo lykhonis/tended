@@ -11,13 +11,15 @@ public final class RecordingActivity: Sendable {
     /// The part that reads the spool, or the one that watches the presence, has ended. It does not start again before
     /// the app does.
     case reader, monitor
+    case sessions
 
     /// Whether something that is observed is lost or waits while this fails.
     fileprivate var losesSomething: Bool {
       switch self {
       case .spool(.listing), .spool(.reading), .reader, .monitor: true
       case .presence(.storage), .presence(.runningTime), .presence(.wakeTime): true
-      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status), .config: false
+      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status), .config, .sessions:
+        false
       }
     }
   }
@@ -50,7 +52,7 @@ public final class RecordingActivity: Sendable {
 
   public func report(_ work: ConfigSideWork, _ outcome: Result<Void, any Error>) { report(.config(work), outcome) }
 
-  private func report(_ source: Source, _ outcome: Result<Void, any Error>) {
+  func report(_ source: Source, _ outcome: Result<Void, any Error>) {
     switch outcome {
     case .failure(let error): failed(error, source)
     case .success: works(source)
@@ -65,7 +67,7 @@ public final class RecordingActivity: Sendable {
   /// The part ended although nobody stopped it.
   func ended(_ source: Source) { set(Explanation(text: Self.text(source)), source) }
 
-  private static func text(_ source: Source) -> String {
+  static func text(_ source: Source) -> String {
     switch source {
     case .spool(.positions), .spool(.cleaning): "opencode activity that is already stored could not be cleaned up."
     case .spool(.listingAside): "opencode activity that waits for a newer version of the app could not be read."
@@ -76,6 +78,7 @@ public final class RecordingActivity: Sendable {
     case .monitor: "Your presence is no longer stored. Quit and open the app again."
     case .presence(.runningTime): "The running time of the app could not be stored."
     case .presence(.wakeTime): "The time your Mac woke could not be read."
+    case .sessions: "The sessions of today could not be read."
     case .config(.status): "The status file of the configuration could not be written."
     case .config(.schema), .config(.guide): "A file beside the configuration file could not be written."
     case .config(.keptHash): "The state of the configuration file could not be stored."
