@@ -2,16 +2,20 @@ import AppKit
 import Synchronization
 import Testing
 import TrackerCore
+import TrackerStore
 
 @testable import TrackerApp
 
 @MainActor @Suite struct AppModelTests {
   private let bench = HealthBench()
   private let steps = SharedValue<[String]>([])
+  /// The part that ends by itself, without an error.
+  private let ending = SharedValue<String?>(nil)
 
   private func part(_ name: String, failing error: SampleError? = nil) -> @Sendable () async throws -> Void {
-    { [steps] in
+    { [steps, ending] in
       steps.update { $0.append("\(name) runs") }
+      if ending.value == name { return }
       if let error { throw error }
       while !Task.isCancelled { try? await Task.sleep(for: .seconds(600)) }
       // Something the part still has to do after it was cancelled.
@@ -25,6 +29,7 @@ import TrackerCore
   ) -> AppModel {
     let services = AppServices(
       store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
+      opencodeProcess: { 100 },
       activity: bench.activity, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
     let now: @Sendable () -> Int64 = { [now = bench.now] in now.value }
     return AppModel(
@@ -109,6 +114,22 @@ import TrackerCore
     await model.stop()
   }
 
+  @Test func aDatabaseOfALaterVersionAsksForAnUpdateOfTheApp() async {
+    let model = model { throw NewerDatabaseError() }
+    await model.start()
+    #expect(model.overview.problem == Overview.Problem(text: "Update the app", action: .details))
+    guard case .failed(let summary) = model.phase else {
+      Issue.record("the start did not fail")
+      return
+    }
+    #expect(
+      summary.detail
+        == Explanation(
+          text: "A newer version of the app has changed the records. Nothing is recorded until this one is updated."))
+    #expect(steps.value.isEmpty)
+    await model.stop()
+  }
+
   @Test func aPartThatEndsWithAnErrorIsShownAndTheOtherGoesOn() async {
     let model = model(reader: SampleError("cannot watch"))
     await model.start()
@@ -119,16 +140,47 @@ import TrackerCore
     #expect(steps.value.contains("monitor stopped"))
   }
 
+  @Test(arguments: ["reader", "monitor"])
+  func aPartThatEndsByItselfIsShown(part: String) async {
+    ending.value = part
+    let model = model()
+    await model.start()
+    // The menu bar warns already while the first check runs, and a problem is told only after it.
+    await until { model.overview.problem != nil }
+    #expect(model.menuBarIndicator == .notRecording)
+    #expect(model.overview.problem?.text.hasSuffix("Quit and open the app again.") == true)
+    await model.stop()
+    #expect(bench.activity.failures.count == 1)
+  }
+
+  /// macOS keeps the pane alive behind the one that is shown, and tells it that the window came to the front.
+  @Test func whatIsMissingIsSeenOnlyWhileItsPaneIsShown() async {
+    let model = model()
+    await model.start()
+    await until { model.overview.indicator == .recording }
+    bench.store.health.withLock { $0 = .success(.sample(dropped: [.writeFailed: 3])) }
+    await model.refresh()
+    #expect(model.overview.problem?.action == .review)
+    model.settings.pane = .general
+    await model.recordingPaneSeen()
+    #expect(model.overview.problem?.action == .review)
+    model.settings.pane = .recording
+    await model.recordingPaneSeen()
+    #expect(model.overview.problem == nil)
+    await model.stop()
+  }
+
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {
-    let all: [RecordingIndicator] = [.checking, .recording, .notRecording]
+    let all: [RecordingIndicator] = [.checking, .recording, .ready, .notRecording]
     #expect(Set(all.map(\.symbol)).count == all.count)
     #expect(Set(all.map(\.label)).count == all.count)
+    #expect(Set(all.map(RecordingSign.bars)).count == all.count)
     for indicator in all {
       #expect(NSImage(systemSymbolName: indicator.symbol, accessibilityDescription: nil) != nil)
     }
   }
 
-  @Test func anyStateButRecordingShowsAsNotRecording() async {
+  @Test func anyFaultShowsAsNotRecording() async {
     for state in [PluginHealth.notInstalled, .notLoaded, .loadFailed(message: "no such export")] {
       let bench = HealthBench(state: state)
       await bench.model.check()

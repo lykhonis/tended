@@ -21,6 +21,8 @@ struct Overview: Equatable {
   struct Problem: Equatable {
     let text: String
     let action: Action
+    /// Why this build may not do it.
+    var refusal: String?
   }
 
   let indicator: RecordingIndicator

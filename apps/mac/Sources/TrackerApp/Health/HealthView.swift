@@ -1,9 +1,10 @@
 import SwiftUI
-import TrackerSetup
 
 /// Whether recording works and the one thing to do about it, as a section of a form.
 struct HealthView: View {
   let model: HealthModel
+  /// Called when the owner may look at it. A task of the view would end when the window closes.
+  let look: () -> Void
   @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
@@ -17,28 +18,20 @@ struct HealthView: View {
         HealthAction(model: model)
       }
       if let detail = model.summary?.detail { ExplanationView(explanation: detail) }
+      if let refusal = model.pluginChangeRefusal { ExplanationView(explanation: Explanation(text: refusal)) }
       if let missing = model.missingEvents {
         DisclosureGroup(missing.sentence) {
-          ForEach(missing.reasons) { reason in
-            LabeledContent(reason.label) { Text(reason.count).monospacedDigit() }
-          }
+          ForEach(missing.reasons, id: \.self) { Text($0) }
         }
       }
       ForEach(model.banners) { BannerView(banner: $0, dismiss: model.dismissNotice) }
     }
-    // A task of the view would end when the window closes.
     .onAppear { look() }
     // The owner may come back from solving it elsewhere.
     .onChange(of: appearsActive) { if appearsActive { look() } }
     .sheet(isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.cancelInstall() } })) {
       if let confirmation = model.confirmation { InstallPlanView(model: model, confirmation: confirmation) }
     }
-  }
-
-  /// Whoever sees this pane has seen what is missing.
-  private func look() {
-    Task { await model.review() }
-    Task { await model.check() }
   }
 }
 
@@ -94,9 +87,8 @@ private struct HealthAction: View {
           }
       }
     }
-    .disabled(!model.isPluginChangeEnabled || model.isChangingPlugin)
-    .help(model.isPluginChangeEnabled ? "" : Explanation.of(InstallError.outsideSandbox).text)
-    if model.status == .unknown {
+    .disabled(model.pluginChangeRefusal != nil || model.isChangingPlugin)
+    if model.canCheckAgain {
       Button("Check again") { Task { await model.check() } }
         .disabled(model.isBusy)
     }

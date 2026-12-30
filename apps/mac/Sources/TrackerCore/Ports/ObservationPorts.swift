@@ -54,12 +54,13 @@ public struct IngestHealth: Sendable, Equatable {
   public let issues: [IngestIssueReason: Int]
   /// How many lines the plugin could not record, for every reason, with zero when there is none.
   public let droppedLines: [DropReason: Int]
-  public let lastObservationAt: Int64?
+  /// The time of the last observation whose kind means activity.
+  public let lastActivityAt: Int64?
 
-  public init(issues: [IngestIssueReason: Int], droppedLines: [DropReason: Int], lastObservationAt: Int64?) {
+  public init(issues: [IngestIssueReason: Int], droppedLines: [DropReason: Int], lastActivityAt: Int64?) {
     self.issues = issues
     self.droppedLines = droppedLines
-    self.lastObservationAt = lastObservationAt
+    self.lastActivityAt = lastActivityAt
   }
 }
 

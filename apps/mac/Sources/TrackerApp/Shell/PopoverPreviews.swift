@@ -26,8 +26,10 @@
         if let failure { throw failure }
         return AppServices(
           store: PreviewStore(), installer: installer,
-          spoolStatus: { SpoolStatus(folder: .ok, liveServerWriters: 1) }, activity: RecordingActivity(),
-          readSpool: {}, watchPresence: {})
+          spoolStatus: { SpoolStatus(folder: .ok, liveServerWriters: 1) }, opencodeProcess: { 1 },
+          activity: RecordingActivity(),
+          readSpool: { try await Task.sleep(for: .seconds(3600)) },
+          watchPresence: { try await Task.sleep(for: .seconds(3600)) })
       }
       model.settings.pane = pane
       return model

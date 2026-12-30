@@ -28,6 +28,19 @@ public enum ObservationKind: String, Sendable, CaseIterable {
 }
 
 extension ObservationKind {
+  /// Whether the owner or an agent did something. The others say what is there, or that something records.
+  public var meansActivity: Bool {
+    switch self {
+    case .promptSent, .runStarted, .runAlive, .runEnded, .responseFinished, .ownerAsked, .ownerAnswered, .resultViewed,
+      .viewAlive, .inputMinute:
+      true
+    case .sessionSeen, .sessionRemoved, .viewChanged, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed,
+      .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded,
+      .pauseStarted, .pauseEnded:
+      false
+    }
+  }
+
   var sources: Set<ObservationSource> {
     switch self {
     case .sessionSeen, .promptSent, .runStarted, .runAlive, .runEnded: [.server, .historyImport]

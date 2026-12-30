@@ -60,11 +60,13 @@ public struct ObservationStore: ObservationStoring {
         droppedLines[reason, default: 0] += count
       }
 
+      let activity = ObservationKind.allCases.filter(\.meansActivity).map(\.rawValue)
       return IngestHealth(
         issues: Dictionary(
           uniqueKeysWithValues: IngestIssueReason.allCases.map { ($0, counts[$0.rawValue, default: 0]) }),
         droppedLines: droppedLines,
-        lastObservationAt: try Int64.fetchOne(db, sql: "SELECT MAX(at) FROM observation"))
+        lastActivityAt: try Int64.fetchOne(
+          db, Table("observation").filter(activity.contains(Column("kind"))).select(max(Column("at")))))
     }
   }
 

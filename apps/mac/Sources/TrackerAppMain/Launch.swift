@@ -60,19 +60,23 @@ struct Launch: Sendable {
     let activity = RecordingActivity()
 
     let reader = SpoolReader(
-      files: SystemSpoolFiles(folder: paths.spool), store: store, watcher: FolderWatcher(folder: paths.spool),
+      files: SystemSpoolFiles(folder: paths.spool, asideFolder: paths.unreadSpool), store: store,
+      watcher: FolderWatcher(folder: paths.spool),
       processExists: ProcessCheck.exists, now: Self.now, untilRetry: { try await Task.sleep(for: .seconds(60)) },
       onStored: activity.stored, report: activity.report)
     let monitor = PresenceMonitor(
       system: SystemPresence(now: Self.now), store: store, runs: RunStore(database: database), now: Self.now,
       report: activity.report)
+    let opencode = OpencodeCommand(
+      environment: environment, loginShell: LoginShell.ofCurrentUser(), processExists: ProcessCheck.exists)
     let installer = PluginInstaller(
-      opencode: OpencodeCommand(environment: environment, loginShell: LoginShell.ofCurrentUser()),
-      files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin, environment: environment,
+      opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin,
+      environment: environment,
       wait: { try await Task.sleep(for: $0) })
 
     return AppServices(
-      store: store, installer: installer, spoolStatus: { reader.status() }, activity: activity,
+      store: store, installer: installer, spoolStatus: { reader.status() },
+      opencodeProcess: { try await opencode.serviceProcess() }, activity: activity,
       readSpool: { try await reader.run() }, watchPresence: { try await monitor.run() })
   }
 }

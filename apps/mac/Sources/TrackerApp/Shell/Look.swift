@@ -61,6 +61,7 @@ enum Look {
   enum Symbol {
     static let checking = "clock"
     static let recording = "clock.fill"
+    static let ready = "clock.badge.checkmark"
     static let notRecording = "clock.badge.exclamationmark"
     static let general = "gearshape"
     static let recordingPane = "record.circle"

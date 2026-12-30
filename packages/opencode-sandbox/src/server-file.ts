@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export interface Server {
@@ -15,6 +15,13 @@ const serverFile = (folder: string): string => join(folder, "server");
 
 export function writeServerFile(folder: string, { url, password }: Server): void {
   writeFileSync(serverFile(folder), `${url}\n${password}\n`);
+}
+
+/** Where opencode registers its background service, so a program that looks for the service finds this server. */
+export function registerServer(folder: string, { url, password }: Server, pid: number | undefined): void {
+  const state = join(folder, "state", "opencode");
+  mkdirSync(state, { recursive: true });
+  writeFileSync(join(state, "service.json"), `${JSON.stringify({ url, pid, password })}\n`, { mode: 0o600 });
 }
 
 export function readServerFile(folder: string): ServerFile {

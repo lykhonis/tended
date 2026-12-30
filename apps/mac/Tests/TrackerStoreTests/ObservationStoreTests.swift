@@ -156,7 +156,7 @@ import TrackerStore
     let expected = IngestHealth(
       issues: [.damaged: 0, .notJSON: 0, .unsupportedVersion: 0, .unknownKind: 0, .wrongShape: 0, .oversized: 0],
       droppedLines: [.writeFailed: 0, .sizeLimit: 0, .oversized: 0, .unexpectedEvent: 0, .callFailed: 0],
-      lastObservationAt: nil)
+      lastActivityAt: nil)
     #expect(try store.ingestHealth() == expected)
   }
 
@@ -170,13 +170,21 @@ import TrackerStore
         Samples.dropped("dropped-\(index)-2", count: 100, reason: reason),
       ]
     }
-    let latest = [Samples.run("late", at: 9000), Samples.run("early", at: 10)]
+    let woke = Observation(id: "woke", source: .presence, at: 9500, sessionID: nil, data: .systemWoke)
+    let latest = [Samples.run("late", at: 9000), Samples.run("early", at: 10), woke]
     _ = try store.store(Samples.batch(dropped + latest, issues: issues))
     let expected = IngestHealth(
       issues: [.damaged: 1, .notJSON: 2, .unsupportedVersion: 3, .unknownKind: 4, .wrongShape: 5, .oversized: 6],
       droppedLines: [.writeFailed: 101, .sizeLimit: 102, .oversized: 103, .unexpectedEvent: 104, .callFailed: 105],
-      lastObservationAt: 9000)
+      lastActivityAt: 9000)
     #expect(try store.ingestHealth() == expected)
+  }
+
+  @Test func whatTheAppRecordsAboutItselfIsNoActivity() throws {
+    let samples = try Samples.everyKind().filter { !$0.data.kind.meansActivity }
+    #expect(!samples.isEmpty)
+    _ = try store.insert(samples, receivedAt: Samples.receivedAt)
+    #expect(try store.ingestHealth().lastActivityAt == nil)
   }
 
   private func expectEmpty() throws {

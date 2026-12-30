@@ -17,7 +17,8 @@ import TrackerCore
 
   @Test func eachSpoolFailureGoesOnlyWithItsOwnSuccess() {
     let works: [SpoolWork] = [
-      .listing, .positions, .reading("one"), .reading("two"), .cleaning("one"), .cleaning("two"), .status,
+      .listing, .listingAside, .positions, .reading("one"), .reading("two"), .cleaning("one"), .cleaning("two"),
+      .status,
     ]
     for work in works { activity.report(work, .failure(SampleError("\(work)"))) }
     for (index, work) in works.enumerated() {
@@ -45,6 +46,21 @@ import TrackerCore
     #expect(activity.failures.map(\.technical) == ["no sign of life"])
   }
 
+  @Test func aPartThatNoLongerRunsAsksForANewStartOfTheApp() {
+    for source in [RecordingActivity.Source.reader, .monitor] {
+      let activity = RecordingActivity()
+      activity.failed(SampleError("cannot watch"), source)
+      #expect(activity.failures.map(\.technical) == ["cannot watch"])
+      #expect(activity.failures.allSatisfy { $0.text.hasSuffix("Quit and open the app again.") })
+      activity.ended(source)
+      #expect(activity.failures.map(\.technical) == [nil])
+      #expect(activity.failures.allSatisfy { $0.text.hasSuffix("Quit and open the app again.") })
+      #expect(!activity.isStoring)
+    }
+    activity.failed(SampleError("database is locked"), .spool(.reading("one")))
+    #expect(activity.failures.allSatisfy { !$0.text.contains("Quit") })
+  }
+
   @Test func aFailureShowsInABannerAndGoesAgain() async {
     let bench = HealthBench()
     await bench.model.check()
@@ -63,7 +79,8 @@ import TrackerCore
     (RecordingActivity.Source.presence(.storage), RecordingIndicator.notRecording),
     (.presence(.runningTime), .notRecording), (.presence(.wakeTime), .notRecording),
     (.spool(.listing), .notRecording), (.spool(.reading("one.jsonl")), .notRecording),
-    (.spool(.positions), .recording), (.spool(.cleaning("one.jsonl")), .recording), (.spool(.status), .recording),
+    (.spool(.positions), .recording), (.spool(.listingAside), .recording), (.spool(.cleaning("one.jsonl")), .recording),
+    (.spool(.status), .recording),
     (.reader, .notRecording), (.monitor, .notRecording), (.presence(.pauses), .recording),
   ])
   func whatIsNotStoredShowsInTheMenuBar(source: RecordingActivity.Source, indicator: RecordingIndicator) async {

@@ -5,7 +5,7 @@ import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { writeServerFile } from "./server-file.ts";
+import { registerServer, writeServerFile } from "./server-file.ts";
 
 const startMilliseconds = 30_000;
 const pollMilliseconds = 200;
@@ -32,7 +32,8 @@ export async function startServer(folder: string, launch: Launch): Promise<void>
   const opencode = join(folder, "bin", "opencode");
   const log = join(folder, "server.log");
   const port = await freePort();
-  writeServerFile(folder, { url: `http://127.0.0.1:${port}`, password: randomBytes(24).toString("hex") });
+  const address = { url: `http://127.0.0.1:${port}`, password: randomBytes(24).toString("hex") };
+  writeServerFile(folder, address);
 
   const output = openSync(log, "w");
   const server = launch(opencode, ["serve", "--hostname", "127.0.0.1", "--port", String(port)], {
@@ -53,7 +54,7 @@ export async function startServer(folder: string, launch: Launch): Promise<void>
       timeout: Math.ceil(deadline - performance.now()),
       killSignal: "SIGKILL",
     });
-    if ((await exitOf(request)) === 0) return;
+    if ((await exitOf(request)) === 0) return registerServer(folder, address, server.pid);
     if (!ended) await sleep(pollMilliseconds);
   }
   process.stderr.write(readFileSync(log));

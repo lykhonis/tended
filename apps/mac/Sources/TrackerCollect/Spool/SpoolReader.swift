@@ -2,7 +2,9 @@ import Foundation
 import TrackerCore
 
 /// Moves the lines of the spool files into the store and deletes a file when all of it is stored and its writer can
-/// add nothing more. The store holds the position in every file, so reading can stop anywhere and start again.
+/// add nothing more. A file with a line that only a later version of the app can read is put aside instead, and each start
+/// of the app reads it again from its beginning. The store holds the position in every file, so reading can stop anywhere
+/// and start again.
 public actor SpoolReader {
   /// The most of a file that is held in memory. It is longer than the longest line, so a piece without a newline is a
   /// part of an oversized line.
@@ -18,6 +20,11 @@ public actor SpoolReader {
   private let untilRetry: @Sendable () async throws -> Void
   private let onStored: @Sendable () -> Void
   private let report: @Sendable (SpoolWork, Result<Void, any Error>) -> Void
+
+  /// The files of which this run of the app has read again what an earlier one had read.
+  private var readAgain: Set<String> = []
+  /// The files with a line for a later version of the app.
+  private var hasLaterLine: Set<String> = []
 
   /// What failed last time, for the retry.
   private var failing: Set<SpoolWork> = []
@@ -108,8 +115,12 @@ public actor SpoolReader {
   }
 
   private func readAll() {
-    guard let found = attempt(.listing, files.list) else { return }
-    forgetFiles(except: Set(found.map(\.name.text)))
+    guard let inSpool = attempt(.listing, files.list) else { return }
+    // Listed last, so a file that is put aside in between is found twice and not missed.
+    let aside = attempt(.listingAside, files.listAside)
+    let found = inSpool + (aside ?? [])
+    // Without that list, a file put aside would look gone.
+    if aside != nil { forgetFiles(except: Set(found.map(\.name.text))) }
     let latest = latestStarts(found)
     for file in found.sorted(by: { $0.name.text < $1.name.text }) where !Task.isCancelled { read(file, latest) }
   }
@@ -119,7 +130,7 @@ public actor SpoolReader {
     let known = (attempt(.positions, store.spoolFiles) ?? []).union(failing.compactMap(\.file))
     for file in known.subtracting(found) where !Task.isCancelled {
       succeeded(.reading(file))
-      attempt(.cleaning(file)) { try store.forgetSpoolFile(file) }
+      attempt(.cleaning(file)) { try forget(file) }
     }
   }
 
@@ -130,19 +141,48 @@ public actor SpoolReader {
     guard let end = attempt(.reading(name), { try storeLines(file, isAbandoned) }), !Task.isCancelled else { return }
     attempt(.cleaning(name)) {
       guard try isAbandoned || lastLine(file, end: end) == .closed else { return }
-      if try files.delete(file, ifSizeIs: end) { try store.forgetSpoolFile(name) }
+      if hasLaterLine.contains(name) {
+        _ = try files.putAside(file, ifSizeIs: end)
+      } else if try files.delete(file, ifSizeIs: end) {
+        try forget(name)
+      }
     }
+  }
+
+  private func forget(_ file: String) throws {
+    try store.forgetSpoolFile(file)
+    readAgain.remove(file)
+    hasLaterLine.remove(file)
   }
 
   /// Returns the position up to which the file is stored.
   private func storeLines(_ file: SpoolFile, _ isAbandoned: Bool) throws -> Int64 {
-    var position = try store.spoolPosition(file: file.name.text) ?? 0
-    while !Task.isCancelled,
+    let start = try store.spoolPosition(file: file.name.text) ?? 0
+    if !readAgain.contains(file.name.text) {
+      // An observation that is stored already is left out.
+      let end = try eachBatch(of: file, from: 0, to: start, isAbandoned) { batch in
+        if try store.insert(batch.observations, receivedAt: batch.receivedAt) > 0 { onStored() }
+      }
+      // It ends earlier when the file is no longer where it was listed.
+      if end >= start { readAgain.insert(file.name.text) }
+    }
+    return try eachBatch(of: file, from: start, to: .max, isAbandoned) { batch in
+      _ = try store.store(batch)
+      onStored()
+    }
+  }
+
+  /// Gives the batches that start before `end`, and returns where the last one ended.
+  private func eachBatch(
+    of file: SpoolFile, from start: Int64, to end: Int64, _ isAbandoned: Bool, take: (SpoolBatch) throws -> Void
+  ) throws -> Int64 {
+    var position = start
+    while !Task.isCancelled, position < end,
       let batch = try autoreleasepool(invoking: { try nextBatch(file, from: position, isAbandoned) })
     {
-      _ = try store.store(batch)
+      if batch.issues.contains(where: \.reason.canBeReadLater) { hasLaterLine.insert(file.name.text) }
+      try take(batch)
       position = batch.position
-      onStored()
     }
     return position
   }
@@ -153,8 +193,9 @@ public actor SpoolReader {
     Dictionary(found.map { ($0.name.writer, $0.name.startedAt) }, uniquingKeysWith: max)
   }
 
+  /// Whoever has the process number of a file that was put aside is not its writer.
   private nonisolated func isAbandoned(_ file: SpoolFile, _ latest: [String: Int64]) -> Bool {
-    latest[file.name.writer, default: 0] > file.name.startedAt || !processExists(file.name.processID)
+    file.isAside || latest[file.name.writer, default: 0] > file.name.startedAt || !processExists(file.name.processID)
   }
 
   private enum LastLine {

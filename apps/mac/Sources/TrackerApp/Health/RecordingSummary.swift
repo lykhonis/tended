@@ -1,5 +1,6 @@
 import TrackerCore
 import TrackerSetup
+import TrackerStore
 
 /// What installing would do in the current state.
 enum PluginAction: Sendable, Equatable {
@@ -24,10 +25,15 @@ struct RecordingSummary: Equatable {
   var detail: Explanation?
   var action: PluginAction?
   var canRemove = false
+  /// Whether the owner may have solved it in opencode, which the app does not notice by itself.
+  var canCheckAgain = false
 
   static func of(_ state: RecordingState, paths: AppPaths, foreignFolder: String?) -> RecordingSummary {
     switch state {
     case .recording: RecordingSummary(title: "Recording", canRemove: true)
+    case .ready:
+      RecordingSummary(
+        title: "Ready", detail: Explanation(text: "Recording starts with the next opencode session."), canRemove: true)
     case .plugin(let health): of(health, foreignFolder: foreignFolder)
     case .spoolFolder(.notWritable):
       RecordingSummary(
@@ -42,6 +48,18 @@ struct RecordingSummary: Equatable {
         title: "Plugin not writing",
         detail: Explanation(text: "opencode has loaded the plugin, but it records nothing."), canRemove: true)
     }
+  }
+
+  /// The records could not be opened, so nothing is recorded.
+  static func ofOpening(_ error: any Error) -> RecordingSummary {
+    if error is NewerDatabaseError {
+      return RecordingSummary(
+        title: "Update the app",
+        detail: Explanation(
+          text: "A newer version of the app has changed the records. Nothing is recorded until this one is updated."))
+    }
+    return RecordingSummary(
+      title: "The records could not be opened", detail: .of(error, otherwise: "Quit and open the app again."))
   }
 
   private static func of(_ health: PluginHealth, foreignFolder: String?) -> RecordingSummary {
@@ -62,10 +80,11 @@ struct RecordingSummary: Equatable {
       RecordingSummary(
         title: "Plugin outdated", detail: Explanation(text: "Update the plugin to match this app."),
         action: .update, canRemove: true)
-    case .installed, .notLoaded:
+    case .installed, .notAsked, .loading, .notLoaded:
       RecordingSummary(
         title: "Plugin not loaded",
-        detail: Explanation(text: "The plugin is installed, but opencode does not use it."), canRemove: true)
+        detail: Explanation(text: "Type /reload in opencode, then check again."),
+        canRemove: true, canCheckAgain: true)
     case .loadFailed(let message):
       RecordingSummary(
         title: "Plugin failed to load",

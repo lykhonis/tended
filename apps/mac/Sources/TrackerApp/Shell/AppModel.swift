@@ -11,19 +11,23 @@ public struct AppServices: Sendable {
   let store: any ObservationStoring
   let installer: any PluginInstalling
   let spoolStatus: @Sendable () -> SpoolStatus
+  let opencodeProcess: @Sendable () async throws -> Int32?
   let activity: RecordingActivity
   let readSpool: @Sendable () async throws -> Void
   let watchPresence: @Sendable () async throws -> Void
 
-  /// `readSpool` and `watchPresence` run until their task is cancelled.
+  /// `opencodeProcess` gives the process of the opencode in the background, and is asked twice a minute, so it must cost
+  /// little. `readSpool` and `watchPresence` run until their task is cancelled.
   public init(
     store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
-    activity: RecordingActivity, readSpool: @escaping @Sendable () async throws -> Void,
+    opencodeProcess: @escaping @Sendable () async throws -> Int32?, activity: RecordingActivity,
+    readSpool: @escaping @Sendable () async throws -> Void,
     watchPresence: @escaping @Sendable () async throws -> Void
   ) {
     self.store = store
     self.installer = installer
     self.spoolStatus = spoolStatus
+    self.opencodeProcess = opencodeProcess
     self.activity = activity
     self.readSpool = readSpool
     self.watchPresence = watchPresence
@@ -110,6 +114,14 @@ public final class AppModel {
     }
   }
 
+  /// The Recording pane appeared, or its window came to the front. macOS tells this also to a pane behind the one that is
+  /// shown, whose content the owner does not see.
+  func recordingPaneSeen() async {
+    guard settings.pane == .recording else { return }
+    await health?.review()
+    await health?.check()
+  }
+
   private var health: HealthModel? {
     if case .running(let health) = phase { health } else { nil }
   }
@@ -134,14 +146,12 @@ public final class AppModel {
     do {
       services = try await Blocking.run(open)
     } catch {
-      phase = .failed(
-        RecordingSummary(
-          title: "The records could not be opened",
-          detail: .of(error, otherwise: "Quit and open the app again.")))
+      phase = .failed(.ofOpening(error))
       return
     }
     let health = HealthModel(
       store: services.store, installer: services.installer, spoolStatus: services.spoolStatus,
+      opencodeProcess: services.opencodeProcess, untilNextLook: { try await Task.sleep(for: .seconds(30)) },
       activity: services.activity, paths: paths, preferences: preferences,
       canChangePlugin: build.canChangePlugin, now: now)
     recording = [
@@ -160,6 +170,7 @@ public final class AppModel {
     Task {
       do {
         try await part()
+        if !Task.isCancelled { activity.ended(source) }
       } catch {
         activity.failed(error, source)
       }

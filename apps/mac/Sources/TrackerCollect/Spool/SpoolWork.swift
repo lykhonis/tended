@@ -2,6 +2,8 @@
 public enum SpoolWork: Hashable, Sendable {
   /// Listing the folder.
   case listing
+  /// Listing the files that were put aside.
+  case listingAside
   /// Reading which files the store holds a position for.
   case positions
   /// Storing all that is new in a file.
@@ -15,7 +17,7 @@ public enum SpoolWork: Hashable, Sendable {
   public var file: String? {
     switch self {
     case .reading(let file), .cleaning(let file): file
-    case .listing, .positions, .status: nil
+    case .listing, .listingAside, .positions, .status: nil
     }
   }
 }

@@ -26,8 +26,8 @@ struct ActivityRibbon: View {
 
   private func bar(_ index: Int) -> some View {
     RibbonBar(
-      color: indicator == .recording ? Palette.fern : .primary, amount: ribbon.bars[index],
-      isQuiet: indicator != .recording, width: Look.Ribbon.bar,
+      color: indicator.isHealthy ? Palette.fern : .primary, amount: ribbon.bars[index],
+      isQuiet: !indicator.isHealthy, width: Look.Ribbon.bar,
       height: index.isMultiple(of: Self.barsOfSixHours) ? Look.Ribbon.tallHeight : Look.Ribbon.height,
       marker: index == ribbon.current ? .visible : .hidden)
   }

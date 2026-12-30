@@ -12,6 +12,8 @@ struct Failure: Equatable {
 /// A spool folder and a database in a temporary folder of their own, removed with this value.
 final class SpoolBench: Sendable {
   let spool: String
+  /// Where files are put aside. It is not there at first.
+  let aside: String
   let store: ObservationStore
   let recorder: StoreRecorder
   private let root: URL
@@ -21,11 +23,12 @@ final class SpoolBench: Sendable {
   var failures: [Failure] { failed.withLock { $0 } }
   /// The works whose last report was a failure.
   var failing: Set<SpoolWork> { Set(reported.withLock { $0.filter { !$0.value }.keys }) }
-  var files: SystemSpoolFiles { SystemSpoolFiles(folder: spool) }
+  var files: SystemSpoolFiles { SystemSpoolFiles(folder: spool, asideFolder: aside) }
 
   init() throws {
     root = FileManager.default.temporaryDirectory.appending(path: "tracker-spool-\(UUID().uuidString)")
     spool = root.appending(path: "spool").path(percentEncoded: false)
+    aside = root.appending(path: "aside").path(percentEncoded: false)
     try FileManager.default.createDirectory(atPath: spool, withIntermediateDirectories: true)
     let database = root.appending(path: "tracker.sqlite").path(percentEncoded: false)
     store = ObservationStore(database: try TrackerDatabase(path: database))
@@ -52,6 +55,11 @@ final class SpoolBench: Sendable {
 
   func names() throws -> [String] {
     try FileManager.default.contentsOfDirectory(atPath: spool).sorted()
+  }
+
+  func asideNames() throws -> [String] {
+    guard FileManager.default.fileExists(atPath: aside) else { return [] }
+    return try FileManager.default.contentsOfDirectory(atPath: aside).sorted()
   }
 
   func allowWriting(_ allowed: Bool) throws {
@@ -176,6 +184,7 @@ final class FilesRecorder: SpoolFiles {
   private let files: SystemSpoolFiles
   private let beforeRead: @Sendable (SpoolFile) throws -> Void
   private let beforeDelete: @Sendable (SpoolFile) throws -> Void
+  private let beforeAside: @Sendable (SpoolFile) throws -> Void
   private let largest = Mutex(0)
 
   var folder: String { files.folder }
@@ -184,15 +193,18 @@ final class FilesRecorder: SpoolFiles {
   init(
     _ files: SystemSpoolFiles,
     beforeRead: @escaping @Sendable (SpoolFile) throws -> Void = { _ in },
-    beforeDelete: @escaping @Sendable (SpoolFile) throws -> Void = { _ in }
+    beforeDelete: @escaping @Sendable (SpoolFile) throws -> Void = { _ in },
+    beforeAside: @escaping @Sendable (SpoolFile) throws -> Void = { _ in }
   ) {
     self.files = files
     self.beforeRead = beforeRead
     self.beforeDelete = beforeDelete
+    self.beforeAside = beforeAside
   }
 
   func folderState() -> SpoolFolderState { files.folderState() }
   func list() throws -> [SpoolFile] { try files.list() }
+  func listAside() throws -> [SpoolFile] { try files.listAside() }
 
   func read(_ file: SpoolFile, from offset: Int64, count: Int) throws -> Data? {
     try beforeRead(file)
@@ -203,5 +215,10 @@ final class FilesRecorder: SpoolFiles {
   func delete(_ file: SpoolFile, ifSizeIs size: Int64) throws -> Bool {
     try beforeDelete(file)
     return try files.delete(file, ifSizeIs: size)
+  }
+
+  func putAside(_ file: SpoolFile, ifSizeIs size: Int64) throws -> Bool {
+    try beforeAside(file)
+    return try files.putAside(file, ifSizeIs: size)
   }
 }

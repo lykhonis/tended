@@ -20,6 +20,8 @@
       return health
     }
 
+    func folderProblem() async throws -> PluginHealth? { health.folderProblem }
+
     func folder() async throws -> String { "/Users/sample/.config/opencode/plugins/tended" }
 
     func plan() async throws -> InstallPlan {
@@ -92,7 +94,7 @@
     func ingestHealth() throws -> IngestHealth {
       IngestHealth(
         issues: hasProblems ? [.damaged: 2, .unknownKind: 1204] : [:],
-        droppedLines: hasProblems ? [.writeFailed: 31] : [:], lastObservationAt: day.inputMinutes.last)
+        droppedLines: hasProblems ? [.writeFailed: 31] : [:], lastActivityAt: day.inputMinutes.last)
     }
 
     func store(_ batch: SpoolBatch) throws -> Int { 0 }
@@ -116,7 +118,8 @@
       let activity = RecordingActivity()
       if let failure { activity.failed(failure, .presence(.storage)) }
       return HealthModel(
-        store: store, installer: installer, spoolStatus: { spool }, activity: activity,
+        store: store, installer: installer, spoolStatus: { spool }, opencodeProcess: { 1 },
+        untilNextLook: { try await Task.sleep(for: .seconds(3600)) }, activity: activity,
         paths: AppPaths(bundleName: "Tended", homeDirectory: "/Users/sample"),
         preferences: MemoryPreferences(), canChangePlugin: true, now: { PreviewDay.time(store.day.now) })
     }
@@ -127,7 +130,7 @@
     var prepare: (HealthModel) async -> Void = { _ in }
 
     var body: some View {
-      Form { HealthView(model: model) }
+      Form { HealthView(model: model, look: {}) }
         .formStyle(.grouped)
         .frame(width: Look.Settings.width, height: Look.Settings.height)
         .task {
@@ -161,6 +164,10 @@
       model: .preview(
         PreviewInstaller(health: .loadFailed(message: "SyntaxError: Unexpected end of file in src/index.ts")))
     )
+  }
+  #Preview("Ready") {
+    HealthPreview(
+      model: .preview(PreviewInstaller(health: .notAsked), spool: SpoolStatus(folder: .ok, liveServerWriters: 0)))
   }
   #Preview("Not writing") {
     HealthPreview(model: .preview(PreviewInstaller(), spool: SpoolStatus(folder: .ok, liveServerWriters: 0)))

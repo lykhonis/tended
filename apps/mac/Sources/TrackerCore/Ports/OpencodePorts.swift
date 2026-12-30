@@ -15,6 +15,10 @@ public struct CommandOutput: Sendable, Equatable {
 public enum OpencodeError: Error, Equatable {
   /// There is no `opencode` to run.
   case notFound
+  /// The command needs the background service of opencode, and none runs.
+  case notRunning
+  /// The background service has registered itself, and its registration cannot be read. It may run or not.
+  case unreadableRegistration(RegistrationFault)
   /// `opencode` did not end in time and was ended.
   case timedOut
   /// `opencode` printed something else than it was asked for.
@@ -23,9 +27,18 @@ public enum OpencodeError: Error, Equatable {
   case commandFailed(exitCode: Int32, stderr: String)
 }
 
+/// Why a registration cannot be read. It tells nothing of what is in the file, which holds a password.
+public enum RegistrationFault: Sendable, Equatable {
+  /// The system does not give the file.
+  case mayNotBeRead
+  case notInKnownForm
+}
+
 public protocol OpencodeRunning: Sendable {
   /// Runs `opencode` with these arguments as given, never through a shell, in the environment of the app. An exit code
-  /// other than 0 is part of the output, not an error.
+  /// other than 0 is part of the output, not an error. It never starts the background service of opencode, which would
+  /// keep the environment of the app for every terminal: without a running one, a command that needs it is not run and
+  /// this throws `notRunning`.
   func run(_ arguments: [String]) async throws -> CommandOutput
 
   /// The version number, such as `2.6.7`.

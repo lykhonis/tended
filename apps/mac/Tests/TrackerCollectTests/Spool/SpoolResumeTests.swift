@@ -37,7 +37,9 @@ import TrackerTestSupport
     try await whole.read(processExists: { _ in false })
     try await parts.read(processExists: { _ in false })
     #expect(try rows(parts) == rows(whole))
+    let left = whole.recorder.issues.contains(where: \.reason.canBeReadLater) ? [name] : []
     #expect(try whole.names().isEmpty && parts.names().isEmpty)
+    #expect(try whole.asideNames() == left && parts.asideNames() == left)
     #expect(whole.failures.isEmpty && parts.failures.isEmpty)
   }
 
