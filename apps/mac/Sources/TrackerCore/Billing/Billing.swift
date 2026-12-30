@@ -2,13 +2,16 @@ import Foundation
 
 public enum Billing {
   /// One line for each client, day and project on the clock, in that order. The day of a client is rounded once and
-  /// spread over its projects, so a project with very little time can have a line without hours.
+  /// spread over its projects, so a project with very little time can have a line without hours. No line has the title of
+  /// a session in `shared`.
   public static func lines(
-    clock: [ClockSegment], sessions: [SessionInfo], settings: SettingsHistory, terms: TermsHistory, zones: ZoneHistory
+    clock: [ClockSegment], sessions: [SessionInfo], shared: [SharedSession], settings: SettingsHistory,
+    terms: TermsHistory, zones: ZoneHistory
   ) -> [ReportLine] {
     var days = LocalDayLookup(zones: zones)
     var terms = TermsLookup(settings: settings, terms: terms)
     let titles = SessionTitles(sessions)
+    let sharedIDs = Set(shared.map(\.sessionID))
     let byDay = clock.inOrder().reduce(into: [LineKey: [ClockSegment]]()) { byDay, segment in
       let day = days.part(at: segment.range.start).day
       byDay[LineKey(day: day, clientID: segment.clientID, projectID: nil), default: []].append(segment)
@@ -23,10 +26,18 @@ public enum Billing {
         let shares = own.flatMap(\.projectShares).filter { $0.projectID == projectID }
         return ReportLine(
           LineKey(day: key.day, clientID: key.clientID, projectID: projectID), times, hours, place, terms,
-          sessionTitles: titles.titles(of: shares.flatMap(\.sessionIDs)), segments: own)
+          sessionTitles: titles.titles(of: shares.flatMap(\.sessionIDs), without: sharedIDs), segments: own)
       }
     }
     .sorted { $0.key < $1.key }
+  }
+
+  /// The top-level sessions with more than one client among the targets of their attention, runs and turns, and those of
+  /// their subagents, whether the time is billed or not. First seen first, then by identifier.
+  public static func sharedSessions(
+    attention: [AttentionSegment], agentRuns: [AgentRun], turns: [TurnTarget], sessions: [SessionInfo]
+  ) -> [SharedSession] {
+    SessionTitles(sessions).shared(attention: attention, agentRuns: agentRuns, turns: turns)
   }
 
   /// The lines that do not say the same in both, or are in one only, in the order of lines. The same figures from other

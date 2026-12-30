@@ -6,10 +6,12 @@ import TrackerTestSupport
 struct RandomBilling {
   private var attention: RandomAttention
   private var random: RandomConfigs<SeededGenerator>
+  private var naming: RandomConfigs<SeededGenerator>
 
   init(seed: UInt64) {
     attention = RandomAttention(seed: seed)
     random = RandomConfigs(generator: SeededGenerator(seed: seed &+ 1_000_000))
+    naming = RandomConfigs(generator: SeededGenerator(seed: seed &+ 2_000_000))
   }
 
   mutating func day() -> AttentionDay {
@@ -19,12 +21,40 @@ struct RandomBilling {
       version(number + 1, document(), from: start, undone: random.chance(10))
     }
     return AttentionDay(
-      observations: day.observations + longRuns(), appRuns: day.appRuns, corrections: day.corrections,
+      observations: (day.observations + longRuns()).flatMap { titled($0) }, appRuns: day.appRuns,
+      corrections: day.corrections,
       config: ConfigHistory(versions: versions), now: day.now)
   }
 
   mutating func shuffled(_ day: AttentionDay) -> AttentionDay { attention.shuffled(day) }
   mutating func range() -> TimeRange { attention.range() }
+
+  /// Every session has a title of its own.
+  static func title(of sessionID: String) -> String { "Title of \(sessionID)" }
+
+  /// Many are first seen without a title and get it later, some of them in a way that does not say when.
+  private mutating func titled(_ observation: Observation) -> [Observation] {
+    guard case .sessionSeen(let facts) = observation.data, let sessionID = observation.sessionID else {
+      return [observation]
+    }
+    let seen = { (id: String, at: Int64, title: String?, createdAt: Int64?) in
+      Observation(
+        id: id, source: observation.source, at: at, sessionID: sessionID,
+        data: .sessionSeen(
+          SessionFacts(
+            directory: facts.directory, projectID: facts.projectID, parentID: facts.parentID, title: title,
+            createdAt: createdAt)))
+    }
+    let title = Self.title(of: sessionID)
+    guard naming.chance(70) else { return [seen(observation.id, observation.at, title, nil)] }
+    let named = observation.at + Int64(naming.integer(0...300)) * RandomAttention.slot
+    let first = seen(observation.id, observation.at, nil, naming.chance(80) ? observation.at : nil)
+    if naming.chance(30) { return [first, seen("named-\(observation.id)", named, title, observation.at)] }
+    let name = Observation(
+      id: "named-\(observation.id)", source: observation.source, at: named, sessionID: sessionID,
+      data: .sessionSeen(SessionFacts(title: title)))
+    return [first, name]
+  }
 
   /// Runs of 20 to 60 minutes at the same time as others, some after midnight, so that several projects share it.
   private mutating func longRuns() -> [Observation] {

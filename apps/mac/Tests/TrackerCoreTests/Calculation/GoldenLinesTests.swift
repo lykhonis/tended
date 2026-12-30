@@ -19,7 +19,8 @@ import TrackerTestSupport
 /// - `session-range`, the turn given to B: present to 09:02 and a wait of 10 min, 12 min = 2 steps = 0.2 h. The agent has
 ///   1.7 - 0.2 = 1.5 h. 0.2 × 80 = 16 and 1.5 × 80 = 120 EUR.
 /// The next prompt at 11:00 is A's: present 2 min, a wait of 10, and the agent for the last 8 of its 20 min. The total of
-/// 20 min goes up to 30, attention of 12 up to 15, the agent has 15. 0.25 × 90 = 22.50 EUR each.
+/// 20 min goes up to 30, attention of 12 up to 15, the agent has 15. 0.25 × 90 = 22.50 EUR each. The one session worked
+/// for both clients, so its title is on no line.
 ///
 /// `across-midnight`: 6 January in Berlin, from 23:00 to 23:00 in UTC. Client A, 120 EUR, agent 45.50 EUR, merged, step 15
 /// nearest. A pin on the website from the evening before to 00:20 local time gives 20 min of attention, then a wait of 10
@@ -134,6 +135,14 @@ import TrackerTestSupport
     #expect(totals.map(\.clientID) == ["client-a", "client-b"])
     #expect(totals.map { $0.attentionHours + $0.agentHours } == [decimal("0.5"), decimal("1.7")])
     #expect(totals.map(\.amounts) == [[money("45")], [money(amount)]])
+  }
+
+  @Test(arguments: ["pinned", "time-range", "session-range"])
+  func theSessionOfASharedRepositoryIsListedWithBothClients(form: String) throws {
+    #expect(
+      try result("shared-repository-\(form)").sharedSessions == [
+        SharedSession(sessionID: "ses-shared", title: "Shared library", clientIDs: ["client-a", "client-b"])
+      ])
   }
 
   /// 1.25 + 1.75 = 3 h, of which 1 + 1 attention and 0.25 + 0.75 agent.

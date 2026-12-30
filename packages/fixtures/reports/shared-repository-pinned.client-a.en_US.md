@@ -14,9 +14,3 @@ Period: Jan 5, 2026 to Jan 5, 2026
 | Attention hours | 0.25 | EUR 22.50 |
 | Agent hours | 0.25 | EUR 22.50 |
 | Total amount | | EUR 45.00 |
-
-## Sessions
-
-### Jan 5, 2026
-
-- Shared library

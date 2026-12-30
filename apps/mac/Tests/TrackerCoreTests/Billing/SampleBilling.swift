@@ -57,17 +57,18 @@ struct SampleTime {
 
 enum SampleBilling {
   static func lines(
-    _ clock: [ClockSegment], _ terms: BillingTerms = .defaults, sessions: [SessionInfo] = []
+    _ clock: [ClockSegment], _ terms: BillingTerms = .defaults, sessions: [SessionInfo] = [],
+    shared: [SharedSession] = []
   ) -> [ReportLine] {
     let config = ConfigHistory(versions: [version(1, document([client("client-a", terms)]), from: "2026-01-01")])
-    return lines(clock, config, sessions: sessions)
+    return lines(clock, config, sessions: sessions, shared: shared)
   }
 
   static func lines(
-    _ clock: [ClockSegment], _ config: ConfigHistory, sessions: [SessionInfo] = []
+    _ clock: [ClockSegment], _ config: ConfigHistory, sessions: [SessionInfo] = [], shared: [SharedSession] = []
   ) -> [ReportLine] {
     Billing.lines(
-      clock: clock, sessions: sessions, settings: config.settings, terms: config.terms,
+      clock: clock, sessions: sessions, shared: shared, settings: config.settings, terms: config.terms,
       zones: ZoneHistory(changes: []))
   }
 

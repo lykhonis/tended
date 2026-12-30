@@ -92,7 +92,8 @@ public struct ReportLine: Sendable, Equatable, Codable {
   /// nil when the client has no rate.
   public let agentAmount: Money?
   public let rows: [ReportRow]
-  /// Of the top-level sessions behind the segments, first seen first, each once.
+  /// Of the top-level sessions behind the segments, first seen first, each once. A session that worked for more than one
+  /// client is left out.
   public let sessionTitles: [String]
   /// The segments this line was built from, each with its evidence.
   public let segments: [ClockSegment]

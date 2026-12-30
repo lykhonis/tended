@@ -163,6 +163,70 @@ import TrackerCore
     return attention.filter { $0.target == target }.compactMap(\.sessionID)
   }
 
+  /// Every client that a run, attention or a prompt in the range was for, by top-level session. With the first prompt
+  /// also the one the session was for until then, unless it was certainly new and unused.
+  private func clients(_ day: AttentionDay, in range: TimeRange) -> [String: Set<String>] {
+    let topLevelIDs = Dictionary(uniqueKeysWithValues: day.sessions.map { ($0.id, $0.topLevelID) })
+    let runs = day.runs.filter { $0.range.start < range.end && range.start < $0.range.end }
+      .map { ($0.sessionID, $0.target) }
+    let attention = day.attention(in: range).compactMap { segment in segment.sessionID.map { ($0, segment.target) } }
+    let prompts = day.observations.compactMap { observation -> (String, Target)? in
+      guard observation.data.kind == .promptSent, let id = observation.sessionID, topLevelIDs[id] == id,
+        range.start <= observation.at, observation.at < range.end, observation.at <= day.now
+      else { return nil }
+      return (id, day.targets.decision(sessionID: id, at: observation.at).target)
+    }
+    let before = day.sessions.compactMap { session -> (String, Target)? in
+      let prompts = day.observations.filter { $0.data.kind == .promptSent && $0.sessionID == session.id }
+      guard session.topLevelID == session.id, let first = prompts.map(\.at).min(), session.firstSeenAt < first,
+        range.start <= first, first < range.end, first <= day.now, !isNewAndUnused(session, at: first, day)
+      else { return nil }
+      return (session.id, day.targets.decision(sessionID: session.id, at: session.firstSeenAt).target)
+    }
+    return (runs + attention + prompts + before).reduce(into: [:]) { clients, use in
+      guard case .client(let clientID, _) = use.1 else { return }
+      clients[topLevelIDs[use.0] ?? use.0, default: []].insert(clientID)
+    }
+  }
+
+  /// These sessions are seen once or twice: all at once, or first without a title.
+  private func isNewAndUnused(_ session: SessionInfo, at prompt: Int64, _ day: AttentionDay) -> Bool {
+    let family = Set(day.sessions.filter { $0.topLevelID == session.id }.map(\.id))
+    let work: Set<ObservationKind> = [.runStarted, .runAlive, .runEnded, .responseFinished]
+    let isUsed = day.observations.contains {
+      $0.at < prompt && work.contains($0.data.kind) && family.contains($0.sessionID ?? "")
+    }
+    let seen = day.observations.compactMap { observation -> (at: Int64, facts: SessionFacts)? in
+      guard observation.sessionID == session.id, case .sessionSeen(let facts) = observation.data else { return nil }
+      return (observation.at, facts)
+    }
+    guard !isUsed, let named = seen.first(where: { $0.facts.title != nil }), named.at > prompt,
+      let unnamed = seen.first(where: { $0.facts.title == nil && $0.facts.createdAt != nil })
+    else { return !isUsed && seen.allSatisfy { $0.facts.title == nil } }
+    return named.facts.createdAt == nil || unnamed.at >= prompt
+  }
+
+  @Test(arguments: seeds)
+  func noLineHasTheTitleOfASessionOfTwoClients(seed: UInt64) {
+    var random = RandomBilling(seed: seed)
+    let day = random.day()
+    let topLevelIDs = Dictionary(uniqueKeysWithValues: day.sessions.map { ($0.id, $0.topLevelID) })
+    for range in [whole, random.range()] {
+      let result = result(day, range)
+      let shared = clients(day, in: range).filter { $0.value.count > 1 }
+      let listed = day.sessions.filter { shared[$0.id] != nil }.map {
+        SharedSession(sessionID: $0.id, title: $0.title, clientIDs: (shared[$0.id] ?? []).sorted())
+      }
+      #expect(result.sharedSessions == listed)
+      for line in result.lines {
+        let used = line.segments.flatMap(\.projectShares).filter { $0.projectID == line.projectID }
+          .flatMap(\.sessionIDs).compactMap { topLevelIDs[$0] }
+        let titles = Set(used).filter { shared[$0] == nil }.map(RandomBilling.title)
+        #expect(line.sessionTitles.sorted() == titles.sorted())
+      }
+    }
+  }
+
   @Test(arguments: seeds)
   func theOrderOfTheInputDoesNotMatter(seed: UInt64) {
     var random = RandomBilling(seed: seed)
@@ -195,6 +259,7 @@ import TrackerCore
       #expect(loaded.agentRuns == part.agentRuns)
       #expect(loaded.lines == part.lines)
       #expect(loaded.unassigned == part.unassigned)
+      #expect(loaded.sharedSessions == part.sharedSessions)
       #expect(loaded.sessions.map(\.id) == part.sessions.map(\.id))
     }
   }
