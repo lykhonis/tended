@@ -24,8 +24,8 @@ final class Journal: Sendable {
 
   private struct State {
     var versions: [Version] = []
-    /// The last version that changed a value since the service started.
-    var noticed: Int?
+    /// How many versions there were when the service started.
+    var versionsAtStart = 0
     var file: String?
     /// An edit of the owner that is in the file and that nobody has accepted, written over or found equal yet.
     var edit: String?
@@ -43,7 +43,6 @@ final class Journal: Sendable {
     var saved: [String] = []
 
     var inForce: String { versions.last { !$0.isUndone }?.text ?? emptyText }
-    var document: ConfigDocument { versions.last { !$0.isUndone }?.document ?? Config.empty }
     /// The number of the latest version that counts and has other values than the one before it.
     var latestChange: Int? {
       let counted = versions.indices.filter { !versions[$0].isUndone }
@@ -52,10 +51,6 @@ final class Journal: Sendable {
     }
     var isWriteOpen: Bool { !versions.isEmpty && agreed != sha(inForce) }
 
-    mutating func append(_ version: Version) {
-      if version.document != document { noticed = versions.count + 1 }
-      versions.append(version)
-    }
   }
 
   private let state = Mutex(State())
@@ -69,7 +64,7 @@ final class Journal: Sendable {
   /// The version whose changes the owner has to be shown, and its day.
   var notice: (version: Int, day: LocalDay)? {
     state.withLock { state in
-      guard let latest = state.latestChange, latest == state.noticed else { return nil }
+      guard let latest = state.latestChange, latest > state.versionsAtStart else { return nil }
       return (latest, state.versions[latest - 1].day)
     }
   }
@@ -107,7 +102,7 @@ final class Journal: Sendable {
     }
   }
 
-  func serviceStarts() { state.withLock { $0.noticed = nil } }
+  func serviceStarts() { state.withLock { $0.versionsAtStart = $0.versions.count } }
 
   func add(_ event: Event) {
     state.withLock { state in
@@ -135,14 +130,14 @@ final class Journal: Sendable {
       case .stored(let text, let document, .file, let day):
         if text != state.read.edit { state.problems.append("stored an edit that is not in the file") }
         if state.isWriteOpen, !state.isFileChosen { state.problems.append("took back a change of the app") }
-        state.append(Version(text: text, document: document, day: day))
+        state.versions.append(Version(text: text, document: document, day: day))
         state.agreed = sha(text)
         if state.edit == text { state.edit = nil }
       case .stored(let text, let document, .app, let day):
         if let edit = state.read.edit, edit != state.inForce, sha(edit) != state.agreed {
           state.problems.append("stored a change of the app beside an unread edit")
         }
-        state.append(Version(text: text, document: document, day: day))
+        state.versions.append(Version(text: text, document: document, day: day))
         state.submitted += 1
       case .undone(let version):
         if version != (state.versions.lastIndex { !$0.isUndone }).map({ $0 + 1 }) {

@@ -174,6 +174,9 @@ import TrackerTestSupport
     _ bench: ServiceBench, _ service: ConfigService, _ journal: Journal, _ steps: [String]
   ) async throws {
     let overview = await service.overview
+    if let version = overview.versionInForce {
+      #expect(version == journal.latest, "after \(steps) \(journal.log)")
+    }
     if let notice = overview.notice {
       #expect(notice.version == journal.notice?.version, "after \(steps) \(journal.log)")
       #expect(notice.appliesFrom == journal.notice?.day, "after \(steps) \(journal.log)")
@@ -204,6 +207,7 @@ import TrackerTestSupport
     #expect(overview.notice?.version == journal.notice?.version, "after \(steps) \(journal.log)")
     #expect(overview.notice?.appliesFrom == journal.notice?.day, "after \(steps) \(journal.log)")
     #expect(try bench.statusText("appliesFrom") == journal.appliesFrom, "after \(steps) \(journal.log)")
+    #expect(overview.versionInForce == journal.latest, "after \(steps) \(journal.log)")
     #expect(try bench.statusText("version") == journal.latest.map(String.init))
     if overview.state == .current, overview.lookProblem == nil, !overview.fileWriteFailed {
       #expect(try bench.statusText("fileSHA256") == sha(journal.inForce), "after \(steps) \(journal.log)")
