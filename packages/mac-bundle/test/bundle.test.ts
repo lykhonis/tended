@@ -4,13 +4,17 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createBundle, type Dependencies } from "../src/bundle.ts";
 
-const template = "@BUNDLE_NAME@|@BUNDLE_ID@|@EXECUTABLE@|@MINIMUM_SYSTEM_VERSION@";
+const template = "@BUNDLE_NAME@|@BUNDLE_ID@|@EXECUTABLE@|@MINIMUM_SYSTEM_VERSION@|@ICON_NAME@";
 const description = JSON.stringify({
   platforms: [{ platformName: "macos", version: "27.0" }],
   products: [{ name: "SampleMain", targets: ["SampleMain"], type: { executable: null } }],
 });
 
-function fakes(prefix: string | undefined, local?: string): { steps: string[]; dependencies: Dependencies } {
+function fakes(
+  prefix: string | undefined,
+  local?: string,
+  iconAnswer = "AppIcon\n",
+): { steps: string[]; dependencies: Dependencies } {
   const steps: string[] = [];
   const contents = new Map([
     ["/app/product.env", "PRODUCT_NAME=Sample\n"],
@@ -24,6 +28,7 @@ function fakes(prefix: string | undefined, local?: string): { steps: string[]; d
       run: (command, args) => steps.push([command, ...args].join(" ")),
       capture: (command, args) => {
         steps.push([command, ...args].join(" "));
+        if (command === "plutil") return iconAnswer;
         return args.includes("dump-package") ? description : "/built\n";
       },
       files: {
@@ -49,11 +54,20 @@ test("builds, assembles from nothing, checks and signs, in this order", () => {
     `remove ${bundle}`,
     `create ${bundle}/Contents/MacOS`,
     `copy /built/SampleMain ${bundle}/Contents/MacOS/SampleMain`,
-    `write ${bundle}/Contents/Info.plist Sample Dev|dev.example.sample-dev|SampleMain|27.0`,
+    `write ${bundle}/Contents/Info.plist Sample Dev|dev.example.sample-dev|SampleMain|27.0|AppIcon`,
     `plutil -lint -s ${bundle}/Contents/Info.plist`,
     `copy plugin ${bundle}/Contents/Resources/plugin`,
+    `create ${bundle}/Contents/Resources`,
+    `xcrun actool /app/Assets/AppIcon.icon --compile ${bundle}/Contents/Resources --app-icon AppIcon --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /app/.build/bundle/Sample Dev.assets.plist --output-format human-readable-text --errors --warnings`,
+    "plutil -extract CFBundleIconName raw -o - /app/.build/bundle/Sample Dev.assets.plist",
     `codesign --force --sign - ${bundle}`,
   ]);
+});
+
+test("does not sign a bundle whose icon was not compiled", () => {
+  const { steps, dependencies } = fakes("dev.example", undefined, "\n");
+  assert.throws(() => createBundle("debug", "/app", dependencies), /no icon named AppIcon/);
+  assert.ok(!steps.some((step) => step.startsWith("codesign")));
 });
 
 test("takes the prefix from local.env when the variable is not set", () => {

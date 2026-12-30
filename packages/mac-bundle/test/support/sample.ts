@@ -16,7 +16,10 @@ export function sampleDependencies(steps: string[], failBuild = false, folder = 
       steps.push([command, ...args].join(" "));
       if (failBuild && args[0] === "build") throw new Error("build failed");
     },
-    capture: (_command, args) => (args.includes("dump-package") ? description : "/built\n"),
+    capture: (command, args) => {
+      if (command === "plutil") return "AppIcon\n";
+      return args.includes("dump-package") ? description : "/built\n";
+    },
     files: {
       read: (path) => contents.get(path),
       write: () => undefined,
