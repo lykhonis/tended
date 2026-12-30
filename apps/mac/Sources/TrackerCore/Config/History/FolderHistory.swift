@@ -13,32 +13,44 @@ public struct FolderRule: Sendable, Equatable {
 
 /// The folder rules over all days.
 struct FolderHistory: Sendable {
-  private struct Rule {
-    let path: String
-    let names: [String]
-    let target: DatedValue<Target>
+  /// The rules of one folder, whatever letter case each version writes it in.
+  private struct Folder {
+    /// The names as they are compared.
+    let keys: [String]
+    let rule: DatedValue<FolderRule?>
   }
 
-  private let rules: [Rule]
+  /// The longest path first.
+  private let folders: [Folder]
 
   init(versions: [FromDay<ConfigDocument>]) {
     let targets = versions.map { FromDay(startDay: $0.startDay, value: Self.targets(of: $0.value)) }
-    rules = Set(targets.flatMap(\.value.keys)).map { path in
-      Rule(
-        path: path,
-        names: FolderPath.names(in: path),
-        target: DatedValue(
-          defaultValue: .unassigned,
-          versions: targets.map { FromDay(startDay: $0.startDay, value: $0.value[path] ?? .unassigned) }))
+    let paths = Set(targets.flatMap(\.value.keys)).sorted()
+    folders = Dictionary(grouping: paths, by: Self.keys(of:)).map { keys, spellings in
+      let rules = targets.map { version in
+        FromDay(
+          startDay: version.startDay,
+          value: spellings.lazy.compactMap { path in
+            version.value[path].map { FolderRule(path: path, target: $0) }
+          }.first)
+      }
+      return Folder(keys: keys, rule: DatedValue(defaultValue: nil, versions: rules))
     }
+    .sorted { $0.keys.count > $1.keys.count }
   }
 
-  /// The longest path that contains the folder and has a rule on that day decides.
+  /// The longest path that contains the folder and has a rule on that day decides. A folder longer than a path may be
+  /// has none.
   func rule(folder: String, on day: LocalDay) -> FolderRule? {
-    let names = FolderPath.names(in: folder)
-    let containing = rules.filter { names.starts(with: $0.names) && $0.target.value(on: day) != .unassigned }
-    return containing.max { $0.names.count < $1.names.count }
-      .map { FolderRule(path: $0.path, target: $0.target.value(on: day)) }
+    guard case .path(let maximumLength) = ConfigFields.folderPath, !folder.isLonger(than: maximumLength) else {
+      return nil
+    }
+    let keys = Self.keys(of: folder)
+    return folders.lazy.filter { keys.starts(with: $0.keys) }.compactMap { $0.rule.value(on: day) }.first
+  }
+
+  private static func keys(of path: String) -> [String] {
+    FolderPath.names(in: path).map(FolderPath.key)
   }
 
   private static func targets(of document: ConfigDocument) -> [String: Target] {
