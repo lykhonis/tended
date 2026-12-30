@@ -54,11 +54,11 @@ public struct ReportService: Sendable {
         projectNames: Dictionary(client.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { $1 })))
   }
 
-  /// Saves the lines as they are shown, and calculates nothing again.
-  public func save(_ report: ClientReport, at moment: Int64) throws {
+  public func save(_ report: ClientReport, id: String, at moment: Int64) throws {
     try snapshots.saveSnapshot(
-      clientID: report.clientID, startDay: report.content.startDay, endDay: report.content.endDay,
-      lines: report.content.lines, at: moment)
+      ReportSnapshot(
+        id: id, clientID: report.clientID, startDay: report.content.startDay,
+        endDay: report.content.endDay, lines: report.content.lines, createdAt: moment))
   }
 
   /// One for each saved report of the client with a day in common, in the order in which they were saved.

@@ -11,8 +11,9 @@ import TrackerTestSupport
     "report_snapshot",
   ]
   private static let days = [
-    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "shared-agent-time",
-    "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "seven-projects",
+    "shared-agent-time", "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
+    "three-lines",
   ]
 
   private struct Versions: Decodable {
@@ -38,7 +39,9 @@ import TrackerTestSupport
 
     let snapshots = SnapshotStore(database: database)
     try snapshots.saveSnapshot(
-      clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-31", lines: stored.lines, at: 1)
+      ReportSnapshot(
+        id: "report-1", clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-31", lines: stored.lines,
+        createdAt: 1))
 
     let rebuilt = try copy.open()
     let plain = try PlainConnection(path: copy.path)

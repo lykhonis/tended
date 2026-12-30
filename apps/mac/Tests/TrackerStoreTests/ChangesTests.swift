@@ -27,7 +27,9 @@ import TrackerStore
       "saveSnapshot",
       {
         try SnapshotStore(database: $0).saveSnapshot(
-          clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-01", lines: [], at: 1)
+          ReportSnapshot(
+            id: "report-1", clientID: "client-a", startDay: "2026-01-01", endDay: "2026-01-01", lines: [], createdAt: 1)
+        )
       }
     ),
     (
