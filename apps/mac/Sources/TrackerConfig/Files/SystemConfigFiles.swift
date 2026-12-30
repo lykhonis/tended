@@ -52,7 +52,7 @@ public struct SystemConfigFiles: ConfigFiles {
       try check(renameat(folder.rawValue, temporary, folder.rawValue, file.rawValue))
       // The store keeps the hash of this text next. If the old file came back after a loss of power, it would look like
       // an edit of the owner.
-      try writeThrough(folder)
+      try folder.writeThrough()
       return true
     }
   }
@@ -198,7 +198,7 @@ public struct SystemConfigFiles: ConfigFiles {
     try file.closeAfter {
       try clearAccessList(file)
       _ = try file.writeAll(content)
-      try writeThrough(file)
+      try file.writeThrough()
     }
   }
 
@@ -219,12 +219,6 @@ public struct SystemConfigFiles: ConfigFiles {
     guard unlinkat(folder.rawValue, name, 0) != 0 else { return }
     let error = Errno(rawValue: errno)
     guard error == .noSuchFileOrDirectory else { throw error }
-  }
-
-  /// Returns when the content would outlast a loss of power. `fsync` alone leaves it in the cache of the disk, and not
-  /// every volume knows the other call.
-  private func writeThrough(_ file: FileDescriptor) throws {
-    if fcntl(file.rawValue, F_FULLFSYNC) != 0 { try check(fsync(file.rawValue)) }
   }
 
   /// For calls that give a negative number after an error.

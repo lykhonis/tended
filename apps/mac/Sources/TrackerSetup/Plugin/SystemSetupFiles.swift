@@ -1,5 +1,6 @@
 import Foundation
 import System
+import TrackerFiles
 
 public struct SystemSetupFiles: SetupFiles {
   public init() {}
@@ -64,11 +65,7 @@ public struct SystemSetupFiles: SetupFiles {
   }
 
   public func writeThrough(_ path: String) throws {
-    let file = try FileDescriptor.open(FilePath(path), .readOnly, options: [.noFollow, .closeOnExec])
-    try file.closeAfter {
-      // `fsync` alone leaves the content in the cache of the disk. Not every volume knows the other call.
-      if fcntl(file.rawValue, F_FULLFSYNC) != 0 { try check(fsync(file.rawValue)) }
-    }
+    try FilePath(path).writeThrough()
   }
 
   public func lock(_ file: String) throws -> FileLock? {

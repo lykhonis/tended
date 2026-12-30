@@ -17,11 +17,11 @@ let package = Package(
     .target(name: "TrackerFiles", swiftSettings: strict),
     .target(
       name: "TrackerStore",
-      dependencies: ["TrackerCore", .product(name: "GRDB", package: "GRDB.swift")],
+      dependencies: ["TrackerCore", "TrackerFiles", .product(name: "GRDB", package: "GRDB.swift")],
       swiftSettings: strict
     ),
     .target(name: "TrackerCollect", dependencies: ["TrackerCore", "TrackerFiles"], swiftSettings: strict),
-    .target(name: "TrackerSetup", dependencies: ["TrackerCore"], swiftSettings: strict),
+    .target(name: "TrackerSetup", dependencies: ["TrackerCore", "TrackerFiles"], swiftSettings: strict),
     .target(
       name: "TrackerConfig",
       dependencies: ["TrackerCore", "TrackerFiles", .product(name: "Yams", package: "Yams")],

@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import System
+import TrackerFiles
 
 /// The database could not be copied before a migration, so nothing was migrated and the file is as it was.
 public struct MigrationCopyError: Error {
@@ -25,14 +26,15 @@ struct MigrationCopy {
         try writeDatabase(to: partial)
         // SQLite makes the file itself, with the permissions it gives every database.
         try check(chmod(partial, S_IRUSR | S_IWUSR))
-        try writeThrough(partial)
+        try FilePath(partial).writeThrough()
         try check(rename(partial, path))
       } catch {
         // It would keep taking the space whose lack can be the cause. The next copy tries again to remove it.
         try? remove(partial)
         throw error
       }
-      try writeThrough(URL(filePath: path).deletingLastPathComponent().path(percentEncoded: false))
+      let folder = URL(filePath: path).deletingLastPathComponent().path(percentEncoded: false)
+      try FilePath(folder).writeThrough()
     } catch {
       throw MigrationCopyError(path: path, cause: error)
     }
@@ -44,14 +46,6 @@ struct MigrationCopy {
     let source = try DatabaseQueue(path: databasePath, configuration: configuration)
     try source.vacuum(into: file)
     try source.close()
-  }
-
-  private func writeThrough(_ path: String) throws {
-    let file = try FileDescriptor.open(FilePath(path), .readOnly, options: [.noFollow, .closeOnExec])
-    try file.closeAfter {
-      // `fsync` alone leaves the content in the cache of the disk. Not every volume knows the other call.
-      if fcntl(file.rawValue, F_FULLFSYNC) != 0 { try check(fsync(file.rawValue)) }
-    }
   }
 
   /// Only a file, never a folder.
