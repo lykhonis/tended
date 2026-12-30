@@ -40,6 +40,8 @@ final class MemoryStore: Sendable {
     var references = ConfigReferences(clientIDs: [], projectIDs: [:])
     var writes: [Write] = []
     var failing: Set<Call> = []
+    var undoCalls: [[Int]] = []
+    var beforeReadingReferences: (@Sendable () -> Void)?
 
     var history: ConfigHistory {
       ConfigHistory(
@@ -60,12 +62,21 @@ final class MemoryStore: Sendable {
   var versions: [StoredVersion] { state.withLock { $0.versions } }
   var writes: [Write] { state.withLock { $0.writes } }
   var hash: String? { state.withLock { $0.hash } }
+  var undoCalls: [[Int]] { state.withLock { $0.undoCalls } }
   /// Also while reading fails.
   var history: ConfigHistory { state.withLock { $0.history } }
 
   func fail(_ calls: Set<Call>) { state.withLock { $0.failing = calls } }
   func name(_ references: ConfigReferences) { state.withLock { $0.references = references } }
-  func forgetWrites() { state.withLock { $0.writes = [] } }
+  func beforeReadingReferencesOnce(_ work: @escaping @Sendable () -> Void) {
+    state.withLock { $0.beforeReadingReferences = work }
+  }
+  func forgetWrites() {
+    state.withLock {
+      $0.writes = []
+      $0.undoCalls = []
+    }
+  }
 
   /// What `ConfigStoring` offers, for one running service.
   func connection(_ power: Power) -> any ConfigStoring { Connection(store: self, power: power) }
@@ -120,6 +131,30 @@ final class MemoryStore: Sendable {
             store.onChange(.applied(version, day: day ?? ""))
           }
           state.writes.append(.action(version: version, kind, day: day))
+        }
+      }
+    }
+
+    func appendConfigUndo(
+      versions: [Int], at: Int64, unlessBlocked blockers: @Sendable (ConfigReferences) -> [String]
+    ) throws -> ConfigUndoOutcome {
+      try power.run("store undo") {
+        let work = store.state.withLock { state in
+          defer { state.beforeReadingReferences = nil }
+          state.undoCalls.append(versions)
+          return state.beforeReadingReferences
+        }
+        work?()
+        return try store.call(.appendAction) { state in
+          let found = blockers(state.references)
+          guard found.isEmpty else { return .blocked(found) }
+          try refuse(unless: versions.allSatisfy { state.versions.indices.contains($0 - 1) })
+          for version in versions.sorted(by: >) {
+            state.undone.insert(version)
+            store.onChange(.undone(version))
+            state.writes.append(.action(version: version, .undo, day: nil))
+          }
+          return .stored
         }
       }
     }

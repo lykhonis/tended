@@ -37,6 +37,17 @@ public struct ConfigStore: ConfigStoring {
     try queue.write { try Self.append(kind, version: version, day: day, at: at, to: $0) }
   }
 
+  public func appendConfigUndo(
+    versions: [Int], at: Int64, unlessBlocked blockers: @Sendable (ConfigReferences) -> [String]
+  ) throws -> ConfigUndoOutcome {
+    try queue.write { db in
+      let found = blockers(try Self.references(in: db))
+      guard found.isEmpty else { return .blocked(found) }
+      for version in versions { try Self.append(.undo, version: version, day: nil, at: at, to: db) }
+      return .stored
+    }
+  }
+
   public func configHistory() throws -> ConfigHistory {
     try queue.read(StoredVersion.all).history()
   }
@@ -58,23 +69,25 @@ public struct ConfigStore: ConfigStoring {
   }
 
   public func configReferences() throws -> ConfigReferences {
-    let named = try queue.read { db in
-      try Row.fetchAll(
-        db,
-        sql: """
-          SELECT client_id AS client, project_id AS project FROM correction WHERE client_id IS NOT NULL
-          UNION
-          SELECT json_extract(data, '$.clientID'), json_extract(data, '$.projectID')
-          FROM observation WHERE kind = ?
-          UNION
-          SELECT client_id, NULL FROM report_snapshot
-          UNION
-          SELECT json_extract(line.value, '$.clientID'), json_extract(line.value, '$.projectID')
-          FROM report_snapshot, json_each(report_snapshot.lines) AS line
-          """,
-        arguments: [ObservationKind.pinStarted.rawValue]
-      ).map { row -> (client: String, project: String?) in (row["client"], row["project"]) }
-    }
+    try queue.read(Self.references)
+  }
+
+  private static func references(in db: Database) throws -> ConfigReferences {
+    let named = try Row.fetchAll(
+      db,
+      sql: """
+        SELECT client_id AS client, project_id AS project FROM correction WHERE client_id IS NOT NULL
+        UNION
+        SELECT json_extract(data, '$.clientID'), json_extract(data, '$.projectID')
+        FROM observation WHERE kind = ?
+        UNION
+        SELECT client_id, NULL FROM report_snapshot
+        UNION
+        SELECT json_extract(line.value, '$.clientID'), json_extract(line.value, '$.projectID')
+        FROM report_snapshot, json_each(report_snapshot.lines) AS line
+        """,
+      arguments: [ObservationKind.pinStarted.rawValue]
+    ).map { row -> (client: String, project: String?) in (row["client"], row["project"]) }
     return ConfigReferences(
       clientIDs: Set(named.map(\.client)),
       projectIDs: named.reduce(into: [:]) { projects, name in
