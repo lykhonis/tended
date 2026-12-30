@@ -29,9 +29,8 @@ struct HistoryEvaluation {
   /// The moments of these local days, both included; nil when there are none.
   static func range(from first: LocalDay, to last: LocalDay, timeZone: String) -> TimeRange? {
     let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: timeZone)])
-    guard let start = zones.range(of: first).first?.start, let end = zones.range(of: last).last?.end, start < end
-    else { return nil }
-    return TimeRange(start: start, end: end)
+    guard let range = zones.range(from: first, to: last), range.start < range.end else { return nil }
+    return range
   }
 
   /// `mapping` gives the number of the client by top-level session.

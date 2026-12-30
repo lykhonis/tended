@@ -157,4 +157,51 @@ import TrackerTestSupport
       }
     }
   }
+
+  @Test func aPeriodOfOneDayIsTheRangeOfThatDay() {
+    #expect(zones([]).range(from: "2026-01-05", to: "2026-01-05") == range("00:00", "01-06 00:00"))
+  }
+
+  @Test func aPeriodOfFiveDaysRunsFromTheStartOfTheFirstToTheEndOfTheLast() {
+    let history = zones([("01-01 00:00", "Asia/Tokyo")])
+    #expect(history.range(from: "2026-01-03", to: "2026-01-07") == range("01-02 15:00", "01-07 15:00"))
+  }
+
+  @Test func aPeriodWithTwoRangesOnBothEndsRunsFromTheFirstRangeToTheLastRange() {
+    let history = zones([("16:00", "Europe/Lisbon"), ("01-01 00:00", "Asia/Tokyo")])
+    #expect(history.range(from: "2026-01-05", to: "2026-01-06") == range("01-04 15:00", "01-07 00:00"))
+  }
+
+  @Test func aPeriodWithADayThatIsNoDayHasNoRange() {
+    #expect(zones([]).range(from: "2026-02-30", to: "2026-03-01") == nil)
+    #expect(zones([]).range(from: "2026-03-01", to: "2026-02-30") == nil)
+    #expect(zones([("01-01 00:00", "Pacific/Apia")]).range(from: "2011-12-30", to: "2011-12-31") == nil)
+  }
+
+  @Test func daysInTheWrongOrderGiveARangeThatEndsBeforeItStarts() throws {
+    let found = try #require(zones([]).range(from: "2026-01-07", to: "2026-01-05"))
+    #expect(found.end < found.start)
+  }
+
+  @Test(arguments: 0..<40 as Range<UInt64>)
+  func aPeriodIsTheFirstStartAndTheLastEndOfItsDays(seed: UInt64) {
+    var generator = SeededGenerator(seed: seed)
+    let names = ["GMT", "Asia/Tokyo", "Europe/Berlin", "America/New_York", "Pacific/Kiritimati", "Pacific/Pago_Pago"]
+    let start = Moment("03-26 00:00").milliseconds
+    let changes = (0..<Int.random(in: 0...5, using: &generator)).map { _ in
+      ZoneChange(
+        at: start + Int64.random(in: 0..<120, using: &generator) * Self.hour,
+        identifier: names[Int.random(in: 0..<names.count, using: &generator)])
+    }
+    let history = ZoneHistory(changes: changes)
+    let days = (20...31).map { "2026-03-\($0)" }
+    for _ in 0..<20 {
+      let first = days[Int.random(in: 0..<days.count, using: &generator)]
+      let last = days[Int.random(in: 0..<days.count, using: &generator)]
+      let expected = history.range(of: first).first.flatMap { start in
+        history.range(of: last).last.map { TimeRange(start: start.start, end: $0.end) }
+      }
+      #expect(history.range(from: first, to: last) == expected)
+    }
+  }
 }
