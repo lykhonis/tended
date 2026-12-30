@@ -28,7 +28,7 @@ extension OwnedFolder {
         return Signs(
           hasInstallFile: install?.skill == identifier,
           isNamedAsOurs: found.flatMap { String(data: $0, encoding: .utf8) }.map(skill.isNamed) ?? false,
-          isCurrent: found == content)
+          isCurrent: files.holds([SkillText.fileName: content], in: folder))
       })
   }
 }
