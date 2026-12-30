@@ -37,7 +37,9 @@ final class ImportStart {
     pending = own
     switch await start() {
     case .started: try? await untilGivingUp()
-    case .refused: break
+    case .refused:
+      let progress = await importer.progress
+      if pending == own { present(progress) }
     case .outdated(let progress): if pending == own { present(progress) }
     }
     if pending == own { clear() }

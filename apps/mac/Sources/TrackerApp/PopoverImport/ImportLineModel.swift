@@ -9,15 +9,16 @@ final class ImportLineModel {
   private let time: LocalTime
 
   init(
-    importer: any HistoryImporting, time: LocalTime = LocalTime(),
+    importer: any HistoryImporting, time: LocalTime = LocalTime(), ends: ImportEnds = ImportEnds(),
     untilGivingUp: @escaping @Sendable () async throws -> Void = ImportStart.fiveSeconds
   ) {
     self.time = time
-    followed = FollowedImport(importer: importer, untilGivingUp: untilGivingUp)
+    followed = FollowedImport(importer: importer, time: time, ends: ends, untilGivingUp: untilGivingUp)
   }
 
   var progress: ImportProgress? { followed.progress }
   var isSettled: Bool { followed.wasFollowed }
+  var isStarting: Bool { followed.isStarting }
 
   var block: ImportLine? {
     guard let progress, progress != seenResult else { return nil }

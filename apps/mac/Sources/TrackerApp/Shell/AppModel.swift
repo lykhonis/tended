@@ -205,7 +205,7 @@ public final class AppModel {
     following = Task { await health.follow { await refreshSessions() } }
     let running = RunningApp(services: services, now: now)
     self.running = running
-    importLine = ImportLineModel(importer: services.importer)
+    importLine = ImportLineModel(importer: services.importer, ends: running.importEnds)
     phase = .running(health)
     Task { await health.check() }
     Task { await refreshSessions() }

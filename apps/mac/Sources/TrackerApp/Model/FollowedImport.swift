@@ -13,13 +13,20 @@ final class FollowedImport {
   @ObservationIgnored private var hasProgressSinceOpening = false
   private let importer: any HistoryImporting
   private let start: ImportStart
+  private let ends: ImportEnds
+  private let time: LocalTime
 
   init(
-    importer: any HistoryImporting, untilGivingUp: @escaping @Sendable () async throws -> Void
+    importer: any HistoryImporting, time: LocalTime, ends: ImportEnds,
+    untilGivingUp: @escaping @Sendable () async throws -> Void
   ) {
     self.importer = importer
+    self.time = time
+    self.ends = ends
     start = ImportStart(importer: importer, untilGivingUp: untilGivingUp)
   }
+
+  var isStarting: Bool { start.isPending }
 
   func follow(_ took: @MainActor (ImportProgress?) async -> Void = { _ in }) async {
     hasProgressSinceOpening = false
@@ -30,6 +37,7 @@ final class FollowedImport {
   }
 
   func closed() {
+    start.clear()
     (wasFollowed, hasProgressSinceOpening) = (false, false)
   }
 
@@ -50,5 +58,6 @@ final class FollowedImport {
     guard progress != self.progress else { return }
     start.clear()
     self.progress = progress
+    if wasFollowed { ends.tell(progress, locale: time.locale) }
   }
 }
