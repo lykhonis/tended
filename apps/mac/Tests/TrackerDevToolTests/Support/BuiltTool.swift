@@ -1,4 +1,5 @@
 import Foundation
+import TrackerTestSupport
 
 /// The tool as a process of its own, for what a call inside the tests cannot show.
 enum BuiltTool {

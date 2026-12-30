@@ -2,6 +2,7 @@ import Foundation
 import Synchronization
 import TrackerCore
 import TrackerStore
+import TrackerTestSupport
 
 @testable import TrackerDevTool
 
@@ -19,7 +20,7 @@ struct SampleBench {
   let sandbox: TemporaryFolder
 
   init() throws {
-    sandbox = try TemporaryFolder()
+    sandbox = try TemporaryFolder(prefix: "tracker-dev-tool")
   }
 
   static func milliseconds(_ time: String) -> Int64 {

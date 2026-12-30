@@ -1,10 +1,11 @@
 import Foundation
 import Testing
+import TrackerTestSupport
 
 /// The built tool, because the command takes the place of its process.
 @Suite struct ReplacedProcessTests {
   private func run(_ command: String...) throws -> (process: Process, output: String, sandbox: TemporaryFolder) {
-    let sandbox = try TemporaryFolder()
+    let sandbox = try TemporaryFolder(prefix: "tracker-dev-tool")
     let process = BuiltTool.process(
       ["sample-data", "--then"] + command,
       environment: ["TRACKER_SANDBOX": sandbox.path, "PATH": "/usr/bin:/bin"])

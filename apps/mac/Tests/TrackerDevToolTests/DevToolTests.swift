@@ -1,4 +1,5 @@
 import Testing
+import TrackerTestSupport
 
 @testable import TrackerDevTool
 
@@ -26,7 +27,7 @@ import Testing
   }
 
   @Test func anInputFileThatCannotBeReadIsNamedByItsOption() async throws {
-    let folder = try TemporaryFolder()
+    let folder = try TemporaryFolder(prefix: "tracker-dev-tool")
     let missing = "\(folder.path)/secret-client.json"
     let result = await DevTool.run(
       ["evaluate-history", "--from", "2026-01-05", "--to", "2026-01-06", "--mapping", missing, "--expected", missing],

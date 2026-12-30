@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrackerTestSupport
 
 /// The built tool, stopped after it has stored a session and while it waits for the messages of the next one.
 @Suite(.serialized, .timeLimit(.minutes(5))) struct InterruptedEvaluationTests {
@@ -13,7 +14,7 @@ import Testing
 
     init() throws {
       let title = title
-      inputs = try TemporaryFolder()
+      inputs = try TemporaryFolder(prefix: "tracker-dev-tool")
       let path = inputs.path
       let sessions = ["ses_a", "ses_b"].map { id in
         #"{"id":"\#(id)","title":"\#(title)","projectID":"prj_a","location":{"directory":"/Users/example/secret"},"#

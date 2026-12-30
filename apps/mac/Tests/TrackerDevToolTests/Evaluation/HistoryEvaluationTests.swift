@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import TrackerCore
+import TrackerTestSupport
 
 @testable import TrackerDevTool
 
@@ -8,7 +9,7 @@ import TrackerCore
   private let folder: TemporaryFolder
 
   init() throws {
-    folder = try TemporaryFolder()
+    folder = try TemporaryFolder(prefix: "tracker-dev-tool")
   }
 
   private func evaluate(
