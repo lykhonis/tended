@@ -41,12 +41,18 @@ import TrackerTestSupport
   }
 
   @Test func undoingFromTheLastVersionUndoesOnlyIt() {
-    #expect(history().undoing(from: 6) == history().undoing(version: 6))
     #expect(history().undoing(from: 6) == history(undone: [6]))
   }
 
   @Test func aVersionAboveTheChangeThatWasUndoneStaysUndone() {
     #expect(history(undone: [6]).undoing(from: 5) == history(undone: [5, 6]))
     #expect(history(undone: [5]).undoing(from: 5) == history(undone: [5, 6]))
+  }
+
+  @Test func anUndoTakesTheVersionAndThoseAboveItThatAreNotUndone() {
+    #expect(history().versionsToUndo(from: 5) == [5, 6])
+    #expect(history().versionsToUndo(from: 6) == [6])
+    #expect(history(undone: [4, 5]).versionsToUndo(from: 4) == [6])
+    #expect(history().versionsToUndo(from: 7).isEmpty)
   }
 }
