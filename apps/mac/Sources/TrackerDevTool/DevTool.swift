@@ -5,10 +5,12 @@ import Foundation
 enum DevTool {
   enum Command: String, CaseIterable {
     case evaluateHistory = "evaluate-history"
+    case sampleData = "sample-data"
 
     var usage: String {
       switch self {
       case .evaluateHistory: "\(rawValue) \(EvaluateHistory.usage)"
+      case .sampleData: "\(rawValue) \(SampleData.usage)"
       }
     }
   }
@@ -23,6 +25,10 @@ enum DevTool {
   static func run(_ arguments: [String], environment: [String: String]) async -> CommandResult {
     switch arguments.first.flatMap(Command.init) {
     case .evaluateHistory: await EvaluateHistory.run(Array(arguments.dropFirst()), environment: environment)
+    case .sampleData:
+      SampleData.run(
+        Array(arguments.dropFirst()), environment: environment, now: Int64(Date().timeIntervalSince1970 * 1000),
+        timeZone: TimeZone.current.identifier, launch: ReplacedProcess.run)
     case nil: .wrongUsage(of: Command.allCases)
     }
   }

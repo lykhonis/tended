@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./config.schema.json
+version: 1
+clients:
+- id: "client-a"
+  name: "Client A"
+  rate: "100"
+  currency: "EUR"
+  projects:
+  - id: "website"
+    name: "Website"
+  folders:
+  - path: "/Users/example/work/client-a"
+  - path: "/Users/example/work/client-a/site"
+    project: "website"
+- id: "client-b"
+  name: "Client B"
+  folders:
+  - path: "/Users/example/work/client-b"
