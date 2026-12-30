@@ -1,11 +1,13 @@
 import Synchronization
 import TrackerCollect
+import TrackerConfig
 
 /// What the running parts of the recording report: what fails now, and that something was stored.
 public final class RecordingActivity: Sendable {
   public enum Source: Hashable, Sendable {
     case spool(SpoolWork)
     case presence(PresenceWork)
+    case config(ConfigSideWork)
     /// The part that reads the spool, or the one that watches the presence, has ended. It does not start again before
     /// the app does.
     case reader, monitor
@@ -15,7 +17,7 @@ public final class RecordingActivity: Sendable {
       switch self {
       case .spool(.listing), .spool(.reading), .reader, .monitor: true
       case .presence(.storage), .presence(.runningTime), .presence(.wakeTime): true
-      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status): false
+      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status), .config: false
       }
     }
   }
@@ -46,6 +48,8 @@ public final class RecordingActivity: Sendable {
   /// Takes how a work of the spool reader went.
   public func report(_ work: SpoolWork, _ outcome: Result<Void, any Error>) { report(.spool(work), outcome) }
 
+  public func report(_ work: ConfigSideWork, _ outcome: Result<Void, any Error>) { report(.config(work), outcome) }
+
   private func report(_ source: Source, _ outcome: Result<Void, any Error>) {
     switch outcome {
     case .failure(let error): failed(error, source)
@@ -72,6 +76,9 @@ public final class RecordingActivity: Sendable {
     case .monitor: "Your presence is no longer stored. Quit and open the app again."
     case .presence(.runningTime): "The running time of the app could not be stored."
     case .presence(.wakeTime): "The time your Mac woke could not be read."
+    case .config(.status): "The status file of the configuration could not be written."
+    case .config(.schema), .config(.guide): "A file beside the configuration file could not be written."
+    case .config(.keptHash): "The state of the configuration file could not be stored."
     }
   }
 
