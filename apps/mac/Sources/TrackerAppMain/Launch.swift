@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import TrackerApp
 import TrackerCollect
 import TrackerConfig
@@ -51,8 +51,16 @@ struct Launch: Sendable {
     let build = BuildMode(isInSandbox: isInSandbox)
     return AppModel(
       name: name, paths: paths, build: build,
-      login: LoginItemModel(service: SystemLoginItem(), isAvailable: build.canStartAtLogin), now: Self.now,
-      open: services)
+      login: LoginItemModel(service: SystemLoginItem(), isAvailable: build.canStartAtLogin), wakes: Self.wakes(),
+      now: Self.now, open: services)
+  }
+
+  private static func wakes() -> AsyncStream<Void> {
+    let (wakes, wake) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    _ = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didWakeNotification, object: nil, queue: nil
+    ) { _ in wake.yield() }
+    return wakes
   }
 
   private func services() throws -> AppServices {

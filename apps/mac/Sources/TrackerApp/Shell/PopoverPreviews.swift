@@ -58,7 +58,7 @@
         name: "Tended", paths: AppPaths(bundleName: "Tended", homeDirectory: "/Users/sample"),
         build: BuildMode(isDebug: false, isInSandbox: false),
         login: LoginItemModel(service: PreviewLoginItem(current: login), isAvailable: true),
-        preferences: MemoryPreferences(), now: now
+        preferences: MemoryPreferences(), wakes: AsyncStream { _ in }, now: now
       ) {
         if let failure { throw failure }
         let records = PreviewRecords()

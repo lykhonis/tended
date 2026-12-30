@@ -34,6 +34,14 @@ extension AppServices {
 }
 
 @MainActor @Suite struct RunningAppTests {
+  @Test func itsStartIsThatOfTheServiceItHolds() async {
+    let config = FakeConfigService()
+    let running = RunningApp(services: .sample(HealthBench(), config: config), now: { 0 })
+    #expect(config.calls.isEmpty && !running.notice.isUnseen && running.configStart.failure == nil)
+    await running.configStart.start()
+    #expect(config.calls == [.start])
+  }
+
   @Test func theSkillIsTheGuideForTheFilesOfTheApp() {
     let body = AppServices.sample(HealthBench()).skillBody
     #expect(body == Config.guide(paths: AppServices.samplePaths, productName: "Tended Dev"))

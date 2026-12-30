@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import TrackerConfig
 
 // Imported one by one: the type `Observation` of this module would hide the module of the same name from `@Observable`.
 import struct TrackerCore.AppPaths
@@ -70,6 +71,7 @@ public final class AppModel {
   }
 
   private(set) var phase = Phase.starting
+  private(set) var running: RunningApp?
   let name: String
   let login: LoginItemModel
   let settings = SettingsModel()
@@ -78,31 +80,33 @@ public final class AppModel {
 
   private let paths: AppPaths
   private let preferences: any Preferences
+  private let wakes: AsyncStream<Void>
   private let now: @Sendable () -> Int64
   private let open: @Sendable () throws -> AppServices
   private var opening: Task<Void, Never>?
   private var following: Task<Void, Never>?
   private var recording: [Task<Void, Never>] = []
+  private var configuring: [Task<Void, Never>] = []
 
-  /// `open` opens the database and makes the services. When it throws, the app shows the error and records nothing.
-  /// `now` gives milliseconds since 1970 in UTC.
   public convenience init(
-    name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, now: @escaping @Sendable () -> Int64,
-    open: @escaping @Sendable () throws -> AppServices
+    name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, wakes: AsyncStream<Void>,
+    now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
   ) {
     self.init(
-      name: name, paths: paths, build: build, login: login, preferences: build.preferences, now: now, open: open)
+      name: name, paths: paths, build: build, login: login, preferences: build.preferences, wakes: wakes, now: now,
+      open: open)
   }
 
   init(
     name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, preferences: any Preferences,
-    now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
+    wakes: AsyncStream<Void>, now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
   ) {
     self.name = name
     self.paths = paths
     self.build = build
     self.login = login
     self.preferences = preferences
+    self.wakes = wakes
     self.now = now
     self.open = open
     appearance = AppearanceModel(preferences: preferences) { NSApplication.shared.appearance = $0 }
@@ -159,11 +163,11 @@ public final class AppModel {
     await opening.value
   }
 
-  /// Returns when everything that was observed is stored. This can take some seconds while the database is locked.
   public func stop() async {
     await opening?.value
     following?.cancel()
-    for part in recording { part.cancel() }
+    for part in configuring + recording { part.cancel() }
+    await running?.services.importer.stop()
     for part in recording { await part.value }
   }
 
@@ -185,8 +189,31 @@ public final class AppModel {
       Self.run(services.watchPresence, .monitor, services.activity),
     ]
     following = Task { await health.follow() }
+    let running = RunningApp(services: services, now: now)
+    self.running = running
     phase = .running(health)
     Task { await health.check() }
+    await configure(running)
+  }
+
+  private func configure(_ running: RunningApp) async {
+    let updates = await running.services.config.updates
+    configuring = [
+      Task {
+        for await overview in updates where !Task.isCancelled {
+          running.notice.noticed(version: overview.notice?.version)
+        }
+      },
+      Task { [wakes] in
+        await running.configStart.start()
+        for await _ in wakes { await Self.reload(running) }
+      },
+    ]
+  }
+
+  private static func reload(_ running: RunningApp) async {
+    guard running.configStart.failure == nil else { return await running.configStart.start() }
+    do { try await running.services.config.look() } catch { ConfigFailureLog.report(error) }
   }
 
   private static func run(
