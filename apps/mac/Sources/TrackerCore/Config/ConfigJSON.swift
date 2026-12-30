@@ -8,10 +8,8 @@ extension Config {
     // JSONEncoder does not refuse a decimal that is no number: it writes a bare NaN, which is no JSON.
     let rates = document.clients.flatMap { [$0.terms.rate, $0.terms.agentRate] }
     precondition(!rates.contains { $0?.perHour.isNaN == true }, "A rate that is no number cannot be stored")
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     do {
-      return try encoder.encode(document)
+      return try JSONEncoder.stored.encode(document)
     } catch {
       preconditionFailure("A configuration document could not be encoded: \(error)")
     }
