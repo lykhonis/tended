@@ -294,6 +294,17 @@ describe("opencode-sandbox", { concurrency: 8 }, () => {
     assert.equal(outcome.stderr, "");
   });
 
+  test("--serve registers the server where opencode registers its background service", async () => {
+    const show = 'cat "$TRACKER_SANDBOX/state/opencode/service.json" "$TRACKER_SANDBOX/server.pid"';
+    const outcome = await sandbox({
+      flags: ["--serve"],
+      command: ["sh", "-c", `${show}; cat "$TRACKER_SANDBOX/server"`],
+    });
+    assert.equal(outcome.code, 0, outcome.stderr);
+    const [registration = "", pid, address, secret] = outcome.stdout.split("\n");
+    assert.deepEqual(JSON.parse(registration), { url: address, pid: Number(pid), password: secret });
+  });
+
   for (const code of [0, 7]) {
     test(`--serve stops the server and deletes the folder when the command exits with ${code}`, async () => {
       const show = 'echo "$TRACKER_SANDBOX"; kill -0 "$(cat "$TRACKER_SANDBOX/server.pid")" && echo running';
