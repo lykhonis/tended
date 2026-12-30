@@ -88,6 +88,23 @@ import TrackerStore
     #expect(try bench.stored() == first)
   }
 
+  @Test func aLaterRunLeavesAnEditedFileAsItIs() throws {
+    bench.run()
+    let edited = try String(contentsOfFile: bench.configuration, encoding: .utf8) + "# checked by hand\n"
+    try Data(edited.utf8).write(to: URL(filePath: bench.configuration))
+    let versions = try bench.stored().input.config
+    #expect(bench.run().result.exitCode == 0)
+    #expect(try Data(contentsOf: URL(filePath: bench.configuration)) == Data(edited.utf8))
+    #expect(try bench.stored().input.config == versions)
+  }
+
+  @Test func aFileThatIsMissingBesideAStoredVersionIsNotWritten() throws {
+    bench.run()
+    try FileManager.default.removeItem(atPath: bench.configuration)
+    #expect(bench.run().result.exitCode == 0)
+    #expect(!FileManager.default.fileExists(atPath: bench.configuration))
+  }
+
   /// Each running time takes three writes, and the run before stopped after the first or the second.
   @Test(arguments: [0, 5], [false, true])
   func aRunningTimeThatWasStoredInPartIsCompleted(index: Int, hasLastSign: Bool) throws {

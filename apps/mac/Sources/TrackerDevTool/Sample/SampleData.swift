@@ -62,9 +62,9 @@ enum SampleData {
       _ = try versions.appendConfigVersion(
         source: configuration.source, document: configuration.document, origin: .app, acceptedAt: now,
         acceptedDay: days[days.count - 1], applyFrom: days[0], fileSHA256: nil)
+      try Data(configuration.source.utf8).write(
+        to: URL(filePath: "\(paths.configuration)/config.yaml"), options: .atomic)
     }
-    try Data(configuration.source.utf8).write(
-      to: URL(filePath: "\(paths.configuration)/config.yaml"), options: .atomic)
   }
 
   /// The store names a running time only to the one that starts it. One that was stored in part cannot be written to
