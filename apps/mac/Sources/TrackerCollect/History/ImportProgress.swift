@@ -71,12 +71,12 @@ public struct ImportProgress: Sendable, Equatable {
 }
 
 /// "No figure yet" and "no figure any more" are told apart.
-enum TimeLeft: Equatable {
+public enum TimeLeft: Equatable {
   case notYet
   case seconds(Int)
   case stopped
 
-  static let fewestSessions = 20
+  public static let fewestSessions = 20
   static let shortestTime: Int64 = 10_000
 
   /// From the time since the first session was read, divided by the sessions done and multiplied by those left, in whole
