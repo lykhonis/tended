@@ -51,20 +51,15 @@ final class BreathingBarsView: NSView {
   @available(*, unavailable)
   required init?(coder: NSCoder) { nil }
 
-  var isBreathing: Bool { filled.contains { $0.animation(forKey: Self.key) != nil } }
+  var isBreathing: Bool { filled.isAnimated(Self.key) }
 
-  func breathe(_ breathes: Bool) {
-    guard breathes != isBreathing else { return }
-    for (index, bar) in filled.enumerated() {
-      if breathes { bar.add(breath(index), forKey: Self.key) } else { bar.removeAnimation(forKey: Self.key) }
-    }
-  }
+  func breathe(_ breathes: Bool) { filled.animate(breathes, Self.key, with: breath) }
 
   override var wantsUpdateLayer: Bool { true }
 
   override func layout() {
     super.layout()
-    withoutAnimation {
+    CATransaction.withoutAnimation {
       for bars in [resting, filled] {
         for (index, bar) in bars.enumerated() {
           let x = CGFloat(index) * (Look.Ribbon.bar + Look.Session.signGap)
@@ -75,17 +70,10 @@ final class BreathingBarsView: NSView {
   }
 
   override func updateLayer() {
-    withoutAnimation {
+    CATransaction.withoutAnimation {
       for bar in resting { bar.backgroundColor = NSColor(.primary.opacity(shade.resting)).cgColor }
       for bar in filled { bar.backgroundColor = NSColor(Palette.fern).cgColor }
     }
-  }
-
-  private func withoutAnimation(_ change: () -> Void) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    change()
-    CATransaction.commit()
   }
 
   private func breath(_ index: Int) -> CAAnimation {
