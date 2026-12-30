@@ -3,7 +3,7 @@ import SwiftUI
 /// Every measure and symbol of the interface.
 enum Look {
   enum Popover {
-    static let width: CGFloat = 300
+    static let width: CGFloat = 340
     static let padding: CGFloat = 20
     static let spacing: CGFloat = 18
     static let lineGap: CGFloat = 2
@@ -89,6 +89,7 @@ enum Look {
     static let error = "exclamationmark.triangle"
     static let done = "checkmark.circle"
     static let dismiss = "xmark"
+    static let open = "chevron.right"
   }
 
   /// Names of the images of the menu bar item, in `Symbols.xcassets`.
@@ -98,6 +99,8 @@ enum Look {
     static let ready = "MenuBarReady"
     static let notRecording = "MenuBarNotRecording"
   }
+
+  static let untilNextFrame = Duration.milliseconds(16)
 
   /// Between two states of the same view.
   static func change(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.6) }

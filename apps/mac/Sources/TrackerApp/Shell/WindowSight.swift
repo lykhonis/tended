@@ -1,0 +1,71 @@
+import AppKit
+import SwiftUI
+
+extension EnvironmentValues {
+  @Entry var isSeen = true
+}
+
+extension View {
+  func whileSeen(
+    opened: @escaping () -> Void, closed: @escaping () -> Void, everyHalfMinute: @escaping () async -> Void
+  ) -> some View {
+    modifier(WhileSeen(opened: opened, closed: closed, everyHalfMinute: everyHalfMinute))
+  }
+}
+
+// Held here and not in the popover, or each opening would draw all of it again.
+private struct WhileSeen: ViewModifier {
+  let opened: () -> Void
+  let closed: () -> Void
+  let everyHalfMinute: () async -> Void
+  @State private var isSeen = true
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.isSeen, isSeen)
+      .transaction { if !isSeen { $0.disablesAnimations = true } }
+      .background { WindowSight(changed: change) }
+      .onAppear { change(true) }
+      .onDisappear { change(false) }
+      .task(id: isSeen) {
+        while isSeen, (try? await Task.sleep(for: .seconds(30))) != nil { await everyHalfMinute() }
+      }
+  }
+
+  private func change(_ isSeen: Bool) {
+    self.isSeen = isSeen
+    if isSeen { opened() } else { closed() }
+  }
+}
+
+struct WindowSight: NSViewRepresentable {
+  let changed: (Bool) -> Void
+
+  func makeNSView(context: Context) -> SightView { SightView() }
+  func updateNSView(_ view: SightView, context: Context) { view.changed = changed }
+}
+
+final class SightView: NSView {
+  var changed: (Bool) -> Void = { _ in }
+
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    super.viewWillMove(toWindow: newWindow)
+    let name = NSWindow.didChangeOcclusionStateNotification
+    let center = NotificationCenter.default
+    if let window { center.removeObserver(self, name: name, object: window) }
+    if let newWindow { center.addObserver(self, selector: #selector(sightChanged), name: name, object: newWindow) }
+  }
+
+  @objc private func sightChanged() {
+    if let window { changed(window.occlusionState.contains(.visible)) }
+  }
+}
+
+struct EveryFullSecond: TimelineSchedule {
+  let isSeen: Bool
+
+  func entries(from start: Date, mode: TimelineScheduleMode) -> some Sequence<Date> {
+    let first = Date(timeIntervalSinceReferenceDate: start.timeIntervalSinceReferenceDate.rounded(.down))
+    return sequence(first: first) { isSeen ? $0.addingTimeInterval(1) : nil }
+  }
+}

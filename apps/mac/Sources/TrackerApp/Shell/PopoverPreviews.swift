@@ -90,12 +90,21 @@
 
   private struct DayPreview: View {
     let model: HealthModel
+    let sessions: SessionsModel
 
     var body: some View {
-      PopoverBody(overview: model.overview, solve: { _ in }, settings: {}, quit: {}).task { await model.check() }
+      PopoverBody(overview: model.overview, sessions: sessions, solve: { _ in }, settings: {}, quit: {})
+        .task {
+          await sessions.refresh()
+          await model.check()
+        }
     }
 
-    init(_ day: PreviewDay, _ installer: PreviewInstaller = PreviewInstaller(), hasProblems: Bool = false) {
+    init(
+      _ day: PreviewDay, _ installer: PreviewInstaller = PreviewInstaller(), hasProblems: Bool = false,
+      sessions: PreviewSessions = .none
+    ) {
+      self.sessions = .preview(sessions)
       model = .preview(installer, store: PreviewStore(hasProblems: hasProblems, day: day))
     }
   }
@@ -112,6 +121,11 @@
   #Preview("Popover, long day") { DayPreview(.long) }
   #Preview("Popover, not recording") { DayPreview(.gap, PreviewInstaller(health: .damaged)) }
   #Preview("Popover, activity missing") { DayPreview(.long, hasProblems: true) }
+  #Preview("Popover, one session") { DayPreview(.gap, sessions: .one) }
+  #Preview("Popover, three sessions") { DayPreview(.gap, sessions: .firstOfMany(3)) }
+  #Preview("Popover, five sessions") { DayPreview(.gap, sessions: .firstOfMany(5)) }
+  #Preview("Popover, many sessions") { DayPreview(.gap, sessions: .many) }
+  #Preview("Popover, all done") { DayPreview(.gap, sessions: .done) }
   #Preview("Popover, checking") { PopoverPreview(model: .preview(PreviewInstaller(checks: false))) }
   #Preview("Popover, not installed") { PopoverPreview(model: .preview(PreviewInstaller(health: .notInstalled))) }
   #Preview("Popover, failed to load") {

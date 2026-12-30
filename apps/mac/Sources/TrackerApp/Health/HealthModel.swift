@@ -199,12 +199,11 @@ final class HealthModel {
     await check.value
   }
 
-  /// Reads again after every change of what is recorded, until the task is cancelled. Then, and at every look, it also
-  /// asks opencode again if that failed or its answer may be over, so what does not last goes without the owner.
-  func follow() async {
+  func follow(afterEachChange: () async -> Void = {}) async {
     async let _ = lookRegularly()
     for await _ in activity.changes {
       await refresh()
+      await afterEachChange()
       checkAgain()
     }
     await automaticCheck?.value

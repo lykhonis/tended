@@ -72,6 +72,7 @@ public final class AppModel {
 
   private(set) var phase = Phase.starting
   private(set) var running: RunningApp?
+  private(set) var sessions: SessionsModel?
   let name: String
   let login: LoginItemModel
   let settings = SettingsModel()
@@ -87,6 +88,7 @@ public final class AppModel {
   private var following: Task<Void, Never>?
   private var recording: [Task<Void, Never>] = []
   private var configuring: [Task<Void, Never>] = []
+  private var isPopoverOpen = false
 
   public convenience init(
     name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, wakes: AsyncStream<Void>,
@@ -126,14 +128,24 @@ public final class AppModel {
   /// What the menu bar item shows.
   var menuBarIndicator: RecordingIndicator { health?.menuBarIndicator ?? overview.indicator }
 
-  /// Shows the records of now at once, then looks again whether recording works, which takes longer.
   func popoverOpened() async {
+    guard !isPopoverOpen else { return }
+    isPopoverOpen = true
+    sessions?.popoverOpened()
+    // The check takes longer, so what is recorded shows before it.
     await refresh()
     await health?.check()
   }
 
-  /// Reads again what was recorded.
-  func refresh() async { await health?.refresh() }
+  func popoverClosed() { isPopoverOpen = false }
+
+  func refresh() async {
+    async let health: Void? = health?.refresh()
+    async let sessions: Void = refreshSessions()
+    _ = await (health, sessions)
+  }
+
+  private func refreshSessions() async { await sessions?.refresh { self.isPopoverOpen } }
 
   /// The part of the solution that comes after the Recording pane is open.
   func solve(_ action: Overview.Action) async {
@@ -184,15 +196,17 @@ public final class AppModel {
       opencodeProcess: services.opencodeProcess, untilNextLook: { try await Task.sleep(for: .seconds(30)) },
       activity: services.activity, paths: paths, preferences: preferences,
       canChangePlugin: build.canChangePlugin, now: now)
+    sessions = SessionsModel(store: services.store, activity: services.activity, now: now)
     recording = [
       Self.run(services.readSpool, .reader, services.activity),
       Self.run(services.watchPresence, .monitor, services.activity),
     ]
-    following = Task { await health.follow() }
+    following = Task { await health.follow { await refreshSessions() } }
     let running = RunningApp(services: services, now: now)
     self.running = running
     phase = .running(health)
     Task { await health.check() }
+    Task { await refreshSessions() }
     await configure(running)
   }
 

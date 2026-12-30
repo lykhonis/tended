@@ -13,6 +13,11 @@ import Testing
     #expect(RibbonShade(isQuiet: true, contrast: .standard).isQuiet)
   }
 
+  @Test func theMarkOfARowIsStrongerWithIncreasedContrast() {
+    #expect(RibbonShade(contrast: .standard).mark == 0.06)
+    #expect(RibbonShade(contrast: .increased).mark == 0.18)
+  }
+
   @Test func aLittleActivityStandsOutWithIncreasedContrast() {
     let shade = RibbonShade(isQuiet: false, increasesContrast: true)
     #expect(shade.filled(faintest) >= 2 * shade.resting)
