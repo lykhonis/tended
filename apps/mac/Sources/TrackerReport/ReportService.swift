@@ -88,9 +88,9 @@ public struct ReportService: Sendable {
   private func range(from startDay: LocalDay, to endDay: LocalDay, now: Int64) throws -> TimeRange {
     let facts = try calculation.calculationInput(range: TimeRange(start: now, end: now), now: now, config: nil)
     let zones = Facts.zones(observations: facts.observations)
-    guard startDay <= endDay, let start = zones.range(of: startDay).first?.start,
-      let end = zones.range(of: endDay).last?.end
-    else { throw ReportError.noSuchPeriod(startDay: startDay, endDay: endDay) }
-    return TimeRange(start: start, end: end)
+    guard startDay <= endDay, let range = zones.range(from: startDay, to: endDay) else {
+      throw ReportError.noSuchPeriod(startDay: startDay, endDay: endDay)
+    }
+    return range
   }
 }

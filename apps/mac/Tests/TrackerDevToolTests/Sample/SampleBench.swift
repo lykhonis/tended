@@ -51,12 +51,12 @@ struct SampleBench {
   func calculate(now: Int64 = now) throws -> CalculationResult {
     let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: Self.timeZone)])
     let days = SampleDays.days(endingAt: now, timeZone: Self.timeZone)
-    guard let start = days.first.flatMap({ zones.range(of: $0).first?.start }),
-      let end = days.last.flatMap({ zones.range(of: $0).last?.end })
-    else { throw NoSuchDays() }
+    guard let first = days.first, let last = days.last, let range = zones.range(from: first, to: last) else {
+      throw NoSuchDays()
+    }
     return Calculation.run(
       try CalculationLoader(database: TrackerDatabase(path: database))
-        .calculationInput(range: TimeRange(start: start, end: end), now: now, config: nil))
+        .calculationInput(range: range, now: now, config: nil))
   }
 
   struct Stored: Equatable {

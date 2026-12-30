@@ -11,11 +11,9 @@ extension Calculation {
     guard let earliest = moments.min(), let latest = moments.max() else { return nil }
     let zones = Facts.zones(observations: observations)
     let lastDay = max(zones.day(at: input.now), zones.day(at: latest))
-    guard let start = zones.range(of: zones.day(at: earliest)).first?.start,
-      let end = zones.range(of: lastDay).last?.end
-    else {
+    guard let range = zones.range(from: zones.day(at: earliest), to: lastDay) else {
       preconditionFailure("A moment always lies in a range of its own local day")
     }
-    return TimeRange(start: start, end: end)
+    return range
   }
 }

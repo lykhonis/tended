@@ -64,6 +64,11 @@ public struct ZoneHistory: Sendable {
     }
   }
 
+  public func range(from first: LocalDay, to last: LocalDay) -> TimeRange? {
+    guard let start = range(of: first).first?.start, let end = range(of: last).last?.end else { return nil }
+    return TimeRange(start: start, end: end)
+  }
+
   private static func style(in zone: TimeZone) -> Date.ISO8601FormatStyle {
     Date.ISO8601FormatStyle(timeZone: zone).year().month().day()
   }
