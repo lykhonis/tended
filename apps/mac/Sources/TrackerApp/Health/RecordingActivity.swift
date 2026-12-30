@@ -15,7 +15,7 @@ public final class RecordingActivity: Sendable {
       switch self {
       case .spool(.listing), .spool(.reading), .reader, .monitor: true
       case .presence(.storage), .presence(.runningTime), .presence(.wakeTime): true
-      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status), .presence(.pauses): false
+      case .spool(.listingAside), .spool(.positions), .spool(.cleaning), .spool(.status): false
       }
     }
   }
@@ -71,7 +71,6 @@ public final class RecordingActivity: Sendable {
     case .reader: "opencode activity is no longer stored. Quit and open the app again."
     case .monitor: "Your presence is no longer stored. Quit and open the app again."
     case .presence(.runningTime): "The running time of the app could not be stored."
-    case .presence(.pauses): "Your pauses could not be read."
     case .presence(.wakeTime): "The time your Mac woke could not be read."
     }
   }

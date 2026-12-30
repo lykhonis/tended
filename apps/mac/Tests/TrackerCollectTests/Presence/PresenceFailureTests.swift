@@ -74,12 +74,10 @@ import TrackerCore
 
   @Test func eachWorkIsReportedAsItsOwn() async throws {
     try await bench.run(
-      from: start, store: FailingStore(bench.store, failingReads: [1]),
-      runs: FailingRuns(bench.runs, failingCalls: [2, 3, 4]),
+      from: start, runs: FailingRuns(bench.runs, failingCalls: [2, 3, 4]),
       .sample(at: time("10:01:00"), lastInput: time("10:00:35")),
       .check { [bench] in
         #expect(bench.failure(.runningTime) == "WriteError()")
-        #expect(bench.failure(.pauses) == "ReadError()")
         #expect(bench.failure(.storage) == nil)
       },
       .sampleWithoutWakeTime(at: time("10:02:00"), lastInput: time("10:01:35")),
@@ -89,9 +87,21 @@ import TrackerCore
       },
       .sample(at: time("10:03:00"), lastInput: time("10:02:35")))
     #expect(bench.failure(.runningTime) == nil)
-    #expect(bench.failure(.pauses) == nil)
     #expect(bench.failure(.wakeTime) == nil)
     #expect(try bench.observations(.inputMinute).count == 2)
+  }
+
+  @Test func aMinuteIsWrittenWithoutReadingTheStore() async throws {
+    let store = FailingStore(bench.store)
+    try await bench.run(
+      from: start, store: store,
+      .sample(at: time("10:01:00"), lastInput: time("10:00:45")),
+      .sample(at: time("10:02:00"), lastInput: time("10:01:45")),
+      .sample(at: time("10:03:00"), lastInput: time("10:02:45")))
+    #expect(
+      try bench.observations(.inputMinute).map(\.at) == [time("10:00:00"), time("10:01:00"), time("10:02:00")])
+    #expect(store.reads == 0)
+    #expect(bench.failures.isEmpty)
   }
 
   @Test func eventsThatCannotBeObservedAreAnError() async throws {

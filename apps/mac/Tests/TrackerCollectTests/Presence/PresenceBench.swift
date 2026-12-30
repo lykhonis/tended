@@ -154,24 +154,21 @@ final class FakePresence: PresenceSystem {
 }
 
 struct WriteError: Error {}
-struct ReadError: Error {}
 
 /// The real store, with a record of what it was asked to insert and of how often observations were read. It fails at the
-/// inserts and the reads it is given, each counted from 1.
+/// inserts it is given, counted from 1.
 final class FailingStore: ObservationStoring {
   private let store: ObservationStore
   private let failingCalls: Set<Int>
-  private let failingReads: Set<Int>
   private let asked = Mutex<[[Observation]]>([])
   private let read = Mutex(0)
 
   var inserts: [[Observation]] { asked.withLock { $0 } }
   var reads: Int { read.withLock { $0 } }
 
-  init(_ store: ObservationStore, failingCalls: Set<Int> = [], failingReads: Set<Int> = []) {
+  init(_ store: ObservationStore, failingCalls: Set<Int> = []) {
     self.store = store
     self.failingCalls = failingCalls
-    self.failingReads = failingReads
   }
 
   func insert(_ observations: [Observation], receivedAt: Int64) throws -> Int {
@@ -185,11 +182,7 @@ final class FailingStore: ObservationStoring {
 
   func store(_ batch: SpoolBatch) throws -> Int { try store.store(batch) }
   func observations(_ query: ObservationQuery) throws -> [Observation] {
-    let call = read.withLock {
-      $0 += 1
-      return $0
-    }
-    if failingReads.contains(call) { throw ReadError() }
+    read.withLock { $0 += 1 }
     return try store.observations(query)
   }
 

@@ -48,15 +48,14 @@ import TrackerCore
     #expect(day.attention().rows == [Row("10:00", "11:00", .correction, nil, SampleRules.clientB)])
   }
 
-  @Test func aLockedScreenASleepAndAPauseGiveNothing() {
+  @Test func aLockedScreenAndASleepGiveNothing() {
     for (start, end) in [
-      (.screenLocked, .screenUnlocked), (.systemSlept, .systemWoke), (.pauseStarted, .pauseEnded),
+      (.screenLocked, .screenUnlocked), (.systemSlept, .systemWoke),
     ] as [(ObservationData, ObservationData)] {
       var day = SampleRules.day()
       day.busy(from: "10:00", until: "10:20")
-      let source: ObservationSource = start == .pauseStarted ? .manual : .presence
-      day.add(start, from: source, at: "10:05")
-      day.add(end, from: source, at: "10:15")
+      day.add(start, from: .presence, at: "10:05")
+      day.add(end, from: .presence, at: "10:15")
       #expect(day.attention().rows == [.elsewhere("10:00", "10:05"), .elsewhere("10:15", "10:20")])
     }
   }
@@ -111,15 +110,6 @@ import TrackerCore
     day.lock(from: "10:01")
     day.lock(from: "10:20", until: "10:30")
     #expect(day.attention().rows == [.elsewhere("10:00", "10:01"), .elsewhere("10:30", "10:40")])
-  }
-
-  @Test func aPauseLeavesTheAgentRunsAsTheyAre() {
-    var day = SampleRules.day()
-    day.agentRun("ses-a", from: "10:00", until: "11:00")
-    let runs = day.agentRuns()
-    day.pause(from: "10:20", until: "10:40")
-    #expect(day.agentRuns() == runs)
-    #expect(runs.ranges(of: "ses-a") == [stretch("10:00", "11:00")])
   }
 
   @Test func aSleepEndsLikeItDoesForAgentRuns() {

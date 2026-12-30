@@ -34,13 +34,12 @@ public enum Calculation {
       + TurnTarget.opening(
         in: input.range, observations: observations, sessions: sessions, targets: targets)
     let shared = Billing.sharedSessions(attention: attention, agentRuns: agentRuns, turns: turns, sessions: sessions)
-    let pauses = PauseHistory(observations: observations)
     return CalculationResult(
       sessions: sessions.behind(attention, agentRuns), attention: attention, agentRuns: agentRuns, clock: clock,
       lines: Billing.lines(
         clock: clock, sessions: sessions, shared: shared, settings: settings, terms: terms, zones: zones),
       unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: zones), sharedSessions: shared,
-      now: NowState(attention: allAttention, isPaused: pauses.isPaused(at: input.now), now: input.now))
+      now: NowState(attention: allAttention, now: input.now))
   }
 
   /// How far outside a range observations can still change what is inside it: the longest limit of any day.

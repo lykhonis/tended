@@ -27,7 +27,7 @@ extension Observation {
       guard ObservationLimits.count.contains(count) else { throw .countOutOfRange }
     case .sessionRemoved, .promptSent, .runStarted, .runAlive, .runEnded, .ownerAsked, .ownerAnswered, .viewChanged,
       .viewAlive, .viewClosed, .spoolOpened, .spoolClosed, .screenLocked, .screenUnlocked, .systemSlept, .systemWoke,
-      .timezoneChanged, .pinStarted, .pinEnded, .pauseStarted, .pauseEnded:
+      .timezoneChanged, .pinStarted, .pinEnded:
       break
     }
   }

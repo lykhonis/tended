@@ -59,7 +59,7 @@ struct LoadedPart {
     let states: Set<ObservationKind> = [.pinStarted, .pinEnded, .screenLocked, .systemSlept, .systemWoke]
     let earliest = families.first { $0.at < window.start }?.at ?? window.start
     let changes = before.filter { states.contains($0.data.kind) && earliest <= $0.at }
-    let latest = states.union([.screenUnlocked, .pauseStarted, .pauseEnded]).compactMap { kind in
+    let latest = states.union([.screenUnlocked]).compactMap { kind in
       before.last { $0.data.kind == kind }
     }
     // What was already on at the earliest observation loaded, and can have ended before the part.

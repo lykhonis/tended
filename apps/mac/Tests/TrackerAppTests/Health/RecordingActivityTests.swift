@@ -81,7 +81,7 @@ import TrackerCore
     (.spool(.listing), .notRecording), (.spool(.reading("one.jsonl")), .notRecording),
     (.spool(.positions), .recording), (.spool(.listingAside), .recording), (.spool(.cleaning("one.jsonl")), .recording),
     (.spool(.status), .recording),
-    (.reader, .notRecording), (.monitor, .notRecording), (.presence(.pauses), .recording),
+    (.reader, .notRecording), (.monitor, .notRecording),
   ])
   func whatIsNotStoredShowsInTheMenuBar(source: RecordingActivity.Source, indicator: RecordingIndicator) async {
     let bench = HealthBench()

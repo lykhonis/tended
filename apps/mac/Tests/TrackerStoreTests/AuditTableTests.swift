@@ -61,7 +61,7 @@ import TrackerStore
 
   @Test func theLatestObservationOfAKindIsFoundByAnIndex() throws {
     let plan = try plain.rows(
-      "EXPLAIN QUERY PLAN SELECT id FROM observation WHERE kind = 'pause.started' AND at < 5 ORDER BY at DESC LIMIT 1")
+      "EXPLAIN QUERY PLAN SELECT id FROM observation WHERE kind = 'pin.started' AND at < 5 ORDER BY at DESC LIMIT 1")
     #expect(plan.count == 1)
     #expect(plan.first?.last??.contains("USING INDEX observation_kind_at (kind=? AND at<?)") == true)
   }

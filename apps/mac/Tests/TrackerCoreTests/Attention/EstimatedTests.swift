@@ -184,31 +184,4 @@ import TrackerCore
         Row("10:05", "10:20", .correction, nil, SampleRules.clientB, basis: .estimated)
       ])
   }
-
-  // MARK: Paused
-
-  @Test func aPauseGivesNoAttentionWhileAPinIsOnAndTheOwnerTypes() {
-    var day = SampleRules.day()
-    day.pause(from: "10:00", until: "10:10")
-    day.pin("client-b", at: "09:50")
-    day.inFront("ses-a", from: "09:50", until: "10:20")
-    day.busy(from: "09:50", until: "10:20")
-    #expect(day.attention(from: "10:00", until: "10:10").isEmpty)
-    #expect(
-      day.attention(from: "10:10", until: "10:11").rows == [Row("10:10", "10:11", .pin, nil, SampleRules.clientB)])
-  }
-
-  @Test func aPauseGivesNoEstimateAlsoWhenItStartedBeforeTheAppStoppedAndHasNoEnd() {
-    var day = day()
-    day.appRuns = [DayBuilder.run(from: "09:00", stopped: "10:00")]
-    day.prompt("ses-a", at: "01-06 10:00")
-    day.agentRun("ses-a", from: "01-06 10:00", until: "01-06 10:05")
-    let runs = day.agentRuns()
-    #expect(!day.attention().isEmpty)
-    day.pause(from: "09:30")
-    #expect(day.attention().isEmpty)
-    #expect(day.agentRuns() == runs)
-    day.add(.pauseEnded, from: .manual, at: "01-06 10:02")
-    #expect(day.attention().rows == [waitForA("01-06 10:02", "01-06 10:05"), onA("01-06 10:05", "01-06 10:08")])
-  }
 }

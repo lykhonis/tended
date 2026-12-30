@@ -75,7 +75,7 @@ import TrackerStore
     _ = try plain.rows("PRAGMA wal_autocheckpoint = 0")
     let mainFile = try file.bytes()
     try plain.execute(
-      "INSERT INTO observation VALUES ('late', 'manual', 'pause.started', 5, NULL, '{}', 6)")
+      "INSERT INTO observation VALUES ('late', 'manual', 'pin.ended', 5, NULL, '{}', 6)")
     #expect(try file.bytes() == mainFile)
     let rows = try EarlierDatabase.rows(plain)
     _ = try file.open()
@@ -110,7 +110,7 @@ import TrackerStore
   func theNextOpeningAfterAStopCopiesAndMigrates(stop: String) throws {
     let plain = try EarlierDatabase.make(at: file.path)
     let whole = try file.bytes()
-    try plain.execute("INSERT INTO observation VALUES ('late', 'manual', 'pause.started', 5, NULL, '{}', 6)")
+    try plain.execute("INSERT INTO observation VALUES ('late', 'manual', 'pin.ended', 5, NULL, '{}', 6)")
     let rows = try EarlierDatabase.rows(plain)
     if stop == "half a copy" { try whole.prefix(whole.count / 2).write(to: URL(filePath: partial)) }
     if stop == "a whole copy without its name" { try whole.write(to: URL(filePath: partial)) }

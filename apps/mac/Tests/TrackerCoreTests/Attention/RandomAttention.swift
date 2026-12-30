@@ -212,7 +212,6 @@ struct RandomAttention {
     let kinds: [ObservationData] = [
       .pinStarted(clientID: "client-a", projectID: nil), .pinStarted(clientID: "client-b", projectID: "app"),
       .pinEnded, .screenLocked, .screenUnlocked, .screenUnlocked, .systemSlept, .systemWoke, .systemWoke,
-      .pauseStarted, .pauseEnded, .pauseEnded,
     ]
     return observation(kinds[random.integer(0...(kinds.count - 1))], at: moment())
   }
@@ -253,7 +252,7 @@ extension ObservationKind {
     switch self {
     case .viewChanged, .viewAlive, .viewClosed: .terminal
     case .inputMinute, .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged: .presence
-    case .pinStarted, .pinEnded, .pauseStarted, .pauseEnded: .manual
+    case .pinStarted, .pinEnded: .manual
     default: .server
     }
   }

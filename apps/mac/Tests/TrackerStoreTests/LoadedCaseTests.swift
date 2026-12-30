@@ -500,15 +500,6 @@ import TrackerStore
     #expect(try result("10:00", "11:00").attention.map(\.target) == [clientB])
   }
 
-  @Test mutating func aPauseFromDaysBeforeHoldsUntilItIsEnded() throws {
-    add(.pinStarted(clientID: "client-b", projectID: nil), nil, 5, "09:00", from: .manual)
-    add(.pauseStarted, nil, 5, "10:00", from: .manual)
-    #expect(try result("10:00", "11:00").attention.isEmpty)
-    #expect(try result("10:00", "11:00").now == .paused)
-    add(.pauseEnded, nil, 6, "10:00", from: .manual)
-    #expect(try result("10:00", "11:00").attention.map(\.target) == [clientB])
-  }
-
   /// The day is that of Tokyo, where the owner went in the days before, and so is the rule of that day.
   @Test mutating func theTimeZoneFromDaysBeforeDecidesTheDay() throws {
     add(.timezoneChanged(identifier: "Asia/Tokyo"), nil, 2, "10:00", from: .presence)
