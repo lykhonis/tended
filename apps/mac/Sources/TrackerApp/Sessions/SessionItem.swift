@@ -36,7 +36,7 @@ struct SessionItem: Equatable, Identifiable {
 
   init(_ session: LiveSession, day: ActivityDay, time: LocalTime) {
     id = session.id
-    title = Self.oneLine(session.title) ?? "Untitled session"
+    title = Self.title(session.title)
     path = session.folder
     folder = session.folder.map { URL(filePath: $0).lastPathComponent }
     signal = SessionSignal(session.state)
@@ -47,6 +47,8 @@ struct SessionItem: Equatable, Identifiable {
     subagents = session.subagents.map { SubagentItem($0, time: time) }
     events = session.events.map { EventItem($0, time: time) }
   }
+
+  static func title(_ title: String?) -> String { oneLine(title) ?? "Untitled session" }
 
   fileprivate static func oneLine(_ title: String?) -> String? {
     let words = title?.split(whereSeparator: \.isWhitespace).joined(separator: " ")
