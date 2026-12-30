@@ -16,7 +16,8 @@ extension OwnedFolder {
         let manifest = files.readJSON(Manifest.self, "\(folder)/\(BundledPlugin.manifestName)")
         return Signs(
           hasInstallFile: install != nil, isNamedAsOurs: manifest?.name == plugin.name,
-          isCurrent: install?.version == plugin.version)
+          isCurrent: install == plugin.installFile(spoolDirectory: paths.spool)
+            && (try? plugin.content(files: files)).map { files.holds($0, in: folder) } ?? false)
       })
   }
 }

@@ -31,6 +31,17 @@ struct BundledPlugin {
     }
   }
 
+  func installFile(spoolDirectory: String) -> InstallFile {
+    InstallFile(spoolDirectory: spoolDirectory, version: version)
+  }
+
+  /// What is in each file, by its path relative to the folder.
+  func content(files: any SetupFiles) throws -> [String: Data] {
+    try entries.reduce(into: [:]) { content, entry in
+      if entry.kind == .file { content[entry.path] = try files.read("\(folder)/\(entry.path)") }
+    }
+  }
+
   /// Makes a complete copy with its install file, which outlasts a loss of power when this returns.
   func build(at target: String, spoolDirectory: String, files: any SetupFiles) throws {
     var folders = [target]
@@ -44,8 +55,7 @@ struct BundledPlugin {
         try files.createLasting(path, files.read("\(folder)/\(entry.path)"))
       }
     }
-    let install = InstallFile(spoolDirectory: spoolDirectory, version: version)
-    try files.createLastingJSON("\(target)/\(InstallFile.name)", install)
+    try files.createLastingJSON("\(target)/\(InstallFile.name)", installFile(spoolDirectory: spoolDirectory))
     for folder in folders { try files.writeThrough(folder) }
   }
 }

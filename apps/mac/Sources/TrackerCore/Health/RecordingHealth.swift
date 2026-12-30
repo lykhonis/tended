@@ -4,7 +4,7 @@ public enum PluginHealth: Sendable, Equatable {
   /// Something of the plugin's name is there that is not ours.
   case foreignFolder
   case damaged
-  /// Another version than the one the app carries.
+  /// Another one than the app would install now.
   case outdated
   case installed
   /// The plugin is in place and opencode does not list it.
