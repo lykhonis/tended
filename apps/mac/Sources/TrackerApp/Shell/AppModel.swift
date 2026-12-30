@@ -1,0 +1,168 @@
+import AppKit
+import Observation
+
+// Imported one by one: the type `Observation` of this module would hide the module of the same name from `@Observable`.
+import struct TrackerCore.AppPaths
+import protocol TrackerCore.ObservationStoring
+import struct TrackerCore.SpoolStatus
+
+/// The parts of the app that record and that tell about it.
+public struct AppServices: Sendable {
+  let store: any ObservationStoring
+  let installer: any PluginInstalling
+  let spoolStatus: @Sendable () -> SpoolStatus
+  let activity: RecordingActivity
+  let readSpool: @Sendable () async throws -> Void
+  let watchPresence: @Sendable () async throws -> Void
+
+  /// `readSpool` and `watchPresence` run until their task is cancelled.
+  public init(
+    store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
+    activity: RecordingActivity, readSpool: @escaping @Sendable () async throws -> Void,
+    watchPresence: @escaping @Sendable () async throws -> Void
+  ) {
+    self.store = store
+    self.installer = installer
+    self.spoolStatus = spoolStatus
+    self.activity = activity
+    self.readSpool = readSpool
+    self.watchPresence = watchPresence
+  }
+}
+
+/// The app from its start to its end.
+@MainActor @Observable
+public final class AppModel {
+  enum Phase {
+    case starting
+    case running(HealthModel)
+    case failed(RecordingSummary)
+  }
+
+  private(set) var phase = Phase.starting
+  let name: String
+  let login: LoginItemModel
+  let settings = SettingsModel()
+  public let appearance: AppearanceModel
+  let build: BuildMode
+
+  private let paths: AppPaths
+  private let preferences: any Preferences
+  private let now: @Sendable () -> Int64
+  private let open: @Sendable () throws -> AppServices
+  private var opening: Task<Void, Never>?
+  private var following: Task<Void, Never>?
+  private var recording: [Task<Void, Never>] = []
+
+  /// `open` opens the database and makes the services. When it throws, the app shows the error and records nothing.
+  /// `now` gives milliseconds since 1970 in UTC.
+  public convenience init(
+    name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, now: @escaping @Sendable () -> Int64,
+    open: @escaping @Sendable () throws -> AppServices
+  ) {
+    self.init(
+      name: name, paths: paths, build: build, login: login, preferences: build.preferences, now: now, open: open)
+  }
+
+  init(
+    name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, preferences: any Preferences,
+    now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
+  ) {
+    self.name = name
+    self.paths = paths
+    self.build = build
+    self.login = login
+    self.preferences = preferences
+    self.now = now
+    self.open = open
+    appearance = AppearanceModel(preferences: preferences) { NSApplication.shared.appearance = $0 }
+  }
+
+  var overview: Overview {
+    switch phase {
+    case .starting: .checking
+    case .running(let health): health.overview
+    case .failed(let summary):
+      Overview(
+        indicator: .notRecording, title: RecordingIndicator.notRecording.label,
+        problem: Overview.Problem(text: summary.title, action: .details), ribbon: .resting())
+    }
+  }
+
+  /// What the menu bar item shows.
+  var menuBarIndicator: RecordingIndicator { health?.menuBarIndicator ?? overview.indicator }
+
+  /// Shows the records of now at once, then looks again whether recording works, which takes longer.
+  func popoverOpened() async {
+    await refresh()
+    await health?.check()
+  }
+
+  /// Reads again what was recorded.
+  func refresh() async { await health?.refresh() }
+
+  /// The part of the solution that comes after the Recording pane is open.
+  func solve(_ action: Overview.Action) async {
+    switch action {
+    case .change: await health?.prepareInstall()
+    case .review: await health?.review()
+    case .details: break
+    }
+  }
+
+  private var health: HealthModel? {
+    if case .running(let health) = phase { health } else { nil }
+  }
+
+  /// Returns when the app records, or cannot.
+  public func start() async {
+    let opening = Task { await openServices() }
+    self.opening = opening
+    await opening.value
+  }
+
+  /// Returns when everything that was observed is stored. This can take some seconds while the database is locked.
+  public func stop() async {
+    await opening?.value
+    following?.cancel()
+    for part in recording { part.cancel() }
+    for part in recording { await part.value }
+  }
+
+  private func openServices() async {
+    let services: AppServices
+    do {
+      services = try await Blocking.run(open)
+    } catch {
+      phase = .failed(
+        RecordingSummary(
+          title: "The records could not be opened",
+          detail: .of(error, otherwise: "Quit and open the app again.")))
+      return
+    }
+    let health = HealthModel(
+      store: services.store, installer: services.installer, spoolStatus: services.spoolStatus,
+      activity: services.activity, paths: paths, preferences: preferences,
+      canChangePlugin: build.canChangePlugin, now: now)
+    recording = [
+      Self.run(services.readSpool, .reader, services.activity),
+      Self.run(services.watchPresence, .monitor, services.activity),
+    ]
+    following = Task { await health.follow() }
+    phase = .running(health)
+    Task { await health.check() }
+  }
+
+  private static func run(
+    _ part: @escaping @Sendable () async throws -> Void, _ source: RecordingActivity.Source,
+    _ activity: RecordingActivity
+  ) -> Task<Void, Never> {
+    Task {
+      do {
+        try await part()
+      } catch {
+        activity.failed(error, source)
+      }
+    }
+  }
+}

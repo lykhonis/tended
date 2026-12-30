@@ -1,0 +1,34 @@
+import Foundation
+
+/// Times in the words and on the clock of the viewer. They are given in milliseconds since 1970 in UTC.
+struct LocalTime: Sendable {
+  var locale = Locale.autoupdatingCurrent
+  var timeZone = TimeZone.autoupdatingCurrent
+
+  /// With the day, which for today and yesterday is their name.
+  func dayAndTime(_ milliseconds: Int64) -> String { text(milliseconds, .medium) }
+  func time(_ milliseconds: Int64) -> String { text(milliseconds, .none) }
+
+  /// A full hour of the clock, as short as it goes.
+  func hour(_ hour: Int) -> String {
+    switch locale.hourCycle {
+    case .zeroToTwentyThree, .oneToTwentyFour: return hour.formatted(.number.locale(locale))
+    case .oneToTwelve, .zeroToEleven: break
+    @unknown default: break
+    }
+    var style = Date.FormatStyle(locale: locale).hour()
+    style.timeZone = .gmt
+    return Date(timeIntervalSince1970: Double(hour) * 3600).formatted(style)
+  }
+
+  private func text(_ milliseconds: Int64, _ dateStyle: DateFormatter.Style) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = locale
+    formatter.timeZone = timeZone
+    formatter.dateStyle = dateStyle
+    formatter.timeStyle = .short
+    formatter.formattingContext = .middleOfSentence
+    formatter.doesRelativeDateFormatting = dateStyle != .none
+    return formatter.string(from: Date(timeIntervalSince1970: Double(milliseconds) / 1000))
+  }
+}

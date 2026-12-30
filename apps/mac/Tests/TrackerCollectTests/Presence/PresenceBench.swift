@@ -9,9 +9,12 @@ final class PresenceBench: Sendable {
   let store: ObservationStore
   let runs: RunStore
   private let folder: URL
-  private let failed = Mutex<[String]>([])
+  private let reported = Mutex<[(work: PresenceWork, error: String?)]>([])
 
-  var failures: [String] { failed.withLock { $0 } }
+  var failures: [String] { reported.withLock { $0.compactMap(\.error) } }
+
+  /// What was reported last of this work: `nil` when it worked or was not tried.
+  func failure(_ work: PresenceWork) -> String? { reported.withLock { $0.last { $0.work == work }?.error } }
 
   init() throws {
     folder = FileManager.default.temporaryDirectory.appending(path: "tracker-presence-\(UUID().uuidString)")
@@ -31,7 +34,10 @@ final class PresenceBench: Sendable {
   ) -> PresenceMonitor {
     PresenceMonitor(
       system: system, store: store ?? self.store, runs: runs ?? self.runs, now: { system.now },
-      onFailure: { [self] error in failed.withLock { $0.append(String(describing: error)) } })
+      report: { [self] work, outcome in
+        let error: String? = if case .failure(let error) = outcome { String(describing: error) } else { nil }
+        reported.withLock { $0.append((work, error)) }
+      })
   }
 
   /// Runs a new monitor, as after a start of the app, until the steps are done.

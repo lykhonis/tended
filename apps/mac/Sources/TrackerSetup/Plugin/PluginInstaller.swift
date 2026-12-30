@@ -35,6 +35,11 @@ public actor PluginInstaller {
     lock = InstallLock(files: files, paths: paths, wait: wait)
   }
 
+  /// Where the plugin goes, whatever is there now.
+  public func folder() async throws -> String {
+    try await oneAtATime { try folders(in: await opencode.configDirectory()).plugin.path }
+  }
+
   /// What an install of the plugin alone would create now. Changes nothing, and throws what the install would.
   public func plan() async throws -> InstallPlan { try await plan(skillBody: nil) }
 

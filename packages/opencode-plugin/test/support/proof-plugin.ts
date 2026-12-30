@@ -22,6 +22,7 @@ import { readServerFile } from "../../../opencode-sandbox/src/server-file.ts";
 import { field } from "../../src/map.ts";
 import { DROP_REASONS, type DropReason } from "../../src/observation.ts";
 import { PAGE_SIZE } from "../../src/sessions.ts";
+import { sandboxFolder } from "./model-setup.ts";
 import {
   api,
   createSession,
@@ -32,7 +33,7 @@ import {
   seconds,
   until,
 } from "./opencode.ts";
-import { proofFolders, sandboxFolder } from "./proof-setup.ts";
+import { proofFolders } from "./proof-setup.ts";
 import {
   isClosed,
   isOfKind,

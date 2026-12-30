@@ -26,6 +26,11 @@ import TrackerSetup
     #expect(try bench.everything() == before)
   }
 
+  @Test func theFolderIsNamedAlsoWhenItIsNotOurs() async throws {
+    try bench.putFolder(["other.txt": "not ours"])
+    #expect(try await bench.installer().folder() == bench.installed)
+  }
+
   @Test func thePlanNamesAMissingFolderForPlugins() async throws {
     try FileManager.default.removeItem(atPath: bench.plugins)
     let plan = try await bench.installer().plan()

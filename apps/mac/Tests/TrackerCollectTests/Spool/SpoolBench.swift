@@ -16,8 +16,11 @@ final class SpoolBench: Sendable {
   let recorder: StoreRecorder
   private let root: URL
   private let failed = Mutex<[Failure]>([])
+  private let reported = Mutex<[SpoolWork: Bool]>([:])
 
   var failures: [Failure] { failed.withLock { $0 } }
+  /// The works whose last report was a failure.
+  var failing: Set<SpoolWork> { Set(reported.withLock { $0.filter { !$0.value }.keys }) }
   var files: SystemSpoolFiles { SystemSpoolFiles(folder: spool) }
 
   init() throws {
@@ -62,13 +65,19 @@ final class SpoolBench: Sendable {
   /// A new reader, as after a start of the app. `Samples.living` is the only process.
   func reader(
     store: (any ObservationStoring)? = nil, files: (any SpoolFiles)? = nil, watcher: any FolderWatching = Steps([]),
-    processExists: @escaping @Sendable (Int32) -> Bool = { $0 == Samples.living }
+    processExists: @escaping @Sendable (Int32) -> Bool = { $0 == Samples.living },
+    untilRetry: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(600)) }
   ) -> SpoolReader {
     SpoolReader(
       files: files ?? self.files, store: store ?? recorder, watcher: watcher, processExists: processExists,
-      now: { 5000 },
-      onFailure: { [self] error, file in
-        failed.withLock { $0.append(Failure(file: file, error: String(describing: error))) }
+      now: { 5000 }, untilRetry: untilRetry, onStored: {},
+      report: { [self] work, outcome in
+        switch outcome {
+        case .success: reported.withLock { $0[work] = true }
+        case .failure(let error):
+          reported.withLock { $0[work] = false }
+          failed.withLock { $0.append(Failure(file: work.file ?? spool, error: String(describing: error))) }
+        }
       })
   }
 

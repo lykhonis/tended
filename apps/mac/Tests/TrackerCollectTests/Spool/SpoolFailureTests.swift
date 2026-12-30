@@ -54,6 +54,33 @@ import TrackerCore
     #expect(try bench.store.spoolFiles().isEmpty)
   }
 
+  @Test func aFailedForgettingIsTriedAgainAtTheNextChange() async throws {
+    let calls = Counter()
+    let failing = StoreRecorder(bench.store, beforeForget: { _ in if calls.next() == 1 { throw StopError() } })
+    try await bench.read(
+      store: failing,
+      then: { [bench, first] () throws in
+        #expect(try bench.names().isEmpty)
+        #expect(try bench.store.spoolFiles() == [first])
+        #expect(bench.failing == [.cleaning(first)])
+      })
+    #expect(try bench.store.spoolFiles().isEmpty)
+    #expect(bench.failing.isEmpty)
+  }
+
+  /// A file without content never gets a position, so nothing in the store tells of it.
+  @Test func anEmptyFileThatCouldNotBeDeletedIsNoFailureOnceItIsGone() async throws {
+    let empty = Samples.name(process: Samples.gone, instance: "112233445566")
+    try bench.write(empty)
+    try bench.allowWriting(false)
+    try await bench.read(then: { [bench, first, second] in
+      #expect(bench.failing == [.cleaning(empty), .cleaning(first), .cleaning(second)])
+      try bench.allowWriting(true)
+      try FileManager.default.removeItem(atPath: bench.path(empty))
+    })
+    #expect(bench.failing.isEmpty)
+  }
+
   @Test func aFileThatCannotBeReadStopsNoOther() async throws {
     try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: bench.path(first))
     try await bench.read()
