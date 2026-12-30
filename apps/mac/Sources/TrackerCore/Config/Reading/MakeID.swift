@@ -8,14 +8,19 @@ extension Config {
     let latin = name.applyingTransform(StringTransform(rawValue: "Latin-ASCII"), reverse: false) ?? name
     let words = latin.lowercased().split { !$0.isASCII || !($0.isLetter || $0.isNumber) }
     let base = words.isEmpty ? "unnamed" : words.joined(separator: "-")
-    var id = shortened(base, by: 0)
+    return firstFree(taken: taken, separator: "-") { shortened(base, by: $0.count) + $0 }
+  }
+
+  /// The first text that is not taken. `text` makes each from its ending, which is empty and then the separator with a
+  /// number from 2 on.
+  static func firstFree(taken: Set<String>, separator: String, text: (String) -> String) -> String {
+    var free = text("")
     var number = 2
-    while taken.contains(id) {
-      let ending = "-\(number)"
-      id = shortened(base, by: ending.count) + ending
+    while taken.contains(free) {
+      free = text("\(separator)\(number)")
       number += 1
     }
-    return id
+    return free
   }
 
   /// Cut to the length of an identifier without `reserved` characters, and never after a hyphen.
