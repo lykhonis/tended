@@ -1,14 +1,7 @@
 import Foundation
 
 /// The rows of one kind added up.
-public struct TotalRow: Sendable, Equatable, Codable {
-  /// The keys of saved reports. A saved report is never rewritten, so they never change.
-  private enum CodingKeys: String, CodingKey {
-    case kind = "kind"
-    case hours = "hours"
-    case amounts = "amounts"
-  }
-
+public struct TotalRow: Sendable, Equatable {
   public let kind: ReportRowKind
   public let hours: Decimal
   /// One for each currency, ordered by its code; empty when no row of the kind has an amount.
@@ -22,18 +15,7 @@ public struct TotalRow: Sendable, Equatable, Codable {
 }
 
 /// The lines of one client added up. Rounded hours are added and never rounded again.
-public struct ClientTotal: Sendable, Equatable, Codable {
-  /// The keys of saved reports. A saved report is never rewritten, so they never change.
-  private enum CodingKeys: String, CodingKey {
-    case clientID = "clientID"
-    case attentionHours = "attentionHours"
-    case agentHours = "agentHours"
-    case estimatedAttentionSeconds = "estimatedAttentionSeconds"
-    case estimatedAgentSeconds = "estimatedAgentSeconds"
-    case rows = "rows"
-    case amounts = "amounts"
-  }
-
+public struct ClientTotal: Sendable, Equatable {
   public let clientID: String
   public let attentionHours: Decimal
   public let agentHours: Decimal

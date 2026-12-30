@@ -32,13 +32,6 @@ import TrackerCore
     + #""estimatedAgentSeconds":0,"estimatedAttentionSeconds":0,"projectID":null,"rows":[],"segments":[],"#
     + #""sessionTitles":[]}"#
 
-  private static let total =
-    #"{"agentHours":0.0833333333,"amounts":[{"amount":98765432109876543.21,"currency":"EUR"},"#
-    + #"{"amount":3,"currency":"JPY"}],"attentionHours":0.25,"clientID":"client-a","estimatedAgentSeconds":300,"#
-    + #""estimatedAttentionSeconds":60,"rows":["#
-    + #"{"amounts":[{"amount":12.35,"currency":"EUR"}],"hours":0.25,"kind":"attention"},"#
-    + #"{"amounts":[],"hours":0.0833333333,"kind":"agent"}]}"#
-
   private func segment(
     _ start: Moment, _ end: Moment, _ category: ClockCategory, _ shares: [ProjectShare], _ basis: Basis,
     _ evidence: [String]
@@ -98,19 +91,6 @@ import TrackerCore
     #expect(try read(ReportLine.self, Self.lineWithoutOptionalValues) == expected)
   }
 
-  @Test func aStoredTotalIsReadAndWrittenExactly() throws {
-    let expected = ClientTotal(
-      clientID: "client-a", attentionHours: decimal("0.25"), agentHours: decimal("0.0833333333"),
-      estimatedAttentionSeconds: 60, estimatedAgentSeconds: 300,
-      rows: [
-        TotalRow(kind: .attention, hours: decimal("0.25"), amounts: [money("12.35")]),
-        TotalRow(kind: .agent, hours: decimal("0.0833333333"), amounts: []),
-      ],
-      amounts: [money("98765432109876543.21"), money("3", "JPY")])
-    #expect(try text(expected) == Self.total)
-    #expect(try read(ClientTotal.self, Self.total) == expected)
-  }
-
   /// The stored text with one key after the other renamed, at every depth.
   private static func withOneKeyMissing(_ text: String) -> [String] {
     text.matches(of: /"\w+":/).map { text.replacingCharacters(in: $0.range, with: #""gone":"#) }
@@ -119,10 +99,5 @@ import TrackerCore
   @Test(arguments: withOneKeyMissing(line) + withOneKeyMissing(lineWithoutOptionalValues))
   func aMissingKeyOfALineIsAnError(text: String) {
     #expect(throws: DecodingError.self) { try read(ReportLine.self, text) }
-  }
-
-  @Test(arguments: withOneKeyMissing(total))
-  func aMissingKeyOfATotalIsAnError(text: String) {
-    #expect(throws: DecodingError.self) { try read(ClientTotal.self, text) }
   }
 }
