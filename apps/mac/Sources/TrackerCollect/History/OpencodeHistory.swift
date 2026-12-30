@@ -2,11 +2,15 @@ import Foundation
 import TrackerCore
 
 /// Reads the sessions of opencode and their messages. Each list is read to its end, or this throws.
-struct OpencodeHistory {
+public struct OpencodeHistory: Sendable {
   /// The most that opencode gives in one answer.
   private static let pageSize = 200
 
   let opencode: any OpencodeRunning
+
+  public init(opencode: any OpencodeRunning) {
+    self.opencode = opencode
+  }
 
   /// Every session once, as it was listed last. The one updated longest ago comes first, so a session that is updated
   /// between two pages moves to the end and is listed again. The other way round it could be missed.
@@ -24,7 +28,8 @@ struct OpencodeHistory {
     return messages
   }
 
-  private func list<Item: Decodable>(_ operation: String, _ filters: [String] = []) async throws -> [Item] {
+  /// Every item of a list, such as `session.list`. A filter is a parameter of the operation, as `name=value`.
+  public func list<Item: Decodable>(_ operation: String, _ filters: [String] = []) async throws -> [Item] {
     var items: [Item] = []
     var asked: Set<String> = []
     var position = "order=asc"
