@@ -63,14 +63,7 @@ extension Timeline {
     let sessions = Facts.sessions(observations: observations)
     let topLevelIDs = Dictionary(sessions.map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
     let runs = CountedRuns(agentRuns, observations: observations, topLevelIDs: topLevelIDs)
-    let actions = past.enumerated().compactMap { order, observation -> OwnerAction? in
-      guard let sessionID = observation.sessionID,
-        observation.isOwnerAction(inTopLevelSession: topLevelIDs[sessionID] == sessionID)
-      else { return nil }
-      return OwnerAction(
-        observation, order: Int64(order), sessionID: sessionID, runs: runs, limits: limits,
-        target: targets.decision(sessionID: sessionID, at: observation.at).target)
-    }
+    let evidence = front(past: past, topLevelIDs: topLevelIDs, runs: runs, targets: targets, limits: limits)
     let rules = AttentionRules(
       coverage: Stretches(coverage),
       corrections: Stretches(ofTimeRanges: corrections),
@@ -78,8 +71,8 @@ extension Timeline {
       absences: Stretches(Absence.ranges(in: past, coverage: coverage)),
       pins: PinHistory(observations: past, coverage: coverage),
       inputs: InputMoment.all(in: past, now: now, idleLimit: limits.idle),
-      inFront: Stretches(inFront: past, actions: actions),
-      estimates: Stretches(estimatesAfter: actions),
+      inFront: evidence.inFront,
+      estimates: Stretches(estimatesAfter: evidence.actions),
       runs: runs,
       responses: Response.bySession(in: past),
       targets: targets,
@@ -93,6 +86,25 @@ extension Timeline {
       return days.split(visible).map { segment.with(range: $0.range) }
     }
   }
+
+  static func front(
+    past: [Observation], topLevelIDs: [String: String], runs: CountedRuns, targets: TargetMap, limits: AttentionLimits
+  ) -> FrontEvidence {
+    let actions = past.enumerated().compactMap { order, observation -> OwnerAction? in
+      guard let sessionID = observation.sessionID,
+        observation.isOwnerAction(inTopLevelSession: topLevelIDs[sessionID] == sessionID)
+      else { return nil }
+      return OwnerAction(
+        observation, order: Int64(order), sessionID: sessionID, runs: runs, limits: limits,
+        target: targets.decision(sessionID: sessionID, at: observation.at).target)
+    }
+    return FrontEvidence(actions: actions, inFront: Stretches<InFront>(inFront: past, actions: actions))
+  }
+}
+
+struct FrontEvidence {
+  let actions: [OwnerAction]
+  let inFront: Stretches<InFront>
 }
 
 /// The one place that decides what the owner was on.
