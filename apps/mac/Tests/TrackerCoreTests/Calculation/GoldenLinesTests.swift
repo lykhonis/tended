@@ -3,8 +3,6 @@ import Testing
 import TrackerCore
 import TrackerTestSupport
 
-/// The lines of each fixture day were calculated by hand, as written here, and not taken from the code.
-///
 /// `presence-example`: client A, 100.1234 EUR, step 15 up. Present 10:00:00 to 10:02:30, 150 s. Waiting for the agent to
 /// 10:07:30, 300 s. Reading 2000 tokens, 360 s from the input at 10:02:30, so to 10:08:30, 60 s. Present 10:09 to
 /// 10:10, 60 s. Attention 150 + 300 + 60 + 60 = 570 s = 9.5 min, up to 15 = 0.25 h. The agent ran only during the wait.
@@ -12,8 +10,6 @@ import TrackerTestSupport
 ///
 /// `shared-repository-…`: a folder of client A, 90 EUR, step 15 up. Client B, 80 EUR, step 6 nearest. The prompt at 09:00
 /// starts a run to 10:40, and all of its 100 min are B's in each form: 16.67 steps of 6, to 17 = 102 min = 1.7 h.
-/// - `pinned` from 09:00 to 09:30: attention 30 min and a wait of 10, together 6.67 steps, to 7 = 0.7 h. The agent has
-///   1.7 - 0.7 = 1 h. 0.7 × 80 = 56 and 1 × 80 = 80 EUR.
 /// - `time-range`, 09:00 to 09:30 given to B: attention 30 min = 5 steps = 0.5 h. No wait follows a correction. The agent
 ///   has 1.7 - 0.5 = 1.2 h. 0.5 × 80 = 40 and 1.2 × 80 = 96 EUR.
 /// - `session-range`, the turn given to B: present to 09:02 and a wait of 10 min, 12 min = 2 steps = 0.2 h. The agent has
@@ -21,11 +17,6 @@ import TrackerTestSupport
 /// The next prompt at 11:00 is A's: present 2 min, a wait of 10, and the agent for the last 8 of its 20 min. The total of
 /// 20 min goes up to 30, attention of 12 up to 15, the agent has 15. 0.25 × 90 = 22.50 EUR each. The one session worked
 /// for both clients, so its title is on no line.
-///
-/// `across-midnight`: 6 January in Berlin, from 23:00 to 23:00 in UTC. Client A, 120 EUR, agent 45.50 EUR, merged, step 15
-/// nearest. A pin on the website from the evening before to 00:20 local time gives 20 min of attention, then a wait of 10
-/// min, and the run to 01:00 gives the agent 30 min: 60 + 22.75 = 82.75 EUR for 1 h. The run from 23:30 to 00:45 is not
-/// pinned, so it has no project, and only its 30 min before midnight count: 22.75 EUR.
 ///
 /// `cut-runs`: client B without a rate, step 15 up. 09:00 to 10:00 without the wait of its subagent from 09:20 to 09:25,
 /// 55 min. 11:00 to 11:30 across a screen lock, 30. 12:00 to 13:00 without the sleep from 12:10 to 12:40, 30. 14:00 to
@@ -59,9 +50,9 @@ import TrackerTestSupport
 /// and 21.43, 53 and 21, and the one left goes to the app: 0.54 and 0.21 h = 21.60 and 8.40 EUR.
 @Suite struct GoldenLinesTests {
   private static let days = [
-    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "seven-projects",
-    "shared-agent-time", "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
-    "three-lines",
+    "across-midnight", "app-not-running", "currency-change", "cut-runs", "left-during-run",
+    "other-client-during-run", "presence-example", "seven-projects", "shared-agent-time", "shared-repository-pinned",
+    "shared-repository-session-range", "shared-repository-time-range", "three-lines",
   ]
 
   private func read<Value: Decodable>(_ type: Value.Type, _ path: String) throws -> Value {
@@ -75,8 +66,9 @@ import TrackerTestSupport
   private func lines(_ day: String) throws -> [ReportLine] { try result(day).lines }
 
   /// Milliseconds on the clock, a segment of several projects given to each by its share, to two decimals.
-  private func clock(_ day: String) throws -> [String: Decimal] {
-    let exact = try result(day).clock.reduce(into: [String: Decimal]()) { times, segment in
+  private func clock(_ day: String, of clientID: String = "client-a") throws -> [String: Decimal] {
+    let exact = try result(day).clock.filter { $0.clientID == clientID }.reduce(into: [String: Decimal]()) {
+      times, segment in
       for part in segment.projectShares {
         times["\(part.projectID ?? "-") \(segment.category)", default: 0] +=
           Decimal(segment.range.end - segment.range.start) * part.share
@@ -101,6 +93,37 @@ import TrackerTestSupport
       try clock("three-lines") == [
         "- attention": 50 * minute, "app attention": 20 * minute, "app agent": 30 * minute,
         "website agent": 12 * minute,
+      ])
+  }
+
+  @Test func afterAPinWithNoSessionInFrontTheRestOfTheRunIsAgentTime() throws {
+    let minute = Decimal(60_000)
+    #expect(
+      try clock("shared-repository-pinned", of: "client-b") == ["- attention": 30 * minute, "- agent": 70 * minute])
+    #expect(
+      try clock("across-midnight") == [
+        "website attention": 20 * minute, "website agent": 40 * minute, "- agent": 30 * minute,
+      ])
+  }
+
+  @Test func inAnotherAppOnlyTheAgentIsOnTheClock() throws {
+    let second = Decimal(1000)
+    #expect(
+      try clock("left-during-run") == [
+        "- attention": 180 * second, "- attendedWait": (480 + 295 + 900) * second,
+        "- agent": (125 + 780 + 240) * second,
+      ])
+  }
+
+  @Test func whileTheOwnerIsOnAnotherClientOnlyTheAgentIsOnTheClock() throws {
+    let minute = Decimal(60_000)
+    #expect(
+      try clock("other-client-during-run") == [
+        "- attention": 2 * minute, "- attendedWait": 18 * minute, "- agent": 20 * minute,
+      ])
+    #expect(
+      try clock("other-client-during-run", of: "client-b") == [
+        "- attention": 4 * minute, "- attendedWait": 4 * minute,
       ])
   }
 

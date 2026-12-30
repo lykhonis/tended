@@ -29,7 +29,7 @@ Both are true at once. Tended keeps the two kinds of time apart, so each can hav
 1. An opencode plugin notes when sessions, prompts and agent runs start and stop, including those of subagents. For each session it keeps the time and the folder. Its terminal part also notes which session is in front.
 2. The Mac app notes when you were at the Mac: input, sleep, wake, and screen lock.
 3. A folder decides the client. The longest folder path that contains a session's folder gives its client and project. A correction or a pin can change that.
-4. Your attention and agent time are counted apart, and each has its own rate. Waiting for an agent while you are at the Mac counts as your attention, up to a limit that you can set. Agent time leaves out the waits for you.
+4. Your attention and agent time are counted apart, and each has its own rate. Waiting for an agent counts as your attention while a session of that client is in front, up to a limit that you can set. Agent time leaves out the waits for you.
 5. The day of each client is rounded once, in steps of a set number of minutes, and then shared over its projects. By default the step is 15 minutes and the rounding is up. Hours are shown with two decimals.
 
 Everything is stored on this Mac, in a local database. While the app runs, you start and stop nothing.

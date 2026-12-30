@@ -1,0 +1,673 @@
+{
+  "observations": [
+    {
+      "id": "seen-a",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767601800000,
+      "sessionID": "ses-a",
+      "data": {
+        "directory": "/work/a",
+        "title": "Rebuild the search index"
+      }
+    },
+    {
+      "id": "view-1",
+      "source": "opencode.tui",
+      "kind": "view.changed",
+      "at": 1767603600000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1",
+        "focus": "focused"
+      }
+    },
+    {
+      "id": "alive-01",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603660000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-02",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603720000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-03",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603780000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-04",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603840000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-05",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603900000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-06",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767603960000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-07",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604020000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-08",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604080000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-09",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604140000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "input-1",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603600000,
+      "data": {
+        "lastInputAt": 1767603600000
+      }
+    },
+    {
+      "id": "input-2",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603660000,
+      "data": {
+        "lastInputAt": 1767603660000
+      }
+    },
+    {
+      "id": "input-3",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603720000,
+      "data": {
+        "lastInputAt": 1767603720000
+      }
+    },
+    {
+      "id": "prompt-a",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603720000,
+      "sessionID": "ses-a",
+      "data": {
+        "messageID": "msg-prompt-a",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-a-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603720000,
+      "sessionID": "ses-a",
+      "data": {}
+    },
+    {
+      "id": "run-a-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767606600000,
+      "sessionID": "ses-a",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "view-2",
+      "source": "opencode.tui",
+      "kind": "view.changed",
+      "at": 1767604200000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1",
+        "focus": "notFocused"
+      }
+    },
+    {
+      "id": "input-4",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767604200000,
+      "data": {
+        "lastInputAt": 1767604200000
+      }
+    },
+    {
+      "id": "input-5",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767604260000,
+      "data": {
+        "lastInputAt": 1767604260000
+      }
+    },
+    {
+      "id": "input-6",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767604320000,
+      "data": {
+        "lastInputAt": 1767604320000
+      }
+    },
+    {
+      "id": "view-3",
+      "source": "opencode.tui",
+      "kind": "view.changed",
+      "at": 1767604325000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1",
+        "focus": "focused"
+      }
+    },
+    {
+      "id": "alive-10",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604385000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-11",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604445000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-12",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604505000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-13",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604565000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-14",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604625000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-15",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604685000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-16",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604745000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-17",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604805000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-18",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604865000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-19",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604925000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-20",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767604985000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-21",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605045000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-22",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605105000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-23",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605165000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-24",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605225000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-25",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605285000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-26",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605345000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-27",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605405000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-28",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605465000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-29",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605525000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-30",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605585000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-31",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605645000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-32",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605705000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-33",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605765000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-34",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605825000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-35",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605885000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-36",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767605945000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-37",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606005000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-38",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606065000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-39",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606125000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-40",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606185000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-41",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606245000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-42",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606305000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-43",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606365000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-44",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606425000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-45",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606485000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "alive-46",
+      "source": "opencode.tui",
+      "kind": "view.alive",
+      "at": 1767606545000,
+      "sessionID": "ses-a",
+      "data": {
+        "instanceID": "win-1"
+      }
+    },
+    {
+      "id": "input-7",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767605400000,
+      "data": {
+        "lastInputAt": 1767605400000
+      }
+    },
+    {
+      "id": "input-8",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767605460000,
+      "data": {
+        "lastInputAt": 1767605460000
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 900,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 100,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            }
+          ],
+          "ignoredFolders": []
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

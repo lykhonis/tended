@@ -234,14 +234,18 @@ private struct AttentionRules {
   }
 
   private func waiting(_ scene: Scene) -> Outcome? {
-    guard let last = scene.last, let run = runs.waitedFor(after: last.segment, at: scene.moment) else { return nil }
+    guard let last = scene.last, let front = scene.front, let sessionID = front.sessionID,
+      let decision = scene.decision,
+      runs.isWaitedOn(sessionID: sessionID, target: decision.target, after: last.segment),
+      let run = runs.waitedFor(after: last.segment, at: scene.moment)
+    else { return nil }
     let until = last.end + limits.wait(for: last.segment.target, at: last.end)
     guard scene.moment < until else { return nil }
-    // The input at which the attention ended, when it ended because no other followed.
-    let lastInput = scene.input.flatMap { $0.at == last.end ? $0.observationID : nil }
+    let inputAtTheEnd = scene.input.flatMap { $0.at == last.end ? $0.observationID : nil }
     return attention(
       scene, .attendedWait, kind: .attendedWait, sessionID: last.segment.sessionID, target: last.segment.target,
-      evidence: last.segment.evidence + [lastInput].compactMap(\.self) + run, until: until)
+      evidence: last.segment.evidence + [inputAtTheEnd].compactMap(\.self) + run + front.evidence
+        + decision.source.evidence, until: until)
   }
 
   private func reading(_ scene: Scene) -> Outcome? {

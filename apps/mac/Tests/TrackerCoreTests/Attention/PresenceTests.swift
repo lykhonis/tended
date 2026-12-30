@@ -15,7 +15,7 @@ import TrackerCore
 
   @Test func theWorkedExampleWithAResponse() {
     #expect(
-      workedExample(tokens: 2000).attention().map(Row.init) == [
+      workedExample(tokens: 2000).attention().rows == [
         Row("10:00", "10:02:30", .sessionInFront, "ses-a", SampleRules.clientA),
         .wait("10:02:30", "10:07:30", "ses-a", SampleRules.clientA),
         Row("10:07:30", "10:08:30", .reading, "ses-a", SampleRules.clientA),
@@ -25,7 +25,7 @@ import TrackerCore
 
   @Test func theWorkedExampleWithoutAResponse() {
     #expect(
-      workedExample(tokens: nil).attention().map(Row.init) == [
+      workedExample(tokens: nil).attention().rows == [
         Row("10:00", "10:02:30", .sessionInFront, "ses-a", SampleRules.clientA),
         .wait("10:02:30", "10:07:30", "ses-a", SampleRules.clientA),
         Row("10:09", "10:10", .sessionInFront, "ses-a", SampleRules.clientA),

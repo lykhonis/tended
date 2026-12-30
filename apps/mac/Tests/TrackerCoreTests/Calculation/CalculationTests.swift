@@ -26,11 +26,10 @@ import TrackerCore
     #expect(day.result().lines.isEmpty)
   }
 
-  /// Present to 10:02, then a wait for the run to 10:06: 120 s + 240 s. The run itself is 360 s.
   @Test func aWaitWithoutAClientIsUnassignedAttention() {
     var day = day()
     day.busy(from: "10:00", until: "10:02")
-    day.inFront("ses-x", from: "10:00", until: "10:02")
+    day.inFront("ses-x", from: "10:00", until: "10:06")
     day.agentRun("ses-x", from: "10:00", until: "10:06")
     #expect(day.result().unassigned == unassigned(attention: 360, agent: 360))
   }
@@ -102,6 +101,7 @@ import TrackerCore
 
   @Test func nowIsTheClientTheOwnerWaitsFor() {
     var day = working(on: "ses-a")
+    day.viewAlive("ses-a", from: "10:11", until: "10:15")
     day.agentRun("ses-a", from: "10:09")
     day.add(.runAlive, session: "ses-a", at: "10:15")
     #expect(day.result(now: "10:16").now == .client(clientID: "client-a", projectID: nil))

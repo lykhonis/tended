@@ -21,7 +21,7 @@ enum ConfigFields {
     static let idleAfterSeconds = ConfigSetting<GlobalSettings, Int>(
       "idleAfterSeconds", .integer(120...3600), defaultValue: 180, value: { $0.idleAfterSeconds })
     static let attendedWaitLimitSeconds = ConfigSetting<GlobalSettings, Int>(
-      "attendedWaitLimitSeconds", .integer(0...7200), defaultValue: 600, value: { $0.attendedWaitLimitSeconds })
+      "attendedWaitLimitSeconds", .integer(0...7200), defaultValue: 900, value: { $0.attendedWaitLimitSeconds })
     static let readingSecondsPer1000Tokens = ConfigSetting<GlobalSettings, Int>(
       "readingSecondsPer1000Tokens", .integer(0...3600), defaultValue: 180, value: { $0.readingSecondsPer1000Tokens })
     static let readingLimitSeconds = ConfigSetting<GlobalSettings, Int>(

@@ -73,7 +73,7 @@ import TrackerTestSupport
     }
     return GlobalSettings(
       idleAfterSeconds: setting(180) { $0.idleAfterSeconds },
-      attendedWaitLimitSeconds: setting(600) { $0.attendedWaitLimitSeconds },
+      attendedWaitLimitSeconds: setting(900) { $0.attendedWaitLimitSeconds },
       readingSecondsPer1000Tokens: setting(180) { $0.readingSecondsPer1000Tokens },
       readingLimitSeconds: setting(600) { $0.readingLimitSeconds },
       agentRunLimitSeconds: setting(7200) { $0.agentRunLimitSeconds },

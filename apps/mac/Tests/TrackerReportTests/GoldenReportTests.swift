@@ -4,11 +4,6 @@ import TrackerCore
 import TrackerReport
 import TrackerTestSupport
 
-/// The files were written by hand from the lines of the fixture days, which were calculated by hand too, and not taken
-/// from the output. The totals: 0.5 + 1 = 1.5 h and 22.75 + 82.75 = 105.50 EUR across midnight; 0.06 + 0.22 + 0.72 = 1 h
-/// and 2 + 7.33 + 24 = 33.33 EUR of shared agent time; 0.25 h and 25 EUR of seven projects; 89 + 36 = 125 and 21.60 + 8.40
-/// = 30 EUR on three lines; 22.50 + 22.50 = 45 EUR of client A and 136 EUR of client B in the shared repository; 2520 +
-/// 1080 = 3600 JPY; 112.50 EUR and 155 USD, never added. No file tells of estimated or unassigned time.
 @Suite struct GoldenReportTests {
   struct Report: CustomTestStringConvertible {
     let day: String

@@ -28,6 +28,19 @@ import TrackerCore
   }
 
   @Test(arguments: seeds)
+  func duringEveryWaitTheOwnerIsIdleWithASessionOfItsClientInFront(seed: UInt64) {
+    var random = RandomAttention(seed: seed)
+    let day = random.day()
+    let count = SlotCount(day)
+    for wait in day.attention(in: whole) where wait.reason == .attendedWait {
+      for moment in stride(from: wait.range.start, to: wait.range.end, by: Int(RandomAttention.slot)) {
+        #expect(count.isOnSession(ofTheClientOf: wait.target, wait.sessionID, at: moment))
+        #expect(!count.isPresent(at: moment))
+      }
+    }
+  }
+
+  @Test(arguments: seeds)
   func segmentsNeverOverlapAndTheirTotalFitsInAnyRange(seed: UInt64) {
     var random = RandomAttention(seed: seed)
     let day = random.day()

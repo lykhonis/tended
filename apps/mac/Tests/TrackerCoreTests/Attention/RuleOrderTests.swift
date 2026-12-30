@@ -131,7 +131,7 @@ import TrackerCore
       ])
   }
 
-  @Test func fiveBeforeSeven() {
+  @Test func withNoSessionInFrontSevenCountsAlsoDuringARun() {
     var day = day()
     day.view("ses-a", .notFocused, at: "10:05")
     day.agentRun("ses-a", from: "10:05", until: "10:07")
@@ -139,7 +139,7 @@ import TrackerCore
     #expect(
       day.attention(until: "10:06").rows == [
         Row("10:00", "10:05", .sessionInFront, "ses-a", SampleRules.clientA),
-        .wait("10:05", "10:06", "ses-a", SampleRules.clientA),
+        .elsewhere("10:05", "10:06"),
       ])
   }
 

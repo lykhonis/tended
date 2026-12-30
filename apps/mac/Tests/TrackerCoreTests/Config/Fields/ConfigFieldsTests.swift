@@ -11,7 +11,7 @@ import Testing
     #expect(
       ConfigFields.Settings.all.map(\.key) == [
         key("idleAfterSeconds", .integer(120...3600), "180"),
-        key("attendedWaitLimitSeconds", wait, "600"),
+        key("attendedWaitLimitSeconds", wait, "900"),
         key("readingSecondsPer1000Tokens", .integer(0...3600), "180"),
         key("readingLimitSeconds", .integer(0...3600), "600"),
         key("agentRunLimitSeconds", .integer(60...86400), "7200"),

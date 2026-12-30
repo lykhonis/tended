@@ -8,10 +8,9 @@ import TrackerCore
     return Calculation.marginSeconds(config: ConfigHistory(versions: versions))
   }
 
-  /// Wait 600 + idle 180.
   @Test func withoutAConfigurationTheDefaultsCount() {
-    #expect(margin() == 600 + 180 + 60)
-    #expect(margin(document(settings: .attention(wait: 0))) == 840)
+    #expect(margin() == 900 + 180 + 60)
+    #expect(margin(document(settings: .attention(wait: 0))) == 1140)
   }
 
   @Test func theReadingLimitCanBeTheLargest() {
@@ -19,8 +18,8 @@ import TrackerCore
   }
 
   @Test func theIdleLimitCountsOnTopOfTheWait() {
-    #expect(margin(document(settings: .attention(idle: 3600))) == 600 + 3600 + 60)
-    #expect(margin(document(settings: .attention(idle: 3600, wait: 0))) == 600 + 3600 + 60)
+    #expect(margin(document(settings: .attention(idle: 3600))) == 900 + 3600 + 60)
+    #expect(margin(document(settings: .attention(idle: 3600, wait: 0))) == 900 + 3600 + 60)
   }
 
   @Test func theWaitLimitOfAClientCanBeTheLargest() {
@@ -35,7 +34,7 @@ import TrackerCore
 
   @Test func anUndoneVersionDoesNotCount() {
     let undone = version(1, document(settings: .attention(wait: 5000)), from: "2026-01-01", undone: true)
-    #expect(Calculation.marginSeconds(config: ConfigHistory(versions: [undone])) == 840)
+    #expect(Calculation.marginSeconds(config: ConfigHistory(versions: [undone])) == 1140)
   }
 
   /// The defaults apply before the first version, so no value of a configuration makes the margin smaller than this.

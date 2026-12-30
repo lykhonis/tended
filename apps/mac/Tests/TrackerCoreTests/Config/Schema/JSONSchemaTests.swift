@@ -127,6 +127,7 @@ private indirect enum JSON: Decodable, Equatable {
   @Test func theDefaultsAreTheOnesOfTheConfiguration() {
     let defaults = GlobalSettings.defaults
     #expect(settings.properties["idleAfterSeconds"]?["default"] == .integer(defaults.idleAfterSeconds))
+    #expect(settings.properties["attendedWaitLimitSeconds"]?["default"] == .integer(900))
     #expect(settings.properties["roundingMode"]?["default"] == .text(defaults.roundingMode.rawValue))
     #expect(client.properties["agentBilled"]?["default"] == .boolean(BillingTerms.defaults.agentBilled))
     #expect(client.properties["archived"]?["default"] == .boolean(false))
