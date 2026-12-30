@@ -59,15 +59,19 @@ enum Look {
   }
 
   enum Symbol {
-    static let checking = "clock"
-    static let recording = "clock.fill"
-    static let ready = "clock.badge.checkmark"
-    static let notRecording = "clock.badge.exclamationmark"
     static let general = "gearshape"
     static let recordingPane = "record.circle"
     static let error = "exclamationmark.triangle"
     static let done = "checkmark.circle"
     static let dismiss = "xmark"
+  }
+
+  /// Names of the images of the menu bar item, in `Symbols.xcassets`.
+  enum MenuBarSymbol {
+    static let checking = "MenuBarChecking"
+    static let recording = "MenuBarRecording"
+    static let ready = "MenuBarReady"
+    static let notRecording = "MenuBarNotRecording"
   }
 
   /// Between two states of the same view.
