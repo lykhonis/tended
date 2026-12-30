@@ -1,6 +1,7 @@
 import Foundation
 import System
 import TrackerCore
+import TrackerFiles
 
 /// The configuration folder on disk. Everything happens inside the opened folder, so a link that takes its place at any
 /// moment leads nowhere. The way to the folder may have links.
@@ -57,7 +58,16 @@ public struct SystemConfigFiles: ConfigFiles {
   }
 
   public func changes() throws -> AsyncStream<Set<String>> {
-    try FolderChanges(folder: folder).names()
+    guard access(folder, F_OK) == 0 else { throw ConfigFolderError.notWatched(path: folder) }
+    do {
+      // Every change counts, because each has other names.
+      return try FolderEvents(folder: folder).stream { change, names in
+        if !change.names.isEmpty { names.yield(change.names) }
+        if change.hasUnnamed { names.yield([]) }
+      }
+    } catch {
+      throw ConfigFolderError.notWatched(path: folder)
+    }
   }
 
   /// No editor and no tool uses such a name for a file of its own, so nothing of anybody else is ever removed.
