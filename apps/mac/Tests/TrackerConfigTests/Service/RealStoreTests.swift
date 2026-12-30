@@ -71,7 +71,6 @@ import TrackerStore
     #expect(try file() == comment)
 
     let effect = try store.configHistory().withoutLatestChange()
-    #expect(try await service.undo(version: 3) == .notLatest)
     for (version, text) in [(4, app), (3, hand)] {
       #expect(await service.overview.versionInForce == version)
       #expect(try await service.undo(version: version) == .undone)

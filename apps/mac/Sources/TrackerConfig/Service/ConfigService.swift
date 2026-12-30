@@ -223,18 +223,23 @@ public actor ConfigService {
     }
   }
 
-  /// Throws the error of the store when nothing was stored.
   public func undo(version: Int) async throws -> UndoResult {
     let found = try situation()
     if let refusal = refusal(of: found) { return refusal.undoResult }
-    guard found.history.inForce?.version == version else { return .notLatest }
-    let blockers = Config.undoBlockers(
-      history: found.history, version: version, references: try store.configReferences())
-    guard blockers.isEmpty else { return .referenced(blockers) }
+    let history = found.history
+    guard version == history.inForce?.version || version == history.latestChange?.version.version else {
+      return .notLatest
+    }
     try keepHashOfFile(found)
-    try store.appendConfigAction(version: version, kind: .undo, day: nil, at: now())
-    finish(found)
-    return .undone
+    let outcome = try store.appendConfigUndo(
+      versions: history.versionsToUndo(from: version), at: now(),
+      unlessBlocked: { Config.undoBlockers(history: history, version: version, references: $0) })
+    switch outcome {
+    case .blocked(let blockers): return .referenced(blockers)
+    case .stored:
+      finish(found)
+      return .undone
+    }
   }
 
   /// Only for the latest version that is not undone and changed a value, which is the one the notice tells of. Versions

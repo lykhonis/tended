@@ -60,6 +60,9 @@ final class Journal: Sendable {
   var isWriteOpen: Bool { state.withLock { $0.isWriteOpen } }
   var problems: [String] { state.withLock { $0.problems } }
   var latest: Int? { state.withLock { state in state.versions.lastIndex { !$0.isUndone }.map { $0 + 1 } } }
+  func latest(below version: Int) -> Int? {
+    state.withLock { state in state.versions.prefix(max(0, version - 1)).lastIndex { !$0.isUndone }.map { $0 + 1 } }
+  }
   var latestChange: Int? { state.withLock { $0.latestChange } }
   /// The version whose changes the owner has to be shown, and its day.
   var notice: (version: Int, day: LocalDay)? {

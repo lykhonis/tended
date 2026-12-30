@@ -48,7 +48,7 @@ public struct ConfigOverview: Sendable, Equatable {
   public let state: ConfigFileState
   /// Why the file cannot be accepted, in the state `invalid`.
   public let issues: [ConfigIssue]
-  /// The version that `undo` takes. nil when none is in force, or while nobody knows which one is.
+  /// nil when none is in force, or while nobody knows which one is.
   public let versionInForce: Int?
   public let notice: ConfigNotice?
   /// In the state `conflict`.
