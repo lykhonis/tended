@@ -15,11 +15,35 @@
   }
 
   private struct PreviewImporter: HistoryImporting {
-    let progress: ImportProgress? = nil
+    var progress: ImportProgress?
 
     var updates: AsyncStream<ImportProgress?> { AsyncStream { $0.yield(progress) } }
     func start(range: TimeRange) async -> Bool { false }
     func stop() async {}
+  }
+
+  extension ImportProgress {
+    static let previewListing = preview(.listing, done: 0, total: nil)
+    static let previewReading = preview(.reading, done: 312, total: 1240, secondsLeft: 180)
+    static let previewFinished = preview(
+      .finished(
+        ImportSummary(range: previewRange, sessionsStored: 1240, observationsStored: 9000, skipped: [:]), at: 0),
+      done: 1240, total: 1240)
+    static let previewFailed = preview(.failed(.opencodeFailed, at: 0), done: 312, total: 1240)
+
+    private static let previewRange = TimeRange(start: 0, end: PreviewDay.time(0))
+
+    private static func preview(
+      _ phase: ImportPhase, done: Int, total: Int?, secondsLeft: Int? = nil
+    ) -> ImportProgress {
+      let titles = ["Fix rounding in the checkout total", "Upgrade the date library", nil]
+      let recent = titles.enumerated().map { index, title in
+        ImportedSession(title: title, createdAt: PreviewDay.time(Double(-24 * (index + 30))))
+      }
+      return ImportProgress(
+        range: previewRange, phase: phase, sessionsDone: done, sessionsTotal: total, sessionsSkipped: 0,
+        recent: done == 0 ? [] : recent, secondsLeft: secondsLeft)
+    }
   }
 
   private struct PreviewSkills: SkillInstalling {
@@ -88,22 +112,27 @@
     var body: some View { PopoverView(model: model, quit: {}).task { await model.start() } }
   }
 
-  private struct DayPreview: View {
+  struct DayPreview: View {
     let model: HealthModel
     let sessions: SessionsModel
+    let importLine: ImportLineModel
 
     var body: some View {
-      PopoverBody(overview: model.overview, sessions: sessions, solve: { _ in }, settings: {}, quit: {})
-        .task {
-          await sessions.refresh()
-          await model.check()
-        }
+      PopoverBody(
+        overview: model.overview, sessions: sessions, importLine: importLine, solve: { _ in }, showRecording: {},
+        settings: {}, quit: {}
+      )
+      .task {
+        await sessions.refresh()
+        await model.check()
+      }
     }
 
     init(
       _ day: PreviewDay, _ installer: PreviewInstaller = PreviewInstaller(), hasProblems: Bool = false,
-      sessions: PreviewSessions = .none
+      sessions: PreviewSessions = .none, importing progress: ImportProgress? = nil
     ) {
+      importLine = ImportLineModel(importer: PreviewImporter(progress: progress))
       self.sessions = .preview(sessions)
       model = .preview(installer, store: PreviewStore(hasProblems: hasProblems, day: day))
     }
@@ -126,6 +155,17 @@
   #Preview("Popover, five sessions") { DayPreview(.gap, sessions: .firstOfMany(5)) }
   #Preview("Popover, many sessions") { DayPreview(.gap, sessions: .many) }
   #Preview("Popover, all done") { DayPreview(.gap, sessions: .done) }
+  #Preview("Popover, listing the sessions of an import") {
+    DayPreview(.gap, sessions: .firstOfMany(3), importing: .previewListing).preferredColorScheme(.dark)
+  }
+  #Preview("Popover, reading, dark") {
+    DayPreview(.gap, sessions: .many, importing: .previewReading).preferredColorScheme(.dark)
+  }
+  #Preview("Popover, reading, light") {
+    DayPreview(.gap, sessions: .many, importing: .previewReading).preferredColorScheme(.light)
+  }
+  #Preview("Popover, import finished") { DayPreview(.gap, sessions: .one, importing: .previewFinished) }
+  #Preview("Popover, import failed") { DayPreview(.gap, importing: .previewFailed) }
   #Preview("Popover, checking") { PopoverPreview(model: .preview(PreviewInstaller(checks: false))) }
   #Preview("Popover, not installed") { PopoverPreview(model: .preview(PreviewInstaller(health: .notInstalled))) }
   #Preview("Popover, failed to load") {

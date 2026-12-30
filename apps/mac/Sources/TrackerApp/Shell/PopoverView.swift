@@ -9,7 +9,8 @@ struct PopoverView: View {
 
   var body: some View {
     PopoverBody(
-      overview: model.overview, sessions: model.sessions, solve: solve, settings: { show(nil) }, quit: quit
+      overview: model.overview, sessions: model.sessions, importLine: model.importLine, solve: solve,
+      showRecording: { show(.recording) }, settings: { show(nil) }, quit: quit
     )
     // A task of the view would end when the popover closes.
     .whileSeen(
@@ -38,14 +39,16 @@ struct PopoverView: View {
 struct PopoverBody: View {
   let overview: Overview
   let sessions: SessionsModel?
+  let importLine: ImportLineModel?
   let solve: (Overview.Action) -> Void
+  let showRecording: () -> Void
   let settings: () -> Void
   let quit: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: Look.Popover.spacing) {
       OverviewView(overview: overview, solve: solve)
-      if let sessions { SessionsView(model: sessions) }
+      if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
       Divider()
       PopoverFooter(settings: settings, quit: quit)
     }

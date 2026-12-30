@@ -41,7 +41,7 @@ public struct ImportProgress: Sendable, Equatable {
   /// A multiple of 60; nil when no time is given.
   public let secondsLeft: Int?
 
-  static let mostRecent = 3
+  public static let mostRecent = 3
 
   public init(
     range: TimeRange, phase: ImportPhase, sessionsDone: Int, sessionsTotal: Int?, sessionsSkipped: Int,
