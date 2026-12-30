@@ -129,13 +129,15 @@ public actor PluginInstaller {
     }
   }
 
-  /// Looks only at the folder. `body` is the text the app would install now.
   public func skillState(body: String) async throws -> SkillState {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
       return try await looking {
-        switch try installedSkill(folders(in: config, skillBody: body).skill) {
-        case .absent, .foreign, .damaged: .notInstalled
+        let skill = try folders(in: config, skillBody: body).skill
+        return switch try installedSkill(skill) {
+        case .absent: .notInstalled
+        case .foreign: .placeTaken(path: skill.path)
+        case .damaged: .damaged
         case .whole(let isCurrent): isCurrent ? .installed : .outdated
         }
       }
