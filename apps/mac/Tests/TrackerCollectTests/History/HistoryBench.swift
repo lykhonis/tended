@@ -31,11 +31,11 @@ final class HistoryBench: Sendable {
 
   func importer(
     _ opencode: any OpencodeRunning, observations: (any ObservationStoring)? = nil,
-    imports: (any ImportStoring)? = nil, now: @escaping @Sendable () -> Int64 = { importedAt }
+    imports: (any ImportStoring)? = nil, pace: Int64 = 700, now: @escaping @Sendable () -> Int64 = { importedAt }
   ) -> HistoryImporter {
     HistoryImporter(
       opencode: opencode, observations: observations ?? self.observations, imports: imports ?? self.imports,
-      now: now)
+      pace: pace, now: now)
   }
 
   @discardableResult
