@@ -32,17 +32,10 @@ extension ConfigIssue {
   }
 
   private static func shown(_ part: String) -> String {
-    let start = part.unicodeScalars.prefix(longestPart).reduce(into: "") { $0 += shown($1) }
-    return part.isLonger(than: longestPart) ? start + "…" : start
-  }
-
-  /// A backslash is doubled, so that a code that somebody typed is not taken for the character.
-  private static func shown(_ scalar: Unicode.Scalar) -> String {
-    switch scalar {
-    case "\\": "\\\\"
-    case "\u{E0000}"..."\u{E007F}": RefusedCharacters.code(scalar.value)
-    default: RefusedCharacters.contains(scalar) ? RefusedCharacters.code(scalar.value) : String(scalar)
+    let start = CharacterCode.shown(String(part.unicodeScalars.prefix(longestPart))) { scalar in
+      RefusedCharacters.contains(scalar) || ("\u{E0000}"..."\u{E007F}").contains(scalar)
     }
+    return part.isLonger(than: longestPart) ? start + "…" : start
   }
 }
 
