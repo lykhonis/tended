@@ -7,6 +7,9 @@ public enum Calculation {
   /// Calculates over everything it is given and returns what lies in the range.
   public static func run(_ input: CalculationInput) -> CalculationResult {
     let uncut = timeline(of: input)
+    let placed = UnassignedPlaces(
+      attention: uncut.attention, agentRuns: uncut.agentRuns, sessions: uncut.sessions, targets: uncut.targets,
+      range: input.range)
     let attention = uncut.attention.within(input.range)
     // Cutting, to the range or where the app stopped, changes what starts first.
     let agentRuns = uncut.agentRuns.within(input.range).inOrder()
@@ -25,7 +28,8 @@ public enum Calculation {
         clock: clock, sessions: uncut.sessions, shared: shared, settings: uncut.settings, terms: uncut.terms,
         zones: uncut.zones),
       unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: uncut.zones),
-      sharedSessions: shared, now: NowState(attention: uncut.attention, now: input.now))
+      places: placed.days(zones: uncut.zones), sharedSessions: shared,
+      now: NowState(attention: uncut.attention, now: input.now, targets: uncut.targets))
   }
 
   static func upToAgentRuns(of input: CalculationInput) -> CalculationRuns {
