@@ -32,6 +32,23 @@ import TrackerCore
     #expect(bench.model.overview.problem?.action == change.map { .change($0) } ?? .details)
   }
 
+  @Test(arguments: [PluginHealth.notAsked, .loading])
+  func aPluginInPlaceWithNothingToRecordIsCalm(health: PluginHealth) async {
+    let bench = HealthBench(state: health, spool: SpoolStatus(folder: .ok, liveServerWriters: 0))
+    await bench.model.check()
+    #expect(bench.model.overview.title == "Ready")
+    #expect(bench.model.overview.detail == "Recording starts with the next opencode session.")
+    #expect(bench.model.overview.problem == nil)
+    #expect(bench.model.menuBarIndicator == .ready)
+    #expect(bench.model.summary?.title == "Ready")
+    #expect(bench.model.canRemovePlugin && bench.model.pluginAction == nil)
+
+    bench.activity.failed(SampleError("database is locked"), .presence(.storage))
+    await bench.model.refresh()
+    #expect(bench.model.overview.problem?.text == bench.activity.failures.first?.text)
+    #expect(bench.model.menuBarIndicator == .notRecording)
+  }
+
   @Test func aFailureShowsAlsoWhileRecording() async {
     let bench = HealthBench()
     bench.activity.failed(SampleError("database is locked"), .presence(.storage))

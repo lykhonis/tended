@@ -11,6 +11,7 @@ import struct TrackerCore.IngestHealth
 import enum TrackerCore.ObservationKind
 import struct TrackerCore.ObservationQuery
 import protocol TrackerCore.ObservationStoring
+import enum TrackerCore.OpencodeProcess
 import enum TrackerCore.PluginHealth
 import enum TrackerCore.RecordingHealth
 import enum TrackerCore.RecordingState
@@ -47,6 +48,13 @@ final class HealthModel {
   private var foreignFolder: String?
   private var plugin: Result<PluginHealth, any Error>?
   private var spool: SpoolStatus?
+  /// Whether a writer was alive when opencode was last asked, or since then.
+  private var wroteSinceAsked = false
+  /// The opencode that was there when it was last asked, and the one of the last look.
+  private var askedOpencode = OpencodeProcess.none
+  private var currentOpencode = OpencodeProcess.none
+  /// Whether the folder of the plugin is by now in another state than the one that is shown.
+  private var folderChanged = false
   private var records: Result<Records, any Error>?
   /// How many missing events the owner has already seen.
   private var reviewedLosses: Int
@@ -56,25 +64,38 @@ final class HealthModel {
   private var runningCheck: Task<Void, Never>?
   private var automaticCheck: Task<Void, Never>?
   private var lastAutomaticCheckAt: Int64?
+  /// Doubles while asking the same opencode does not help, since every check starts opencode's command several times.
+  private var untilNextCheck = ClockMinute.milliseconds
+  /// While opencode runs and could not be asked, the state is only a guess.
+  private var longestWait: Int64 {
+    if case .success(.notAsked) = plugin { 5 * ClockMinute.milliseconds } else { 60 * ClockMinute.milliseconds }
+  }
   private var lastRefresh: Task<Void, Never>?
 
   private let store: any ObservationStoring
   private let installer: any PluginInstalling
   private let spoolStatus: @Sendable () -> SpoolStatus
+  private let opencodeProcess: @Sendable () async throws -> Int32?
+  private let untilNextLook: @Sendable () async throws -> Void
   private let activity: RecordingActivity
   private let paths: AppPaths
   private let preferences: any Preferences
   private let now: @Sendable () -> Int64
   private let time: LocalTime
 
+  /// `follow` looks which process `opencodeProcess` gives each time `untilNextLook` returns.
   init(
     store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
+    opencodeProcess: @escaping @Sendable () async throws -> Int32?,
+    untilNextLook: @escaping @Sendable () async throws -> Void,
     activity: RecordingActivity, paths: AppPaths, preferences: any Preferences, canChangePlugin: Bool,
     now: @escaping @Sendable () -> Int64, time: LocalTime = LocalTime()
   ) {
     self.store = store
     self.installer = installer
     self.spoolStatus = spoolStatus
+    self.opencodeProcess = opencodeProcess
+    self.untilNextLook = untilNextLook
     self.activity = activity
     self.paths = paths
     self.isPluginChangeEnabled = canChangePlugin
@@ -89,7 +110,8 @@ final class HealthModel {
   var status: Status {
     switch (plugin, spool) {
     case (.failure, _): .unknown
-    case (.success(let plugin), let spool?): .known(RecordingHealth.state(plugin: plugin, spool: spool))
+    case (.success(let plugin), let spool?):
+      .known(RecordingHealth.state(plugin: plugin, spool: spool, wroteSinceAsked: wroteSinceAsked))
     case (nil, _), (.success, nil): .checking
     }
   }
@@ -98,15 +120,17 @@ final class HealthModel {
   var summary: RecordingSummary? {
     switch (status, plugin) {
     case (.known(let state), _): .of(state, paths: paths, foreignFolder: foreignFolder)
-    case (.unknown, .failure(let error)): RecordingSummary(title: "Not checked", detail: .of(error))
+    case (.unknown, .failure(let error)):
+      RecordingSummary(title: "Not checked", detail: .of(error), canCheckAgain: true)
     case (.unknown, _), (.checking, _): nil
     }
   }
 
   var isBusy: Bool { isChecking || isChangingPlugin }
-  var isChecking: Bool { runningCheck != nil }
+  var isChecking: Bool { runningCheck != nil || automaticCheck != nil }
   var pluginAction: PluginAction? { summary?.action }
   var canRemovePlugin: Bool { summary?.canRemove ?? false }
+  var canCheckAgain: Bool { summary?.canCheckAgain ?? false }
 
   /// `nil` while it is not known.
   var lastActivity: String? {
@@ -133,15 +157,16 @@ final class HealthModel {
     guard let summary else { return .checking }
     let indicator = RecordingIndicator(status)
     let title = if case .known = status { indicator.label } else { summary.title }
+    let detail = status == .known(.ready) ? summary.detail?.text : lastActivity
     return Overview(
-      indicator: indicator, title: title, detail: lastActivity, problem: problem(summary), ribbon: ribbon)
+      indicator: indicator, title: title, detail: detail, problem: problem(summary), ribbon: ribbon)
   }
 
   /// The menu bar has no room for words, so a failure to store shows there like any other reason not to record.
   var menuBarIndicator: RecordingIndicator { isStoring ? overview.indicator : .notRecording }
 
   private func problem(_ summary: RecordingSummary) -> Overview.Problem? {
-    guard status == .known(.recording) else {
+    guard RecordingIndicator(status).isHealthy else {
       let text = status == .unknown ? summary.detail?.text : nil
       return Overview.Problem(
         text: text ?? summary.title, action: summary.action.map(Overview.Action.change) ?? .details)
@@ -168,20 +193,68 @@ final class HealthModel {
     await check.value
   }
 
-  /// Reads again after every change of what is recorded, until the task is cancelled. Then it also asks opencode again if
-  /// that failed, so a failure that does not last goes without the owner.
+  /// Reads again after every change of what is recorded, until the task is cancelled. Then, and at every look, it also
+  /// asks opencode again if that failed or its answer may be over, so what does not last goes without the owner.
   func follow() async {
+    async let _ = lookRegularly()
     for await _ in activity.changes {
       await refresh()
-      checkAfterFailure()
+      checkAgain()
     }
     await automaticCheck?.value
   }
 
-  private func checkAfterFailure() {
-    guard case .failure = plugin, !isBusy, automaticCheck == nil, !Task.isCancelled else { return }
+  /// Nothing is recorded when opencode starts and cannot load the plugin, or when the plugin is removed, so no change
+  /// tells of it.
+  private func lookRegularly() async {
+    while (try? await untilNextLook()) != nil {
+      await lookAtOpencode()
+      await lookAtFolder()
+      checkAgain()
+    }
+  }
+
+  private func lookAtFolder() async {
+    guard !isBusy else { return }
+    let changed: Bool
+    do {
+      let problem = try await installer.folderProblem()
+      guard case .success(let plugin) = plugin else { return }
+      changed = problem != plugin.folderProblem
+    } catch {
+      // The check that follows shows why.
+      changed = true
+    }
+    if changed, !folderChanged { untilNextCheck = ClockMinute.milliseconds }
+    folderChanged = changed
+  }
+
+  @discardableResult
+  private func lookAtOpencode() async -> OpencodeProcess {
+    let found: OpencodeProcess
+    do {
+      found = try await opencodeProcess().map(OpencodeProcess.running) ?? .none
+    } catch {
+      // The check that follows shows why.
+      found = .unknown
+    }
+    if found != currentOpencode { untilNextCheck = ClockMinute.milliseconds }
+    currentOpencode = found
+    return found
+  }
+
+  private func checkAgain() {
+    guard needsCheck else {
+      if plugin != nil { untilNextCheck = ClockMinute.milliseconds }
+      return
+    }
+    guard !isBusy, !Task.isCancelled else { return }
     // The clock of the computer can also be set back.
-    if let last = lastAutomaticCheckAt, abs(now() - last) < ClockMinute.milliseconds { return }
+    if let last = lastAutomaticCheckAt {
+      let wait = min(untilNextCheck, longestWait)
+      if abs(now() - last) < wait { return }
+      untilNextCheck = min(wait * 2, longestWait)
+    }
     automaticCheck = Task {
       await check()
       lastAutomaticCheckAt = now()
@@ -189,8 +262,18 @@ final class HealthModel {
     }
   }
 
+  private var needsCheck: Bool {
+    switch plugin {
+    case .failure: true
+    case .success(let plugin):
+      folderChanged || RecordingHealth.asksAgain(plugin: plugin, asked: askedOpencode, current: currentOpencode)
+    case nil: false
+    }
+  }
+
   private func runCheck() async {
     defer { runningCheck = nil }
+    let asked = await lookAtOpencode()
     let found: Result<PluginHealth, any Error>
     do {
       let health = try await installer.check()
@@ -204,6 +287,9 @@ final class HealthModel {
     // Before the plugin is shown, or a new plugin would for a moment stand beside the old state of the spool.
     await refresh()
     plugin = found
+    askedOpencode = asked
+    folderChanged = false
+    wroteSinceAsked = isWriting
   }
 
   /// Reads what is recorded, without asking opencode. One read follows the other, so an older one never wins.
@@ -234,6 +320,7 @@ final class HealthModel {
     }
     records = read.records
     spool = read.spool
+    if isWriting { wroteSinceAsked = true }
     // The count is smaller only when the database is a new one, and of that one nothing was reviewed yet.
     if case .success = read.records, losses < reviewedLosses { rememberReviewed(0) }
   }
@@ -243,6 +330,8 @@ final class HealthModel {
     await refresh()
     if losses > reviewedLosses { rememberReviewed(losses) }
   }
+
+  private var isWriting: Bool { (spool?.liveServerWriters ?? 0) > 0 }
 
   private var losses: Int { missingEvents?.total ?? 0 }
 

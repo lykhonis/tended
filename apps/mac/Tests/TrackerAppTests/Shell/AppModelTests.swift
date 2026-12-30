@@ -25,6 +25,7 @@ import TrackerCore
   ) -> AppModel {
     let services = AppServices(
       store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
+      opencodeProcess: { 100 },
       activity: bench.activity, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
     let now: @Sendable () -> Int64 = { [now = bench.now] in now.value }
     return AppModel(
@@ -120,15 +121,16 @@ import TrackerCore
   }
 
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {
-    let all: [RecordingIndicator] = [.checking, .recording, .notRecording]
+    let all: [RecordingIndicator] = [.checking, .recording, .ready, .notRecording]
     #expect(Set(all.map(\.symbol)).count == all.count)
     #expect(Set(all.map(\.label)).count == all.count)
+    #expect(Set(all.map(RecordingSign.bars)).count == all.count)
     for indicator in all {
       #expect(NSImage(systemSymbolName: indicator.symbol, accessibilityDescription: nil) != nil)
     }
   }
 
-  @Test func anyStateButRecordingShowsAsNotRecording() async {
+  @Test func anyFaultShowsAsNotRecording() async {
     for state in [PluginHealth.notInstalled, .notLoaded, .loadFailed(message: "no such export")] {
       let bench = HealthBench(state: state)
       await bench.model.check()

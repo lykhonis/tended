@@ -96,7 +96,7 @@ private struct HealthAction: View {
     }
     .disabled(!model.isPluginChangeEnabled || model.isChangingPlugin)
     .help(model.isPluginChangeEnabled ? "" : Explanation.of(InstallError.outsideSandbox).text)
-    if model.status == .unknown {
+    if model.canCheckAgain {
       Button("Check again") { Task { await model.check() } }
         .disabled(model.isBusy)
     }

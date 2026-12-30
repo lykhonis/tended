@@ -13,6 +13,8 @@ public actor PluginInstaller {
   private let wait: @Sendable (Duration) async throws -> Void
   private let lock: InstallLock
 
+  /// Where the last check found the configuration of opencode.
+  private var checkedConfig: String?
   private var isBusy = false
   private var waiting: [CheckedContinuation<Void, Never>] = []
 
@@ -100,6 +102,7 @@ public actor PluginInstaller {
   public func check() async throws -> PluginHealth {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
+      checkedConfig = config
       if let problem = try await looking({ try problem(in: config) }) { return problem }
       try files.createMissingFolders(to: paths.checkLocation)
       let check = PluginCheck(opencode: opencode, files: files, location: paths.checkLocation, wait: wait)
@@ -111,6 +114,15 @@ public actor PluginInstaller {
       }
       // Another copy of the app can have changed the plugin while opencode was asked.
       return try await looking { try problem(in: config) } ?? health
+    }
+  }
+
+  /// Looks at the folder again where the last check found it, and runs no command. `nil` when it is whole and current, or
+  /// was not checked yet.
+  public func folderProblem() async throws -> PluginHealth? {
+    try await oneAtATime {
+      guard let checkedConfig else { return nil }
+      return try await looking { try problem(in: checkedConfig) }
     }
   }
 

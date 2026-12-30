@@ -83,6 +83,25 @@ import TrackerSetup
     #expect(!bench.exists("\(root)/started"))
   }
 
+  @Test func aLookAtTheFolderRunsNoCommand() async throws {
+    try register()
+    try bench.write("\(root)/running", "")
+    let installer = bench.installer(opencode: command())
+    #expect(try await installer.folderProblem() == nil)
+    #expect(try await installer.check() == .notInstalled)
+    #expect(try await installer.folderProblem() == .notInstalled)
+    try await installer.install(installer.plan())
+    let before = try calls()
+    #expect(try await installer.folderProblem() == nil)
+    try bench.write("\(bench.installed)/src/index.ts", "changed")
+    #expect(try await installer.folderProblem() == .outdated)
+    try FileManager.default.removeItem(atPath: "\(bench.installed)/install.json")
+    #expect(try await installer.folderProblem() == .damaged)
+    try FileManager.default.removeItem(atPath: bench.installed)
+    #expect(try await installer.folderProblem() == .notInstalled)
+    #expect(try calls() == before)
+  }
+
   @Test func whatARunningServiceRefusesIsAFailure() async throws {
     try register()
     try bench.write("\(root)/running", "")

@@ -24,10 +24,15 @@ struct RecordingSummary: Equatable {
   var detail: Explanation?
   var action: PluginAction?
   var canRemove = false
+  /// Whether the owner may have solved it in opencode, which the app does not notice by itself.
+  var canCheckAgain = false
 
   static func of(_ state: RecordingState, paths: AppPaths, foreignFolder: String?) -> RecordingSummary {
     switch state {
     case .recording: RecordingSummary(title: "Recording", canRemove: true)
+    case .ready:
+      RecordingSummary(
+        title: "Ready", detail: Explanation(text: "Recording starts with the next opencode session."), canRemove: true)
     case .plugin(let health): of(health, foreignFolder: foreignFolder)
     case .spoolFolder(.notWritable):
       RecordingSummary(
@@ -65,7 +70,8 @@ struct RecordingSummary: Equatable {
     case .installed, .notAsked, .loading, .notLoaded:
       RecordingSummary(
         title: "Plugin not loaded",
-        detail: Explanation(text: "The plugin is installed, but opencode does not use it."), canRemove: true)
+        detail: Explanation(text: "Type /reload in opencode, then check again."),
+        canRemove: true, canCheckAgain: true)
     case .loadFailed(let message):
       RecordingSummary(
         title: "Plugin failed to load",

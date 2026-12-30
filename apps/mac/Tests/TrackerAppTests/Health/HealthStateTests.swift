@@ -6,7 +6,8 @@ import TrackerCore
 
 @MainActor @Suite struct HealthStateTests {
   nonisolated private static let plugins: [PluginHealth] = [
-    .notInstalled, .foreignFolder, .damaged, .outdated, .installed, .notLoaded, .loadFailed(message: "no such export"),
+    .notInstalled, .foreignFolder, .damaged, .outdated, .installed, .notAsked, .loading, .notLoaded,
+    .loadFailed(message: "no such export"),
   ]
   nonisolated private static let spools = [
     SpoolStatus(folder: .ok, liveServerWriters: 1), SpoolStatus(folder: .ok, liveServerWriters: 0),
@@ -17,7 +18,10 @@ import TrackerCore
   func theStateIsTheOneOfRecordingHealth(plugin: PluginHealth, spool: SpoolStatus) async {
     let bench = HealthBench(state: plugin, spool: spool)
     await bench.model.check()
-    #expect(bench.model.status == .known(RecordingHealth.state(plugin: plugin, spool: spool)))
+    #expect(
+      bench.model.status
+        == .known(
+          RecordingHealth.state(plugin: plugin, spool: spool, wroteSinceAsked: spool.liveServerWriters > 0)))
   }
 
   @Test(
@@ -125,18 +129,17 @@ import TrackerCore
     bench.installer.set { $0.check = .failure(OpencodeError.timedOut) }
     await bench.model.check()
     let following = Task { await bench.model.follow() }
-    for _ in 1...50 { await change(bench) }
+    for _ in 1...50 { await look(bench) }
     #expect(bench.installer.calls.count == 2)
 
     bench.now.value += 59_999
-    await change(bench)
+    await look(bench)
     #expect(bench.installer.calls.count == 2)
     await bench.model.check()
     #expect(bench.installer.calls.count == 3)
 
     bench.now.value += 1
-    await change(bench)
-    await until { bench.installer.calls.count == 4 }
+    await look(bench)
     #expect(bench.installer.calls.count == 4)
     following.cancel()
     await following.value
@@ -159,7 +162,7 @@ import TrackerCore
     bench.activity.report(.storage, .failure(SampleError("database is locked")))
     await until { !bench.model.banners.isEmpty }
     #expect(bench.model.banners.map(\.explanation.technical) == ["database is locked"])
-    await change(bench)
+    await bench.looks.again()
     #expect(bench.installer.calls.count == 2)
 
     following.cancel()
@@ -171,12 +174,53 @@ import TrackerCore
     #expect(bench.installer.calls.count == 2)
   }
 
-  /// Returns when the change was read, and what follows from it had time to begin.
-  private func change(_ bench: HealthBench) async {
-    let reads = bench.store.queries.withLock { $0.count }
+  @Test(arguments: [PluginHealth.notLoaded, .loading])
+  func aPluginThatIsNotLoadedYetIsCheckedAgain(health: PluginHealth) async {
+    let bench = HealthBench(state: health, spool: SpoolStatus(folder: .ok, liveServerWriters: 0))
+    await bench.model.check()
+    let following = Task { await bench.model.follow() }
+    bench.installer.set { $0.check = .success(.installed) }
+    bench.spool.value = SpoolStatus(folder: .ok, liveServerWriters: 1)
     bench.activity.stored()
-    await until { bench.store.queries.withLock { $0.count } > reads }
-    try? await Task.sleep(for: .milliseconds(10))
+    await until { bench.installer.calls.count == 2 && bench.model.status == .known(.recording) }
+    #expect(bench.model.status == .known(.recording))
+    #expect(bench.installer.calls == [.check, .check])
+    following.cancel()
+  }
+
+  @Test func automaticChecksThatDoNotHelpBecomeRarer() async {
+    let bench = HealthBench(state: .notLoaded)
+    await bench.model.check()
+    let following = Task { await bench.model.follow() }
+    var checks: [Int] = []
+    for minute in 0...40 {
+      let before = bench.installer.calls.count
+      await look(bench)
+      if bench.installer.calls.count > before { checks.append(minute) }
+      bench.now.value += 60_000
+    }
+    #expect(checks == [0, 1, 3, 7, 15, 31])
+    following.cancel()
+    await following.value
+  }
+
+  @Test func whatTheOwnerCanDoAboutAPluginThatIsNotLoadedIsSaid() async {
+    let bench = HealthBench(state: .notLoaded)
+    await bench.model.check()
+    #expect(bench.model.summary?.detail?.text == "Type /reload in opencode, then check again.")
+    #expect(bench.model.canCheckAgain)
+    bench.installer.set { $0.check = .failure(OpencodeError.timedOut) }
+    await bench.model.check()
+    #expect(bench.model.canCheckAgain)
+    bench.installer.set { $0.check = .success(.installed) }
+    await bench.model.check()
+    #expect(!bench.model.canCheckAgain)
+  }
+
+  /// Returns when a check that follows from the look is over.
+  private func look(_ bench: HealthBench) async {
+    await bench.looks.again()
+    await until { !bench.model.isChecking }
   }
 
   @Test func aSecondCheckJoinsTheOneUnderWay() async {
@@ -201,10 +245,10 @@ import TrackerCore
     let bench = HealthBench()
     await bench.model.check()
     let following = Task { await bench.model.follow() }
-    bench.spool.value = SpoolStatus(folder: .ok, liveServerWriters: 0)
+    bench.spool.value = SpoolStatus(folder: .notWritable, liveServerWriters: 0)
     bench.activity.stored()
-    await until { bench.model.status == .known(.notWriting) }
-    #expect(bench.model.status == .known(.notWriting))
+    await until { bench.model.status == .known(.spoolFolder(.notWritable)) }
+    #expect(bench.model.status == .known(.spoolFolder(.notWritable)))
     #expect(bench.installer.calls == [.check])
     following.cancel()
   }

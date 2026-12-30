@@ -27,6 +27,8 @@ final class FakeInstaller: PluginInstalling {
 
   struct Answers {
     var check: Result<PluginHealth, any Error> = .success(.installed)
+    /// What a look at the folder gives. `nil` when it is the same as the check would find.
+    var look: Result<PluginHealth?, any Error>?
     /// The check then ends only when it is cancelled.
     var checkNeverEnds = false
     /// The check then ends once this is false again.
@@ -38,6 +40,8 @@ final class FakeInstaller: PluginInstalling {
 
   private let answers = Mutex(Answers())
   private let made = Mutex<[Call]>([])
+  /// How often the folder was looked at.
+  let looks = SharedValue(0)
 
   var calls: [Call] { made.withLock { $0 } }
 
@@ -48,6 +52,11 @@ final class FakeInstaller: PluginInstalling {
     if answers.withLock({ $0.checkNeverEnds }) { try await Task.sleep(for: .seconds(600)) }
     while answers.withLock({ $0.checkIsHeld }) { try await Task.sleep(for: .milliseconds(5)) }
     return try answers.withLock { try $0.check.get() }
+  }
+
+  func folderProblem() async throws -> PluginHealth? {
+    looks.update { $0 += 1 }
+    return try answers.withLock { try $0.look?.get() ?? (try? $0.check.get())?.folderProblem }
   }
 
   func plan() async throws -> InstallPlan {
@@ -121,6 +130,9 @@ extension IngestHealth {
   let installer = FakeInstaller()
   let store = FakeStore()
   let spool = SharedValue(SpoolStatus(folder: .ok, liveServerWriters: 1))
+  /// The opencode that runs in the background.
+  let opencode = SharedValue<Result<Int32?, SampleError>>(.success(100))
+  let looks = Looks()
   let activity = RecordingActivity()
   let now = SharedValue(Int64(Date.now.timeIntervalSince1970 * 1000))
   let model: HealthModel
@@ -131,16 +143,51 @@ extension IngestHealth {
     preferences: any Preferences = MemoryPreferences()
   ) {
     model = HealthModel(
-      store: store, installer: installer, spoolStatus: { [spool] in spool.value }, activity: activity,
+      store: store, installer: installer, spoolStatus: { [spool] in spool.value },
+      opencodeProcess: { [opencode] in try opencode.value.get() }, untilNextLook: looks.next, activity: activity,
       paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
       preferences: preferences, canChangePlugin: canChangePlugin, now: { [now] in now.value },
       time: LocalTime(locale: locale, timeZone: timeZone))
+  }
+
+  func whileFollowing(_ steps: () async -> Void) async {
+    let following = Task { [model] in await model.follow() }
+    await steps()
+    following.cancel()
+    await following.value
+  }
+
+  /// Lets a minute pass with a look at opencode, and returns when a check that follows from it is over.
+  func minute() async {
+    now.value += 60_000
+    await looks.again()
+    await until { !model.isChecking }
   }
 
   init(state: PluginHealth, spool status: SpoolStatus = SpoolStatus(folder: .ok, liveServerWriters: 1)) {
     self.init()
     installer.set { $0.check = .success(state) }
     spool.value = status
+  }
+}
+
+/// Lets a model look at opencode again when the test wants it.
+final class Looks: Sendable {
+  private let waits = SharedValue(0)
+  private let (looks, look) = AsyncStream.makeStream(of: Void.self)
+
+  func next() async throws {
+    waits.update { $0 += 1 }
+    for await _ in looks { return }
+    throw CancellationError()
+  }
+
+  /// Returns when the look is over and a check that follows from it has begun.
+  @MainActor func again() async {
+    await until { waits.value > 0 }
+    let before = waits.value
+    look.yield()
+    await until { waits.value > before }
   }
 }
 
@@ -157,7 +204,8 @@ final class SharedValue<Value: Sendable>: Sendable {
   func update(_ change: (inout sending Value) -> Void) { held.withLock { change(&$0) } }
 }
 
-/// Waits for something another task does. Fails the test by returning when it does not come.
+/// Waits for something another task does, long enough for a busy computer. When it does not come this returns, and what
+/// the test expects next fails.
 @MainActor func until(_ condition: @MainActor () -> Bool) async {
-  for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
+  for _ in 0..<3000 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
 }

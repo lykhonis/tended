@@ -61,7 +61,7 @@ extension RecordingIndicator {
   var color: Color {
     switch self {
     case .checking: .primary
-    case .recording: Palette.fern
+    case .recording, .ready: Palette.fern
     case .notRecording: Palette.amber
     }
   }

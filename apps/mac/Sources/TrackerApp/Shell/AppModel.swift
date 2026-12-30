@@ -11,19 +11,23 @@ public struct AppServices: Sendable {
   let store: any ObservationStoring
   let installer: any PluginInstalling
   let spoolStatus: @Sendable () -> SpoolStatus
+  let opencodeProcess: @Sendable () async throws -> Int32?
   let activity: RecordingActivity
   let readSpool: @Sendable () async throws -> Void
   let watchPresence: @Sendable () async throws -> Void
 
-  /// `readSpool` and `watchPresence` run until their task is cancelled.
+  /// `opencodeProcess` gives the process of the opencode in the background, and is asked twice a minute, so it must cost
+  /// little. `readSpool` and `watchPresence` run until their task is cancelled.
   public init(
     store: any ObservationStoring, installer: any PluginInstalling, spoolStatus: @escaping @Sendable () -> SpoolStatus,
-    activity: RecordingActivity, readSpool: @escaping @Sendable () async throws -> Void,
+    opencodeProcess: @escaping @Sendable () async throws -> Int32?, activity: RecordingActivity,
+    readSpool: @escaping @Sendable () async throws -> Void,
     watchPresence: @escaping @Sendable () async throws -> Void
   ) {
     self.store = store
     self.installer = installer
     self.spoolStatus = spoolStatus
+    self.opencodeProcess = opencodeProcess
     self.activity = activity
     self.readSpool = readSpool
     self.watchPresence = watchPresence
@@ -142,6 +146,7 @@ public final class AppModel {
     }
     let health = HealthModel(
       store: services.store, installer: services.installer, spoolStatus: services.spoolStatus,
+      opencodeProcess: services.opencodeProcess, untilNextLook: { try await Task.sleep(for: .seconds(30)) },
       activity: services.activity, paths: paths, preferences: preferences,
       canChangePlugin: build.canChangePlugin, now: now)
     recording = [
