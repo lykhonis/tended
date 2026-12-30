@@ -1,5 +1,6 @@
 import TrackerCore
 import TrackerSetup
+import TrackerStore
 
 /// What installing would do in the current state.
 enum PluginAction: Sendable, Equatable {
@@ -47,6 +48,18 @@ struct RecordingSummary: Equatable {
         title: "Plugin not writing",
         detail: Explanation(text: "opencode has loaded the plugin, but it records nothing."), canRemove: true)
     }
+  }
+
+  /// The records could not be opened, so nothing is recorded.
+  static func ofOpening(_ error: any Error) -> RecordingSummary {
+    if error is NewerDatabaseError {
+      return RecordingSummary(
+        title: "Update the app",
+        detail: Explanation(
+          text: "A newer version of the app has changed the records. Nothing is recorded until this one is updated."))
+    }
+    return RecordingSummary(
+      title: "The records could not be opened", detail: .of(error, otherwise: "Quit and open the app again."))
   }
 
   private static func of(_ health: PluginHealth, foreignFolder: String?) -> RecordingSummary {

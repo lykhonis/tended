@@ -2,6 +2,7 @@ import AppKit
 import Synchronization
 import Testing
 import TrackerCore
+import TrackerStore
 
 @testable import TrackerApp
 
@@ -107,6 +108,22 @@ import TrackerCore
     #expect(model.overview.indicator == .notRecording)
     #expect(steps.value.isEmpty)
     #expect(bench.installer.calls.isEmpty)
+    await model.stop()
+  }
+
+  @Test func aDatabaseOfALaterVersionAsksForAnUpdateOfTheApp() async {
+    let model = model { throw NewerDatabaseError() }
+    await model.start()
+    #expect(model.overview.problem == Overview.Problem(text: "Update the app", action: .details))
+    guard case .failed(let summary) = model.phase else {
+      Issue.record("the start did not fail")
+      return
+    }
+    #expect(
+      summary.detail
+        == Explanation(
+          text: "A newer version of the app has changed the records. Nothing is recorded until this one is updated."))
+    #expect(steps.value.isEmpty)
     await model.stop()
   }
 

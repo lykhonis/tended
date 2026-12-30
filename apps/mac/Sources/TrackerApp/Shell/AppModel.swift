@@ -138,10 +138,7 @@ public final class AppModel {
     do {
       services = try await Blocking.run(open)
     } catch {
-      phase = .failed(
-        RecordingSummary(
-          title: "The records could not be opened",
-          detail: .of(error, otherwise: "Quit and open the app again.")))
+      phase = .failed(.ofOpening(error))
       return
     }
     let health = HealthModel(
