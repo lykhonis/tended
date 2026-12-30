@@ -1,3 +1,6 @@
+#!/bin/sh
+set -e
+
 pnpm exec lint-staged
 # Git points its hooks at this repository, and the git that SwiftPM runs for its packages would use it too.
 unset $(git rev-parse --local-env-vars)
