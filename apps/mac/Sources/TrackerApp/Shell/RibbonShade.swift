@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// How strong the bars of a ribbon are drawn, from 0 to 1.
 struct RibbonShade {
   /// What was recorded today stays visible while nothing is recorded, but quieter.
@@ -15,5 +17,11 @@ struct RibbonShade {
   private var strength: Double {
     guard isQuiet else { return 1 }
     return increasesContrast ? 0.75 : 0.55
+  }
+}
+
+extension RibbonShade {
+  init(isQuiet: Bool = false, contrast: ColorSchemeContrast) {
+    self.init(isQuiet: isQuiet, increasesContrast: contrast == .increased)
   }
 }

@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import TrackerApp
@@ -5,6 +6,12 @@ import Testing
 @Suite struct RibbonShadeTests {
   /// Of a half hour with one minute of input.
   private let faintest = 0.32
+
+  @Test func theContrastOfTheViewDecidesWhetherItIsIncreased() {
+    #expect(RibbonShade(contrast: .increased).increasesContrast)
+    #expect(!RibbonShade(contrast: .standard).increasesContrast && !RibbonShade(contrast: .standard).isQuiet)
+    #expect(RibbonShade(isQuiet: true, contrast: .standard).isQuiet)
+  }
 
   @Test func aLittleActivityStandsOutWithIncreasedContrast() {
     let shade = RibbonShade(isQuiet: false, increasesContrast: true)

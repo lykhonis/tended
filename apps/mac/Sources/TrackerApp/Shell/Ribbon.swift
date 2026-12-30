@@ -30,9 +30,11 @@ struct Ribbon: Equatable {
 
   init(_ activity: DayActivity, current: Int?, time: LocalTime) {
     self.init(
-      bars: activity.minutes.map(Self.strength), current: current, labels: Self.labels(time),
+      bars: Self.bars(activity), current: current, labels: Self.labels(time),
       sentence: Self.sentence(activity, time))
   }
+
+  static func bars(_ activity: DayActivity) -> [Double] { activity.minutes.map(strength) }
 
   private static func strength(_ minutes: Int) -> Double {
     minutes == 0 ? 0 : faintest + (1 - faintest) * min(1, Double(minutes) / fullMinutes)
