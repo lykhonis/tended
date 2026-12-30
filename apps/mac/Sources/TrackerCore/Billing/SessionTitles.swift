@@ -16,15 +16,24 @@ struct SessionTitles {
       .filter { known.insert($0).inserted }
   }
 
-  /// The clock is not asked, because it does not show all work: a pin or a correction of a time range covers the runs
-  /// beneath it and names no session, and time that is not billed is not on it.
-  func shared(attention: [AttentionSegment], agentRuns: [AgentRun], turns: [TurnTarget]) -> [SharedSession] {
-    let targets =
+  /// The clock is not asked: it does not show all work, such as the runs of a pin or of a time-range correction.
+  func targets(attention: [AttentionSegment], agentRuns: [AgentRun], turns: [TurnTarget]) -> [String: [Target]] {
+    let uses =
       attention.compactMap { segment in segment.sessionID.map { ($0, segment.target) } }
       + agentRuns.map { ($0.sessionID, $0.target) } + turns.map { ($0.sessionID, $0.target) }
-    let clientIDs = targets.reduce(into: [String: Set<String>]()) { clientIDs, use in
-      guard case .client(let clientID, _) = use.1 else { return }
-      clientIDs[sessions[use.0]?.topLevelID ?? use.0, default: []].insert(clientID)
+    return uses.reduce(into: [String: [Target]]()) { targets, use in
+      targets[sessions[use.0]?.topLevelID ?? use.0, default: []].append(use.1)
+    }
+  }
+
+  func shared(attention: [AttentionSegment], agentRuns: [AgentRun], turns: [TurnTarget]) -> [SharedSession] {
+    let targetsBySession = targets(attention: attention, agentRuns: agentRuns, turns: turns)
+    let clientIDs = targetsBySession.mapValues { targets -> Set<String> in
+      Set(
+        targets.compactMap { target -> String? in
+          guard case .client(let clientID, _) = target else { return nil }
+          return clientID
+        })
     }
     let shared = clientIDs.filter { $0.value.count > 1 }
     // A session that is known only as a parent was first seen with the first of its subagents.
