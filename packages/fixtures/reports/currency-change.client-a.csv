@@ -1,0 +1,8 @@
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-04,,merged,1.25,,EUR,112.50,Tax tables
+line,2026-01-07,,merged,1.75,,USD,155.00,Tax tables
+total_hours,,,merged,3.00,,,,
+total_amount,,,merged,,,EUR,112.50,
+total_amount,,,merged,,,USD,155.00,
+total_amount,,,,,,EUR,112.50,
+total_amount,,,,,,USD,155.00,

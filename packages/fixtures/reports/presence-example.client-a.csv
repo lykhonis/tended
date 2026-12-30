@@ -1,0 +1,5 @@
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-05,,attention,0.25,100.1234,EUR,25.03,Import the price list
+total_hours,,,attention,0.25,,,,
+total_amount,,,attention,,,EUR,25.03,
+total_amount,,,,,,EUR,25.03,

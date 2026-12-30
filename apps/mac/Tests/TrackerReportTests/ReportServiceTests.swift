@@ -1,0 +1,160 @@
+import Foundation
+import Testing
+import TrackerCore
+import TrackerReport
+
+@Suite struct ReportServiceTests {
+  private let snapshots = MemorySnapshots()
+
+  private func report(_ day: String, _ client: String, _ start: LocalDay, _ end: LocalDay) throws -> ClientReport {
+    let calculation = try MemoryCalculation(day: day)
+    return try ReportService(calculation: calculation, snapshots: snapshots)
+      .report(clientID: client, startDay: start, endDay: end, now: calculation.now)
+  }
+
+  private func service() throws -> ReportService {
+    ReportService(calculation: try MemoryCalculation(day: "presence-example"), snapshots: snapshots)
+  }
+
+  private func clientReport(from start: LocalDay, to end: LocalDay, _ lines: [ReportLine]) -> ClientReport {
+    ClientReport(clientID: "client-a", content: SampleReport.report(from: start, to: end, lines))
+  }
+
+  @Test func aReportHoldsWhatWasCalculatedForItsClientOnly() throws {
+    let made = try report("shared-agent-time", "client-a", "2026-01-05", "2026-01-05")
+    let input = try MemoryCalculation(day: "shared-agent-time")
+    let result = Calculation.run(input.calculationInput(range: input.fixtureRange, now: input.now, config: nil))
+    let lines = result.lines.filter { $0.clientID == "client-a" }
+    #expect(lines.count == 3)
+    #expect(made.clientID == "client-a")
+    #expect(
+      made.content
+        == ReportInput(
+          clientName: "Client A", startDay: "2026-01-05", endDay: "2026-01-05", lines: lines,
+          total: Billing.totals(lines: lines).first, unassigned: result.unassigned,
+          projectNames: ["app": "App", "website": "Website"]))
+  }
+
+  /// The day is one of Berlin, so it starts and ends at 23:00 in UTC.
+  @Test func thePeriodIsOfLocalDays() throws {
+    let calculation = try MemoryCalculation(day: "across-midnight")
+    let made = try ReportService(calculation: calculation, snapshots: snapshots)
+      .report(clientID: "client-a", startDay: "2026-01-06", endDay: "2026-01-06", now: calculation.now)
+    #expect(calculation.ranges.last == calculation.fixtureRange)
+    #expect(made.content.lines.map(\.day) == ["2026-01-06", "2026-01-06"])
+  }
+
+  /// On 6 January at 00:30 in Berlin the owner is in New York again, where it is 18:30 on the 5th. Between the two
+  /// parts of the 6th lies the evening of the 5th, which is not in the period.
+  @Test func aDayOutsideThePeriodHasNoLine() throws {
+    let midnight: Int64 = 1_767_654_000_000
+    let minute: Int64 = 60_000
+    let fixture = try MemoryCalculation(day: "across-midnight")
+      .calculationInput(range: TimeRange(start: 0, end: 1), now: midnight + 1440 * minute, config: nil)
+    let zones = [(-1440, "Europe/Berlin"), (30, "America/New_York")].map { offset, identifier in
+      Observation(
+        id: "zone\(offset)", source: .presence, at: midnight + Int64(offset) * minute, sessionID: nil,
+        data: .timezoneChanged(identifier: identifier))
+    }
+    let facts = fixture.observations.filter { $0.data.kind != .timezoneChanged } + zones
+    let calculation = MemoryCalculation(
+      CalculationInput(
+        observations: facts, imports: fixture.imports, appRuns: fixture.appRuns, corrections: fixture.corrections,
+        config: fixture.config, range: fixture.range, now: fixture.now))
+    let service = ReportService(calculation: calculation, snapshots: snapshots)
+    let fifth = try service.report(clientID: "client-a", startDay: "2026-01-05", endDay: "2026-01-05", now: fixture.now)
+    let sixth = try service.report(clientID: "client-a", startDay: "2026-01-06", endDay: "2026-01-06", now: fixture.now)
+    #expect(Set(fifth.content.lines.map(\.day)) == ["2026-01-05"])
+    #expect(Set(sixth.content.lines.map(\.day)) == ["2026-01-06"])
+  }
+
+  @Test func aPeriodWithoutTimeHasNoTotal() throws {
+    let made = try report("presence-example", "client-a", "2026-02-01", "2026-02-28")
+    #expect(made.content.lines.isEmpty)
+    #expect(made.content.total == nil)
+  }
+
+  @Test(arguments: [
+    ("2026-01-06", "2026-01-05"), ("2026-02-30", "2026-03-01"), ("2026-01-05", "2026-02-30"), ("", "2026-01-05"),
+  ])
+  func aPeriodThatDoesNotExistIsRefused(start: LocalDay, end: LocalDay) throws {
+    #expect(throws: ReportError.noSuchPeriod(startDay: start, endDay: end)) {
+      try report("presence-example", "client-a", start, end)
+    }
+  }
+
+  @Test func aClientThatDoesNotExistIsRefused() throws {
+    #expect(throws: ReportError.unknownClient(id: "client-x")) {
+      try report("presence-example", "client-x", "2026-01-05", "2026-01-05")
+    }
+  }
+
+  @Test func savingKeepsTheLinesAsTheyAre() throws {
+    let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
+    try service().save(made, at: 1_767_700_000_000)
+    #expect(
+      snapshots.all == [
+        ReportSnapshot(
+          id: "snapshot-1", clientID: "client-b", startDay: "2026-01-05", endDay: "2026-01-05",
+          lines: made.content.lines, createdAt: 1_767_700_000_000)
+      ])
+    let line = try #require(snapshots.all.first?.lines.first)
+    #expect(line.rows.count == 2)
+    #expect(!line.segments.isEmpty)
+  }
+
+  @Test func aReportThatWasNotSavedIsAnError() throws {
+    let service = ReportService(
+      calculation: try MemoryCalculation(day: "presence-example"), snapshots: MemorySnapshots(isFull: true))
+    #expect(throws: MemorySnapshots.Full.self) {
+      try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", []), at: 1)
+    }
+  }
+
+  @Test func theSameReportAgainHasNoDifference() throws {
+    let made = try report("shared-repository-pinned", "client-b", "2026-01-05", "2026-01-05")
+    try service().save(made, at: 1)
+    let comparisons = try service().comparisons(with: made)
+    #expect(comparisons.map(\.snapshot) == snapshots.all)
+    #expect(comparisons.map(\.differences) == [[]])
+  }
+
+  /// Saved: 5 to 8 January. Later: 6 to 9 January, with the 6th the same, the 7th changed, and the 8th gone for one
+  /// project and new for another. The 5th and the 9th are in one report only.
+  @Test func aLaterReportListsExactlyTheLinesThatDiffer() throws {
+    let line = { (day: LocalDay, project: String?, hours: String) in
+      SampleReport.line(on: day, project: project, [row(.attention, hours)])
+    }
+    let before = [
+      line("2026-01-05", nil, "1"), line("2026-01-06", nil, "2"), line("2026-01-07", nil, "3"),
+      line("2026-01-08", "app", "4"),
+    ]
+    let after = [
+      line("2026-01-06", nil, "2"), line("2026-01-07", nil, "3.25"), line("2026-01-08", "website", "4"),
+      line("2026-01-09", nil, "5"),
+    ]
+    try service().save(clientReport(from: "2026-01-05", to: "2026-01-08", before), at: 1)
+    let comparisons = try service().comparisons(with: clientReport(from: "2026-01-06", to: "2026-01-09", after))
+    #expect(
+      comparisons.map(\.differences) == [
+        [
+          LineDifference(day: "2026-01-07", clientID: "client-a", projectID: nil, before: before[2], after: after[1]),
+          LineDifference(day: "2026-01-08", clientID: "client-a", projectID: "app", before: before[3], after: nil),
+          LineDifference(day: "2026-01-08", clientID: "client-a", projectID: "website", before: nil, after: after[2]),
+        ]
+      ])
+  }
+
+  @Test func eachSavedReportWithACommonDayIsCompared() throws {
+    let line = { (hours: String) in SampleReport.line(on: "2026-01-05", [row(.attention, hours)]) }
+    let service = try service()
+    try service.save(clientReport(from: "2026-01-01", to: "2026-01-04", []), at: 1)
+    try service.save(clientReport(from: "2026-01-01", to: "2026-01-31", [line("1")]), at: 2)
+    try service.save(clientReport(from: "2026-01-05", to: "2026-01-05", [line("2")]), at: 3)
+    try service.save(
+      ClientReport(clientID: "client-b", content: SampleReport.report([line("9")])), at: 4)
+    let comparisons = try service.comparisons(with: clientReport(from: "2026-01-05", to: "2026-01-05", [line("2")]))
+    #expect(comparisons.map(\.snapshot.createdAt) == [2, 3])
+    #expect(comparisons.map(\.differences.count) == [1, 0])
+  }
+}

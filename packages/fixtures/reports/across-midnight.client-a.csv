@@ -1,0 +1,6 @@
+record,day,project,kind,hours,rate,currency,amount,sessions
+line,2026-01-06,,merged,0.50,,EUR,22.75,Month report
+line,2026-01-06,Website,merged,1.00,,EUR,82.75,Month report
+total_hours,,,merged,1.50,,,,
+total_amount,,,merged,,,EUR,105.50,
+total_amount,,,,,,EUR,105.50,
