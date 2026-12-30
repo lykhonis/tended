@@ -12,6 +12,16 @@ public struct CommandOutput: Sendable, Equatable {
   }
 }
 
+extension CommandOutput {
+  /// What the command printed, when it reported no failure.
+  public func successfulOutput() throws -> Data {
+    guard exitCode == 0 else {
+      throw OpencodeError.commandFailed(exitCode: exitCode, stderr: String(decoding: stderr, as: UTF8.self))
+    }
+    return stdout
+  }
+}
+
 public enum OpencodeError: Error, Equatable {
   /// There is no `opencode` to run.
   case notFound
