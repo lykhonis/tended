@@ -16,4 +16,12 @@ public final class TemporaryFolder: Sendable {
   public func entries() throws -> [String] {
     try FileManager.default.subpathsOfDirectory(atPath: path).sorted()
   }
+
+  public func text(_ name: String) throws -> String {
+    try String(contentsOfFile: "\(path)/\(name)", encoding: .utf8)
+  }
+
+  public func write(_ text: String, to name: String) throws {
+    try text.write(toFile: "\(path)/\(name)", atomically: true, encoding: .utf8)
+  }
 }

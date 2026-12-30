@@ -127,6 +127,7 @@ It prints a command that sends a prompt there. What it records is deleted when i
 | `pnpm nx run mac:run-sandbox:sample-day --output-style=stream`                                                 | The same, with invented activity for today.                                                                          |
 | `pnpm nx run mac:bundle:release`                                                                               | Build the release app bundle.                                                                                        |
 | `pnpm nx run mac:install`                                                                                      | Build the release app and put it into the Applications folder.                                                       |
+| `pnpm nx run mac:prove-windows --output-style=static`                                                          | Check that a permission from macOS outlasts a rebuild. macOS asks for Accessibility; add `-- --dry` to avoid it.     |
 | `pnpm nx run mac:export-icon`                                                                                  | Export the light and dark app icon images to `apps/mac/Assets/Exported`, with Icon Composer's `ictool` from Xcode.   |
 | `pnpm nx run opencode-sandbox:verify`                                                                          | Check that the separate opencode stays apart from your own.                                                          |
 | `pnpm nx run opencode-plugin:proof --output-style=static`                                                      | Test the plugin in the separate opencode. Run it after a change to the plugin and for a new opencode version.        |
@@ -160,6 +161,20 @@ At each build, macOS asks whether `codesign` may use the key. Enter your passwor
 Do not export or share the key: who holds it can sign code that your account accepts. When the certificate expires, the build stops and says that it is not valid. Make a new one then, and allow each permission again.
 
 To undo all this, delete the certificate and its private key in Keychain Access, and remove the line from `apps/mac/local.env`. The app is then signed ad hoc again.
+
+To check that a permission outlasts a rebuild:
+
+1. Run this command. When macOS asks, allow **Tended Proof** under **Accessibility** in System Settings, within five minutes. Row 1 ends as `skipped` and says to run again.
+
+   ```sh
+   pnpm nx run mac:prove-windows --output-style=static -- --rows 1
+   ```
+
+2. Run it again. macOS does not ask for Accessibility, and row 1 is `passed`.
+3. To compare, put `#` before the `SIGNING_IDENTITY` line in `apps/mac/local.env`, run the command once more, and remove the `#`. Row 1 says whether the build without the certificate was trusted.
+4. Remove **Tended Proof** under **Accessibility** in System Settings.
+
+To start over, do step 4 and delete `apps/mac/.build/proof/trust.json`.
 
 ## Contributing
 
