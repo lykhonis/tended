@@ -70,9 +70,8 @@ struct Launch: Sendable {
     let opencode = OpencodeCommand(
       environment: environment, loginShell: LoginShell.ofCurrentUser(), processExists: ProcessCheck.exists)
     let installer = PluginInstaller(
-      opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin,
-      environment: environment,
-      wait: { try await Task.sleep(for: $0) })
+      opencode: opencode, files: SystemSetupFiles(), paths: paths, bundledPlugin: bundledPlugin, productName: name,
+      environment: environment, wait: { try await Task.sleep(for: $0) })
 
     return AppServices(
       store: store, installer: installer, spoolStatus: { reader.status() },

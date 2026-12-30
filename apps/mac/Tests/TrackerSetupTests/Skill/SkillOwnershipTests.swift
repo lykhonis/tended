@@ -11,28 +11,33 @@ import TrackerSetup
     let files: [String: String]
   }
 
-  private static let named = "---\nname: Tended configuration\ndescription: old\n---\nold\n"
+  private static let named = "---\nname: Tended Dev configuration\ndescription: old\n---\nold\n"
+  /// As a build that took the name from the package of the plugin wrote it.
+  private static let namedEarlier = "---\nname: Tended configuration\ndescription: old\n---\nold\n"
   private static let marked = #"{ "skill": "tended-dev" }"#
 
   private static let foreign = [
     Folder(testDescription: "an empty folder", files: [:]),
     Folder(testDescription: "neither file", files: ["notes.md": "kept"]),
     Folder(testDescription: "a skill of another name", files: ["SKILL.md": "---\nname: other\n---\n"]),
-    Folder(testDescription: "a longer name", files: ["SKILL.md": "---\nname: Tended configuration 2\n---\n"]),
-    Folder(testDescription: "no front matter", files: ["SKILL.md": "name: Tended configuration\n"]),
+    Folder(testDescription: "a longer name", files: ["SKILL.md": "---\nname: Tended Dev configuration 2\n---\n"]),
+    Folder(testDescription: "no front matter", files: ["SKILL.md": "name: Tended Dev configuration\n"]),
     Folder(
       testDescription: "our name in the body",
-      files: ["SKILL.md": "---\nname: other\n---\nname: Tended configuration\n"]),
+      files: ["SKILL.md": "---\nname: other\n---\nname: Tended Dev configuration\n"]),
     Folder(
       testDescription: "our name below another key",
-      files: ["SKILL.md": "---\nmeta:\n  name: Tended configuration\n---\n"]),
-    Folder(testDescription: "front matter without an end", files: ["SKILL.md": "---\nname: Tended configuration\n"]),
+      files: ["SKILL.md": "---\nmeta:\n  name: Tended Dev configuration\n---\n"]),
+    Folder(
+      testDescription: "front matter without an end", files: ["SKILL.md": "---\nname: Tended Dev configuration\n"]),
     Folder(testDescription: "another skill in the install file", files: ["install.json": #"{ "skill": "other" }"#]),
     Folder(testDescription: "an install file with a number", files: ["install.json": #"{ "skill": 1 }"#]),
     Folder(testDescription: "the install file of a plugin", files: ["install.json": SetupBench.installFile()]),
+    Folder(testDescription: "only the earlier name", files: ["SKILL.md": namedEarlier]),
   ]
 
   private static let damaged = [
+    Folder(testDescription: "the earlier name", files: ["SKILL.md": namedEarlier, "install.json": marked]),
     Folder(testDescription: "no install file", files: ["SKILL.md": named, "old.md": ""]),
     Folder(testDescription: "other line ends", files: ["SKILL.md": named.replacing("\n", with: "\r\n")]),
     Folder(testDescription: "an install file that is not JSON", files: ["SKILL.md": named, "install.json": "{"]),

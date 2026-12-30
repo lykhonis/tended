@@ -102,8 +102,8 @@ import TrackerSetup
     try await bench.installWithSkill(body)
     let expected = """
       ---
-      name: Tended configuration
-      description: "Read or change the Tended time tracking configuration: clients, projects, folder rules, rates and limits."
+      name: Tended Dev configuration
+      description: "Read or change the Tended Dev time tracking configuration: clients, projects, folder rules, rates and limits."
       ---
 
       """
