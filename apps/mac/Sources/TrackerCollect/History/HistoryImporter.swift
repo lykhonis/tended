@@ -6,7 +6,8 @@ public enum HistoryImportError: Error, Equatable {
   case nothingToCover(TimeRange)
 }
 
-/// Stores what opencode knows of the past, for a time in which nothing was recorded. It only reads from opencode.
+/// Stores what opencode knows of the past, mostly for a time in which nothing was recorded. Of the runs recorded in the
+/// range it keeps what opencode's messages cannot show. It only reads from opencode.
 ///
 /// Each session is stored in one transaction, and the record of the import comes last. An import that stops before has
 /// no record, so everything recorded stays in use, and running it again stores what is missing.
@@ -101,7 +102,7 @@ public actor HistoryImporter {
       return .skipped(.commandFailed)
     }
 
-    let kinds: [ObservationKind] = [.promptSent, .runStarted, .runEnded]
+    let kinds: [ObservationKind] = [.promptSent, .runStarted, .runAlive, .runEnded]
     let recorded = try observations.observations(
       ObservationQuery(kinds: Set(kinds.map(\.rawValue)), sessionIDs: [session.id]))
     return .found(

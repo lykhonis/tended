@@ -58,9 +58,9 @@ import TrackerTestSupport
   }
 
   /// When everything was recorded, an import changes no hours, wherever its range starts and ends.
-  @Test(arguments: 0..<60 as Range<UInt64>)
-  func anImportOverRecordedTimeKeepsEveryPromptAndRun(seed: UInt64) async throws {
-    var work = RandomWork(seed: seed)
+  @Test(arguments: 0..<60 as Range<UInt64>, [false, true])
+  func anImportOverRecordedTimeKeepsEveryPromptAndRun(seed: UInt64, withHiddenRuns: Bool) async throws {
+    var work = RandomWork(seed: seed, withHiddenRuns: withHiddenRuns)
     let bench = try HistoryBench()
     try bench.record(work.recorded)
     try expectAllOf(work, in: bench)

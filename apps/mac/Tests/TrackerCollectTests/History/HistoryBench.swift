@@ -95,6 +95,11 @@ enum Live {
     return [fact("start_\(id)", .runStarted, session, start)] + signs
       + [fact("end_\(id)", .runEnded(outcome: .succeeded), session, end)]
   }
+
+  /// A run opencode died in. `lastSign` is a full minute after the start.
+  static func runWithoutEnd(_ id: String, _ session: String, from start: Int64, lastSign: Int64) -> [Observation] {
+    run(id, session, from: start, to: lastSign + 1).dropLast()
+  }
 }
 
 struct Stop: Error {}

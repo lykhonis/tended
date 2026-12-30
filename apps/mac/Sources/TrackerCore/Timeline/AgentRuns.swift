@@ -88,7 +88,7 @@ public enum Timeline {
   }
 }
 
-private struct RecordedRun {
+struct RecordedRun {
   let sessionID: String
   let started: Observation
   /// The end, or the last sign of life of a run without one.
@@ -96,6 +96,7 @@ private struct RecordedRun {
   let range: TimeRange
 
   var evidence: [Observation] { [started, last] }
+  var hasEnd: Bool { last.data.kind == .runEnded }
 
   private init?(from started: Observation, to last: Observation, end: Int64) {
     guard let sessionID = started.sessionID else { return nil }
