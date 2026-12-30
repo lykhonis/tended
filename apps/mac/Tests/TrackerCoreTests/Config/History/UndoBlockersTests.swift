@@ -5,12 +5,14 @@ import TrackerCore
   private let website = ConfigProject(id: "website", name: "Website", archived: false)
   private let app = ConfigProject(id: "app", name: "App", archived: false)
 
-  private var history: ConfigHistory {
+  private var history: ConfigHistory { history(isUndone: false) }
+
+  private func history(isUndone: Bool) -> ConfigHistory {
     ConfigHistory(versions: [
       version(1, document([client("client-a", projects: [website])]), from: "2026-01-01"),
       version(
         2, document([client("client-a", projects: [website, app]), client("client-b", projects: [website])]),
-        from: "2026-01-05"),
+        from: "2026-01-05", undone: isUndone),
     ])
   }
 
@@ -39,7 +41,7 @@ import TrackerCore
   @Test func onlyWhatTheUndoTakesAwayBlocks() {
     #expect(blockers(1, clientIDs: ["client-a"]).isEmpty)
     #expect(blockers(9, clientIDs: ["client-a", "client-b"]).isEmpty)
-    let undone = history.without(version: 2)
+    let undone = history(isUndone: true)
     let references = ConfigReferences(clientIDs: ["client-a", "client-b"], projectIDs: [:])
     #expect(Config.undoBlockers(history: undone, version: 2, references: references).isEmpty)
     #expect(Config.undoBlockers(history: undone, version: 1, references: references) == ["client-a"])

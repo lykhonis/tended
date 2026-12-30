@@ -3,7 +3,7 @@ extension Config {
   /// `client-a/website` for a project of it. Empty: the undo is allowed.
   public static func undoBlockers(history: ConfigHistory, version: Int, references: ConfigReferences) -> [String] {
     let remaining = Dictionary(
-      history.without(version: version).current.clients.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+      history.undoing(version: version).current.clients.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
     return history.current.clients.flatMap { client in
       let kept = Set(remaining[client.id]?.projects.map(\.id) ?? [])
       let named = references.projectIDs[client.id] ?? []

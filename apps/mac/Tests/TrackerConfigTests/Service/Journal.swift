@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 import TrackerCore
 
@@ -64,6 +65,7 @@ final class Journal: Sendable {
   var isWriteOpen: Bool { state.withLock { $0.isWriteOpen } }
   var problems: [String] { state.withLock { $0.problems } }
   var latest: Int? { state.withLock { state in state.versions.lastIndex { !$0.isUndone }.map { $0 + 1 } } }
+  var latestChange: Int? { state.withLock { $0.latestChange } }
   /// The version whose changes the owner has to be shown, and its day.
   var notice: (version: Int, day: LocalDay)? {
     state.withLock { state in
@@ -77,6 +79,20 @@ final class Journal: Sendable {
       (state.latestChange ?? state.versions.lastIndex { !$0.isUndone }.map { $0 + 1 }).map {
         state.versions[$0 - 1].day
       }
+    }
+  }
+  /// The rate of the first client on a day, or what it would be without the latest change: each version that has started
+  /// lays its own change over the ones before it.
+  func rate(on day: LocalDay, withoutLatestChange: Bool = false) -> Decimal? {
+    state.withLock { state in
+      let end = withoutLatestChange ? (state.latestChange ?? state.versions.count + 1) - 1 : state.versions.count
+      var (before, result) = (Decimal?.none, Decimal?.none)
+      for version in state.versions.prefix(end) where !version.isUndone {
+        let rate = version.document.clients.first { $0.id == "client-a" }?.terms.rate?.perHour
+        if version.day <= day, rate != before { result = rate }
+        before = rate
+      }
+      return result
     }
   }
   var log: [String] { state.withLock { $0.log } }
@@ -134,9 +150,7 @@ final class Journal: Sendable {
         }
         state.versions[version - 1].isUndone = true
       case .applied(let version, let day):
-        if version != (state.versions.lastIndex { !$0.isUndone }).map({ $0 + 1 }) {
-          state.problems.append("moved a version that is not the latest")
-        }
+        if version != state.latestChange { state.problems.append("moved a version that is not the latest change") }
         state.versions[version - 1].day = day
       case .kept(let hash):
         if hash != state.read.file.map(sha) { state.problems.append("kept a hash that is not of the file") }

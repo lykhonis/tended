@@ -37,6 +37,15 @@ final class MemoryStore: Sendable {
     var references = ConfigReferences(clientIDs: [], projectIDs: [:])
     var writes: [Write] = []
     var failing: Set<Call> = []
+
+    var history: ConfigHistory {
+      ConfigHistory(
+        versions: versions.enumerated().map { index, stored in
+          ConfigVersion(
+            version: index + 1, document: stored.document, origin: stored.origin, acceptedAt: stored.acceptedAt,
+            appliesFrom: days[index + 1] ?? stored.acceptedDay, undone: undone.contains(index + 1))
+        })
+    }
   }
 
   private let state = Mutex(State())
@@ -48,6 +57,8 @@ final class MemoryStore: Sendable {
   var versions: [StoredVersion] { state.withLock { $0.versions } }
   var writes: [Write] { state.withLock { $0.writes } }
   var hash: String? { state.withLock { $0.hash } }
+  /// Also while reading fails.
+  var history: ConfigHistory { state.withLock { $0.history } }
 
   func fail(_ calls: Set<Call>) { state.withLock { $0.failing = calls } }
   func name(_ references: ConfigReferences) { state.withLock { $0.references = references } }
@@ -107,16 +118,7 @@ final class MemoryStore: Sendable {
       }
     }
 
-    func configHistory() throws -> ConfigHistory {
-      try read { state in
-        ConfigHistory(
-          versions: state.versions.enumerated().map { index, stored in
-            ConfigVersion(
-              version: index + 1, document: stored.document, origin: stored.origin, acceptedAt: stored.acceptedAt,
-              appliesFrom: state.days[index + 1] ?? stored.acceptedDay, undone: state.undone.contains(index + 1))
-          })
-      }
-    }
+    func configHistory() throws -> ConfigHistory { try read { $0.history } }
 
     func configSource(version: Int) throws -> String { try read { $0.versions[version - 1].source } }
 

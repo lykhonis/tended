@@ -29,6 +29,7 @@ import TrackerTestSupport
     func isLucky(_ outOf: Int) -> Bool { Int.random(in: 0..<outOf, using: &random) == 0 }
     func edit() -> ConfigFileContent {
       if isLucky(8) { return Self.unreadable.randomElement(using: &random) ?? .missing }
+      if isLucky(3) { return .text(Data((journal.inForce + "# a comment\n").utf8)) }
       return isLucky(5) ? .missing : .text(Data((Self.edits.randomElement(using: &random) ?? "").utf8))
     }
     func day() -> LocalDay { Self.days.randomElement(using: &random) ?? today }
@@ -101,10 +102,15 @@ import TrackerTestSupport
         await service.run { bench.disk.put(text) }
         if isLucky(2) { try? await service.look() }
       case 6:
-        let (version, day) = (max(1, (journal.latest ?? 1) - (isLucky(4) ? 1 : 0)), day())
-        let isLatest = version == journal.latest
-        let result = try? await service.applyFrom(version: version, day: day)
-        if result == .applied { #expect(isLatest) }
+        let version = max(1, ((isLucky(3) ? journal.latest : journal.latestChange) ?? 1) - (isLucky(4) ? 1 : 0))
+        let isLatestChange = version == journal.latestChange
+        // Nothing is given when the store fails or the service is stopped.
+        let present = localDay(bench.clock.now, bench.zone.value)
+        let day = ["2026-01-01", "2026-05-04", present, "2026-12-31"].randomElement(using: &random) ?? present
+        if let move = try? await service.move(version, to: day, { (bench.store.history, journal) }) {
+          #expect(move.result == (isLatestChange ? .applied : .notLatest), "after \(steps) \(journal.log)")
+          if move.result == .applied { expectAsShown(move, "after \(steps) \(journal.log)") }
+        }
       case 7:
         // Only a text that was shown as invalid may go.
         let overview = await service.overview
@@ -142,6 +148,16 @@ import TrackerTestSupport
 
     power.cut()
     try await expectRest(bench, journal, steps)
+  }
+
+  /// The preview is the history that follows, and both give the rates that the journal does.
+  private func expectAsShown(_ move: Move, _ steps: String) {
+    #expect(move.before.movingLatestChange(to: move.day) == move.after, "\(steps)")
+    for (day, rates) in move.rates {
+      #expect(rate(in: move.before.movingLatestChange(to: move.day), on: day) == rates.after, "\(day) \(steps)")
+      #expect(rate(in: move.after, on: day) == rates.after, "\(day) \(steps)")
+      #expect(rate(in: move.before.withoutLatestChange(), on: day) == rates.without, "\(day) \(steps)")
+    }
   }
 
   /// By the calendar of the place, told in another way than the service does.
@@ -229,6 +245,29 @@ import TrackerTestSupport
 extension ConfigService {
   /// Between two steps of the service, so that the order of what happens is certain.
   fileprivate func run(_ work: @Sendable () -> Void) { work() }
+
+  /// Nothing comes between the move and what is read before and after it.
+  fileprivate func move(
+    _ version: Int, to day: LocalDay, _ read: @Sendable () -> (ConfigHistory, Journal)
+  ) async throws -> Move {
+    let (before, journal) = read()
+    let result = try await applyFrom(version: version, day: day)
+    let days = [
+      "2025-12-31", "2026-01-01", "2026-05-03", "2026-05-04", today, "2026-06-01", "2026-12-30", "2026-12-31",
+    ]
+    return Move(
+      day: day, result: result, before: before, after: read().0,
+      rates: (days + [day]).map { ($0, (journal.rate(on: $0), journal.rate(on: $0, withoutLatestChange: true))) })
+  }
+}
+
+private struct Move: Sendable {
+  let day: LocalDay
+  let result: ApplyFromResult
+  let before: ConfigHistory
+  let after: ConfigHistory
+  /// By the journal, for some days.
+  let rates: [(day: LocalDay, rates: (after: Decimal?, without: Decimal?))]
 }
 
 /// The service that runs now, for what happens during a wait.

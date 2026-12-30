@@ -20,7 +20,8 @@ public struct ConfigConflict: Sendable, Equatable {
   }
 }
 
-/// The version in force, when it was accepted since the service started and changed any value.
+/// The latest version that is not undone and changed any value, when it was accepted since the service started. It is
+/// not the version in force when only comments or order were changed after it.
 public struct ConfigNotice: Sendable, Equatable {
   public let version: Int
   public let changes: [ConfigChange]

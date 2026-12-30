@@ -73,14 +73,34 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     return ConfigHistory(versions: versions + [version])
   }
 
-  /// The history as if the version were undone, for the effect of that version.
-  public func without(version: Int) -> ConfigHistory {
-    ConfigHistory(
-      versions: versions.map { stored in
-        guard stored.version == version else { return stored }
-        return ConfigVersion(
-          version: stored.version, document: stored.document, origin: stored.origin, acceptedAt: stored.acceptedAt,
-          appliesFrom: stored.appliesFrom, undone: true)
-      })
+  /// The history after `latestChange` was given another start day, for a preview. Versions above it changed no value, so
+  /// they stay. The same history when there is no change.
+  public func movingLatestChange(to day: LocalDay) -> ConfigHistory {
+    guard let latest = latestChange?.version.version else { return self }
+    return replacing { $0.version == latest ? $0.with(appliesFrom: day) : $0 }
+  }
+
+  /// The history as if `latestChange` had never been accepted, for its effect. The versions above it carry its values, so
+  /// they are left out too. The same history when there is no change.
+  public func withoutLatestChange() -> ConfigHistory {
+    guard let latest = latestChange?.version.version else { return self }
+    return replacing { $0.version >= latest ? $0.with(undone: true) : $0 }
+  }
+
+  /// The history after an undo of that version alone.
+  func undoing(version: Int) -> ConfigHistory {
+    replacing { $0.version == version ? $0.with(undone: true) : $0 }
+  }
+
+  private func replacing(_ change: (ConfigVersion) -> ConfigVersion) -> ConfigHistory {
+    ConfigHistory(versions: versions.map(change))
+  }
+}
+
+extension ConfigVersion {
+  fileprivate func with(appliesFrom: LocalDay? = nil, undone: Bool? = nil) -> ConfigVersion {
+    ConfigVersion(
+      version: version, document: document, origin: origin, acceptedAt: acceptedAt,
+      appliesFrom: appliesFrom ?? self.appliesFrom, undone: undone ?? self.undone)
   }
 }

@@ -21,6 +21,11 @@ func sample(rate: Decimal, folder: String? = nil, second: Bool = false) -> Confi
     ignoredFolders: [])
 }
 
+/// Of the first client in `sample`.
+func rate(in history: ConfigHistory, on day: LocalDay) -> Decimal? {
+  history.terms.value(clientID: "client-a", on: day, settings: history.settings.value(on: day)).rate?.perHour
+}
+
 let emptyText = "# yaml-language-server: $schema=./config.schema.json\nversion: 1\n"
 
 /// What the app writes for the document.

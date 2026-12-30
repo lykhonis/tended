@@ -190,6 +190,7 @@ public actor ConfigService {
 
   /// Throws the error of the store when nothing was stored.
   public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
+    if let appliesFrom, !ZoneHistory.isDay(appliesFrom) { return .noSuchDay }
     let found = try situation()
     if let refusal = refusal(of: found) { return refusal.submitResult }
     let current = found.history.current
@@ -224,9 +225,11 @@ public actor ConfigService {
     return .undone
   }
 
-  /// Only for the latest version that is not undone. Throws the error of the store when nothing was stored.
+  /// Only for the latest version that is not undone and changed a value, which is the one the notice tells of. Versions
+  /// of comments alone can follow it. Throws the error of the store when nothing was stored.
   public func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
-    guard try store.configHistory().inForce?.version == version else { return .notLatest }
+    guard ZoneHistory.isDay(day) else { return .noSuchDay }
+    guard try store.configHistory().latestChange?.version.version == version else { return .notLatest }
     try store.appendConfigAction(version: version, kind: .applyFrom, day: day, at: now())
     afterStoring {
       if let shownFile { show(try situation(of: shownFile), overview.lookProblem) }

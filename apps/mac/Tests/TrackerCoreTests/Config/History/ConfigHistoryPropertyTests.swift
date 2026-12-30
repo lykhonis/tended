@@ -114,7 +114,51 @@ import TrackerTestSupport
   @Test(arguments: 0..<300 as Range<UInt64>)
   func everyValueIsThatOfTheLatestChangeThatHasStarted(seed: UInt64) {
     let versions = versions(seed)
+    expectValues(of: ConfigHistory(versions: versions), versions)
+  }
+
+  /// The latest change moved and left out, with none to three versions that change no value above it.
+  @Test(arguments: 0..<300 as Range<UInt64>)
+  func theLatestChangeMovesAndGoesAsTheSimpleCalculationSays(seed: UInt64) throws {
+    var random = RandomConfigs(generator: SeededGenerator(seed: seed))
+    var versions = random.versions()
+    guard let last = versions.last(where: { !$0.undone }) else { return }
+    for number in (versions.count + 1)..<(versions.count + 1 + random.integer(0...3)) {
+      versions.append(
+        version(
+          number, reordered(last.document), from: RandomConfigs<SeededGenerator>.day(random.integer(1...20)),
+          undone: random.chance(20)))
+    }
     let history = ConfigHistory(versions: versions)
+    let latest = try #require(latestChange(versions))
+    for day in ["2025-12-31", RandomConfigs<SeededGenerator>.day(random.integer(1...20)), "2026-01-22"] {
+      let moved = versions.map { $0.version == latest ? changed($0, day: day) : $0 }
+      #expect(history.movingLatestChange(to: day) == ConfigHistory(versions: moved))
+      expectValues(of: history.movingLatestChange(to: day), moved)
+    }
+    expectValues(of: history.withoutLatestChange(), versions.filter { $0.version < latest })
+  }
+
+  private func reordered(_ document: ConfigDocument) -> ConfigDocument {
+    ConfigDocument(
+      settings: document.settings, clients: document.clients.reversed(),
+      ignoredFolders: document.ignoredFolders.reversed())
+  }
+
+  private func changed(_ version: ConfigVersion, day: LocalDay) -> ConfigVersion {
+    ConfigVersion(
+      version: version.version, document: version.document, origin: version.origin, acceptedAt: version.acceptedAt,
+      appliesFrom: day, undone: version.undone)
+  }
+
+  /// The highest version that counts and differs from the one before it in more than the order.
+  private func latestChange(_ versions: [ConfigVersion]) -> Int? {
+    let counted = versions.filter { !$0.undone }
+    return zip(counted, [Config.empty] + counted.map(\.document))
+      .filter { $0.document != $1 && $0.document != reordered($1) }.last?.0.version
+  }
+
+  private func expectValues(of history: ConfigHistory, _ versions: [ConfigVersion]) {
     for day in Self.days {
       let settings = history.settings.value(on: day)
       #expect(settings == expectedSettings(versions, on: day), "\(day)")

@@ -8,10 +8,13 @@ public enum SubmitResult: Sendable, Equatable {
   case fileChanged
   case fileInvalid
   case fileConflict
+  /// The start day is no day as `YYYY-MM-DD`.
+  case noSuchDay
 }
 
 public enum UndoResult: Sendable, Equatable {
   case undone
+  /// The version is not the one in force.
   case notLatest
   /// The identifiers that would go and that a correction, a pin or a saved report names.
   case referenced([String])
@@ -22,7 +25,11 @@ public enum UndoResult: Sendable, Equatable {
 }
 
 public enum ApplyFromResult: Sendable, Equatable {
-  case applied, notLatest
+  case applied
+  /// The version is not the latest one that changed a value.
+  case notLatest
+  /// The text is no day as `YYYY-MM-DD`.
+  case noSuchDay
 }
 
 public enum ConflictSide: Sendable, Equatable {
