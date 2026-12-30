@@ -94,6 +94,8 @@ import Testing
       }
     }
     #expect(guide.contains("| `idleAfterSeconds` | a whole number from 120 to 3600, without quotes | `180` |"))
+    #expect(
+      guide.contains("| `attendedWaitLimitSeconds` | a whole number from 0 to 7200, without quotes | `900` |"))
     #expect(guide.contains("| `roundingMode` | `up`, `nearest` or `none` | `up` |"))
   }
 
@@ -112,12 +114,12 @@ import Testing
       ]),
       ConfigDocument(
         settings: GlobalSettings(
-          idleAfterSeconds: 240, attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
+          idleAfterSeconds: 240, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 3600, roundingStepMinutes: 15, roundingMode: .up),
         clients: [client("client-a", name: "Client A", terms(attendedWaitLimitSeconds: 300))], ignoredFolders: []),
       ConfigDocument(
         settings: GlobalSettings(
-          idleAfterSeconds: 180, attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
+          idleAfterSeconds: 180, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .nearest),
         clients: [client("client-a", name: "Client A", terms(roundingMode: RoundingMode.none))], ignoredFolders: []),
       document([client("client-a", name: "Client A", archived: true)], ignoredFolders: ["/Users/example/play"]),

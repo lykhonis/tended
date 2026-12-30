@@ -21,8 +21,6 @@ import TrackerCore
     return try await evaluation.run(from: "2026-01-05", to: lastDay, mapping: mapping, expected: expected)
   }
 
-  /// A prompt at 10:00 and a run of 20 minutes: 10 minutes of attended wait, 3 minutes of attention after it, and the
-  /// last 7 of the run.
   private static let session = SampleHistory.Session(
     id: "ses_a",
     messages: [
@@ -34,8 +32,8 @@ import TrackerCore
     let hours = try #require(evaluation.calculated.cells[ClientDay(day: "2026-01-05", client: 7)])
     #expect(evaluation.calculated.cells.count == 1)
     #expect(abs(hours - 20.0 / 60) < 0.0001)
-    #expect(abs(evaluation.time.attendedWait - 10.0 / 60) < 0.0001)
-    #expect(abs(evaluation.time.attention + evaluation.time.agent - 10.0 / 60) < 0.0001)
+    #expect(abs(evaluation.time.attendedWait - 15.0 / 60) < 0.0001)
+    #expect(abs(evaluation.time.attention + evaluation.time.agent - 5.0 / 60) < 0.0001)
   }
 
   @Test func aSessionWithoutAClientHasNoHours() async throws {

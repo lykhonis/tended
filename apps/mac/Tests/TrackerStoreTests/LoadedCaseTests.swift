@@ -251,20 +251,20 @@ import TrackerStore
     ("on a session with nothing near", .viewChanged(instanceID: "win", focus: .notFocused), "ses-other"),
   ]
 
-  /// The prompt has to lie before the loaded window, which starts at 09:46.
+  /// The prompt has to lie before the loaded window, which starts at 09:41.
   private mutating func promptAndSessionInFrontAgain() {
     seen("ses-a", folder: "/work/a", 1, "10:00")
-    prompt("ses-a", 7, "09:44")
-    add(.runStarted, "ses-a", 7, "09:44")
+    prompt("ses-a", 7, "09:39")
+    add(.runStarted, "ses-a", 7, "09:39")
     add(.runEnded(outcome: .succeeded), "ses-a", 7, "10:44")
-    for minute in Array(584...597) + Array(630..<660) { input("00:\(minute)") }
-    for minute in 600...610 { add(.viewAlive(instanceID: "later"), "ses-a", 7, "00:\(minute)", from: .terminal) }
+    for minute in Array(579...597) + Array(630..<660) { input("00:\(minute)") }
+    for minute in 600...615 { add(.viewAlive(instanceID: "later"), "ses-a", 7, "00:\(minute)", from: .terminal) }
   }
 
   @Test mutating func withoutALossOfFocusTheSessionIsWaitedFor() throws {
     promptAndSessionInFrontAgain()
     let wait = try result("10:00", "11:00").attention.filter { $0.kind == .attendedWait }
-    #expect(wait.map(\.range.end).max() == time(7, "10:07"))
+    #expect(wait.map(\.range.end).max() == time(7, "10:12"))
   }
 
   /// A loss of focus has no end, so it takes the prompt before it out of front however silent the terminal is.
@@ -272,36 +272,38 @@ import TrackerStore
   mutating func aLossOfFocusBeforeTheWindowEndsThePromptBeforeIt(name: String) throws {
     let loss = try #require(Self.losses.first { $0.0 == name })
     promptAndSessionInFrontAgain()
-    add(loss.1, loss.2, 7, "09:45", from: .terminal)
+    add(loss.1, loss.2, 7, "09:40", from: .terminal)
     let result = try result("10:00", "11:00")
     #expect(Set(result.attention.map(\.kind)) == [.elsewhere])
   }
 
   @Test mutating func anotherTerminalThatGainsAndLosesTheFocusEndsThePromptBeforeIt() throws {
     promptAndSessionInFrontAgain()
-    add(.viewChanged(instanceID: "other", focus: .focused), "ses-other", 7, "09:45", from: .terminal)
-    add(.viewClosed(instanceID: "other"), nil, 7, "09:45", from: .terminal)
+    add(.viewChanged(instanceID: "other", focus: .focused), "ses-other", 7, "09:40", from: .terminal)
+    add(.viewClosed(instanceID: "other"), nil, 7, "09:40", from: .terminal)
     #expect(Set(try result("10:00", "11:00").attention.map(\.kind)) == [.elsewhere])
   }
 
   @Test mutating func aLossOfFocusEndsWhenTheTerminalSpeaksAgain() throws {
     promptAndSessionInFrontAgain()
-    add(.viewChanged(instanceID: "win", focus: .notFocused), nil, 7, "09:44", from: .terminal)
-    add(.viewAlive(instanceID: "win"), "ses-other", 7, "09:45", from: .terminal)
+    add(.viewChanged(instanceID: "win", focus: .notFocused), nil, 7, "09:39", from: .terminal)
+    add(.viewAlive(instanceID: "win"), "ses-other", 7, "09:40", from: .terminal)
     let wait = try result("10:00", "11:00").attention.filter { $0.kind == .attendedWait }
-    #expect(wait.map(\.range.end).max() == time(7, "10:07"))
+    #expect(wait.map(\.range.end).max() == time(7, "10:12"))
   }
 
   /// The wait after an earlier prompt would end before the range.
   @Test mutating func aLossOfFocusCountsAsFarBackAsAnActionReaches() throws {
     seen("ses-a", folder: "/work/a", 1, "10:00")
-    prompt("ses-a", 7, "09:38")
-    add(.runStarted, "ses-a", 7, "09:38")
+    prompt("ses-a", 7, "09:28")
+    add(.runStarted, "ses-a", 7, "09:28")
     add(.runEnded(outcome: .succeeded), "ses-a", 7, "10:44")
-    for clock in ["09:38", "09:40", "09:42", "09:44", "09:46", "09:48", "09:50", "09:52"] { input(clock) }
+    for clock in ["09:28", "09:30", "09:32", "09:34", "09:36", "09:38", "09:40", "09:42", "09:44", "09:46"] {
+      input(clock)
+    }
     add(.viewAlive(instanceID: "later"), "ses-a", 7, "10:00", from: .terminal)
     #expect(try result("10:00", "11:00").attention.map(\.kind) == [.attendedWait])
-    add(.viewClosed(instanceID: "win"), nil, 7, "09:39", from: .terminal)
+    add(.viewClosed(instanceID: "win"), nil, 7, "09:29", from: .terminal)
     #expect(try result("10:00", "11:00").attention.isEmpty)
   }
 

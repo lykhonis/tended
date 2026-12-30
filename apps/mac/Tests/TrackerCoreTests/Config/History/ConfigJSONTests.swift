@@ -48,7 +48,7 @@ import TrackerTestSupport
     + #""terms":{"agentBilled":true,"agentGrouping":"separate","agentRate":null,"#
     + #""attendedWaitBilled":true,"attendedWaitLimitSeconds":null,"rate":null,"#
     + #""roundingMode":null,"roundingStepMinutes":null}}],"ignoredFolders":[],"#
-    + #""settings":{"agentRunLimitSeconds":7200,"attendedWaitLimitSeconds":600,"idleAfterSeconds":180,"#
+    + #""settings":{"agentRunLimitSeconds":7200,"attendedWaitLimitSeconds":900,"idleAfterSeconds":180,"#
     + #""readingLimitSeconds":600,"readingSecondsPer1000Tokens":180,"roundingMode":"up","roundingStepMinutes":15}}"#
 
   @Test func aStoredDocumentWithEveryKeyAndRawValueIsReadAndWrittenExactly() throws {

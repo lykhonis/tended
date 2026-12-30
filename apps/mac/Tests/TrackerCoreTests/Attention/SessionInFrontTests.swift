@@ -151,9 +151,9 @@ import TrackerCore
   @Test func theRunInTheSpanCountsForAtMostTheWaitLimit() {
     var day = day()
     day.prompt("ses-a", at: "10:01")
-    day.agentRun("ses-a", from: "10:01", until: "10:14")
+    day.agentRun("ses-a", from: "10:01", until: "10:19")
     #expect(
-      day.attention().rows == [.elsewhere("10:00", "10:01"), onA("10:01", "10:14"), .elsewhere("10:14", "10:30")])
+      day.attention().rows == [.elsewhere("10:00", "10:01"), onA("10:01", "10:19"), .elsewhere("10:19", "10:30")])
   }
 
   @Test func afterALookTheRunThatStartsLaterPutsNoSessionInFront() {

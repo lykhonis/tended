@@ -12,7 +12,7 @@ import TrackerTestSupport
       attendedWaitBilled: true, attendedWaitLimitSeconds: nil, roundingStepMinutes: nil, roundingMode: .nearest)
     let expected = ConfigDocument(
       settings: GlobalSettings(
-        idleAfterSeconds: 240, attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
+        idleAfterSeconds: 240, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
         readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 15, roundingMode: .up),
       clients: [
         ConfigClient(

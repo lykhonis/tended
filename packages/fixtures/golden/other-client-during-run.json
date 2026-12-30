@@ -1,0 +1,347 @@
+[
+  {
+    "day": "2026-01-05",
+    "clientID": "client-a",
+    "projectID": null,
+    "attentionSeconds": 1200,
+    "attendedWaitSeconds": 1080,
+    "agentSeconds": 1200,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.5,
+    "agentHours": 0.25,
+    "attentionAmount": {
+      "amount": 50,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 25,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.5,
+        "rate": {
+          "perHour": 100,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 50,
+          "currency": "EUR"
+        }
+      },
+      {
+        "kind": "agent",
+        "hours": 0.25,
+        "rate": {
+          "perHour": 100,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 25,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Rebuild the search index"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767607200000,
+          "end": 1767607260000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607260000,
+          "end": 1767607320000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1",
+          "input-2",
+          "run-a-start",
+          "prompt-a"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607320000,
+          "end": 1767607500000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-1",
+          "view-1",
+          "input-2",
+          "run-a-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607500000,
+          "end": 1767608700000
+        },
+        "clientID": "client-a",
+        "category": "agent",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "run-a-start",
+          "run-a-end"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767608700000,
+          "end": 1767608760000
+        },
+        "clientID": "client-a",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-6",
+          "view-3"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767608760000,
+          "end": 1767609600000
+        },
+        "clientID": "client-a",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-a"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-6",
+          "view-3",
+          "input-7",
+          "run-a-start"
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-01-05",
+    "clientID": "client-b",
+    "projectID": null,
+    "attentionSeconds": 480,
+    "attendedWaitSeconds": 240,
+    "agentSeconds": 0,
+    "estimatedAttentionSeconds": 0,
+    "estimatedAgentSeconds": 0,
+    "attentionHours": 0.25,
+    "agentHours": 0,
+    "attentionAmount": {
+      "amount": 20,
+      "currency": "EUR"
+    },
+    "agentAmount": {
+      "amount": 0,
+      "currency": "EUR"
+    },
+    "rows": [
+      {
+        "kind": "attention",
+        "hours": 0.25,
+        "rate": {
+          "perHour": 80,
+          "currency": "EUR"
+        },
+        "amount": {
+          "amount": 20,
+          "currency": "EUR"
+        }
+      }
+    ],
+    "sessionTitles": [
+      "Sort the invoices"
+    ],
+    "segments": [
+      {
+        "range": {
+          "start": 1767607680000,
+          "end": 1767607740000
+        },
+        "clientID": "client-b",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-3",
+          "view-2"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607740000,
+          "end": 1767607800000
+        },
+        "clientID": "client-b",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-4",
+          "view-2"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607800000,
+          "end": 1767607860000
+        },
+        "clientID": "client-b",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-4",
+          "view-2",
+          "input-5",
+          "run-b-start",
+          "prompt-b"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767607860000,
+          "end": 1767608040000
+        },
+        "clientID": "client-b",
+        "category": "attendedWait",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-4",
+          "view-2",
+          "input-5",
+          "run-b-start"
+        ]
+      },
+      {
+        "range": {
+          "start": 1767608040000,
+          "end": 1767608160000
+        },
+        "clientID": "client-b",
+        "category": "attention",
+        "projectShares": [
+          {
+            "share": 1,
+            "sessionIDs": [
+              "ses-b"
+            ],
+            "projectID": null
+          }
+        ],
+        "basis": "observed",
+        "evidence": [
+          "input-5",
+          "response-b",
+          "view-2"
+        ]
+      }
+    ]
+  }
+]

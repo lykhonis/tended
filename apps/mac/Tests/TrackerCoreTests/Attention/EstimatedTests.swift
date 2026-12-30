@@ -122,7 +122,7 @@ import TrackerCore
         .elsewhere("09:59", "10:00"), Row("10:00", "10:02", .sessionInFront, "ses-a", SampleRules.clientA),
         waitForA("10:02", "10:06"), .wait("10:06", "10:08", "ses-a", SampleRules.clientA),
         Row("10:08", "10:09", .sessionInFront, "ses-a", SampleRules.clientA),
-        .wait("10:09", "10:19", "ses-a", SampleRules.clientA),
+        .wait("10:09", "10:20", "ses-a", SampleRules.clientA),
       ])
   }
 
@@ -133,7 +133,7 @@ import TrackerCore
     day.prompt("ses-a", at: "10:00")
     day.agentRun("ses-a", from: "10:00", until: "10:20")
     #expect(
-      day.attention().rows == [waitForA("10:00", "10:06"), .wait("10:06", "10:10", "ses-a", SampleRules.clientA)])
+      day.attention().rows == [waitForA("10:00", "10:06"), .wait("10:06", "10:15", "ses-a", SampleRules.clientA)])
   }
 
   // MARK: Locked or asleep
@@ -149,7 +149,7 @@ import TrackerCore
 
   @Test func aLockThatGoesOnUntilAfterTheRestartGivesNoEstimate() {
     var day = crashedDay()
-    #expect(day.attention(from: "10:03").rows == [waitForA("10:03", "10:10"), onA("10:10", "10:13")])
+    #expect(day.attention(from: "10:03").rows == [waitForA("10:03", "10:15"), onA("10:15", "10:18")])
     day.lock(from: "10:01", until: "10:50")
     #expect(day.attention(from: "10:01").isEmpty)
   }
@@ -157,13 +157,13 @@ import TrackerCore
   @Test func afterAnUnlockWithoutTheAppTheEstimateGoesOn() {
     var day = crashedDay()
     day.lock(from: "10:01", until: "10:06")
-    #expect(day.attention(from: "10:01").rows == [waitForA("10:06", "10:10"), onA("10:10", "10:13")])
+    #expect(day.attention(from: "10:01").rows == [waitForA("10:06", "10:15"), onA("10:15", "10:18")])
   }
 
   @Test func aLockWhoseUnlockWasLostDoesNotReachThere() {
     var day = crashedDay()
     day.lock(from: "10:01")
-    #expect(day.attention(from: "10:01").rows == [waitForA("10:03", "10:10"), onA("10:10", "10:13")])
+    #expect(day.attention(from: "10:01").rows == [waitForA("10:03", "10:15"), onA("10:15", "10:18")])
   }
 
   @Test func aSleepGivesNoEstimateUntilItsWakeOrTheNextPresenceObservation() {

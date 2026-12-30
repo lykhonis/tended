@@ -3,7 +3,9 @@ import TrackerCore
 
 @Suite struct AttendedWaitTests {
   /// Client A's session in front with a last input at 10:01.
-  private func day(settings: GlobalSettings = .defaults, _ termsOfA: BillingTerms = .defaults) -> DayBuilder {
+  private func day(
+    settings: GlobalSettings = .attention(wait: 600), _ termsOfA: BillingTerms = .defaults
+  ) -> DayBuilder {
     var day = SampleRules.day()
     let clients = SampleRules.rules.clients.map { client in
       client.id == "client-a"
@@ -171,15 +173,8 @@ import TrackerCore
     Row(start, end, .sessionInFront, "ses-a", SampleRules.clientA)
   }
 
-  private func dayWithAWaitLimitOf15Minutes() -> DayBuilder {
-    var day = SampleRules.day()
-    let rules = document(settings: .attention(wait: 900), SampleRules.rules.clients)
-    day.config = ConfigHistory(versions: [version(1, rules, from: "2026-01-01")])
-    return day
-  }
-
   @Test func afterAnotherAppTheWaitGoesOnWithinTheLimitSinceTheLastInput() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.inFront("ses-a", from: "09:00", until: "09:09")
     day.input("09:00", "09:01", "09:02")
     day.prompt("ses-a", at: "09:02")
@@ -196,7 +191,7 @@ import TrackerCore
   }
 
   @Test func attentionOnAnotherClientEndsTheWaitForGood() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.inFront("ses-a", from: "10:00", until: "10:04")
     day.input("10:00", "10:01")
     day.prompt("ses-a", at: "10:01")
@@ -219,7 +214,7 @@ import TrackerCore
   }
 
   private func dayWithTheOtherSessionOfTheClientInFront() -> DayBuilder {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.seen("ses-other", folder: "/work/a", at: "08:00")
     day.inFront("ses-a", from: "10:00", until: "10:03")
     day.input("10:00", "10:01")
@@ -235,7 +230,7 @@ import TrackerCore
   }
 
   @Test func whatPutTheOtherSessionInFrontIsNamed() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.seen("ses-other", folder: "/work/a", at: "08:00")
     day.view("ses-a", at: "10:00", id: "view-a")
     day.input("10:00", "10:01")
@@ -249,7 +244,7 @@ import TrackerCore
   }
 
   @Test func theViewThatBroughtTheSessionBackIsNamed() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.inFront("ses-a", from: "10:00", until: "10:05")
     day.input("10:00", "10:01")
     day.agentRun("ses-a", from: "10:01", until: "10:30")
@@ -268,7 +263,7 @@ import TrackerCore
   }
 
   @Test func afterAPinASessionOfItsClientHasToBeInFront() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.pin("client-a", at: "10:00")
     day.input("10:00", "10:01")
     day.add(.pinEnded, from: .manual, at: "10:01")
@@ -280,7 +275,7 @@ import TrackerCore
   }
 
   @Test func withoutATerminalThatReportsItsFocusTheSessionIsInFrontForTheSpanOfTheAction() {
-    var day = dayWithAWaitLimitOf15Minutes()
+    var day = SampleRules.day()
     day.prompt("ses-a", at: "10:00")
     day.agentRun("ses-a", from: "10:00", until: "10:30")
     day.busy(from: "10:00", until: "10:20")

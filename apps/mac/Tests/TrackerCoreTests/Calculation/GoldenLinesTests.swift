@@ -50,9 +50,9 @@ import TrackerTestSupport
 /// and 21.43, 53 and 21, and the one left goes to the app: 0.54 and 0.21 h = 21.60 and 8.40 EUR.
 @Suite struct GoldenLinesTests {
   private static let days = [
-    "across-midnight", "app-not-running", "currency-change", "cut-runs", "presence-example", "seven-projects",
-    "shared-agent-time", "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range",
-    "three-lines",
+    "across-midnight", "app-not-running", "currency-change", "cut-runs", "left-during-run",
+    "other-client-during-run", "presence-example", "seven-projects", "shared-agent-time", "shared-repository-pinned",
+    "shared-repository-session-range", "shared-repository-time-range", "three-lines",
   ]
 
   private func read<Value: Decodable>(_ type: Value.Type, _ path: String) throws -> Value {
@@ -103,6 +103,27 @@ import TrackerTestSupport
     #expect(
       try clock("across-midnight") == [
         "website attention": 20 * minute, "website agent": 40 * minute, "- agent": 30 * minute,
+      ])
+  }
+
+  @Test func inAnotherAppOnlyTheAgentIsOnTheClock() throws {
+    let second = Decimal(1000)
+    #expect(
+      try clock("left-during-run") == [
+        "- attention": 180 * second, "- attendedWait": (480 + 295 + 900) * second,
+        "- agent": (125 + 780 + 240) * second,
+      ])
+  }
+
+  @Test func whileTheOwnerIsOnAnotherClientOnlyTheAgentIsOnTheClock() throws {
+    let minute = Decimal(60_000)
+    #expect(
+      try clock("other-client-during-run") == [
+        "- attention": 2 * minute, "- attendedWait": 18 * minute, "- agent": 20 * minute,
+      ])
+    #expect(
+      try clock("other-client-during-run", of: "client-b") == [
+        "- attention": 4 * minute, "- attendedWait": 4 * minute,
       ])
   }
 

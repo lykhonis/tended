@@ -5,7 +5,7 @@ import TrackerCore
   @Test func theGlobalSettingsHaveTheirDefaults() {
     let defaults = GlobalSettings.defaults
     #expect(defaults.idleAfterSeconds == 180)
-    #expect(defaults.attendedWaitLimitSeconds == 600)
+    #expect(defaults.attendedWaitLimitSeconds == 900)
     #expect(defaults.readingSecondsPer1000Tokens == 180)
     #expect(defaults.readingLimitSeconds == 600)
     #expect(defaults.agentRunLimitSeconds == 7200)
