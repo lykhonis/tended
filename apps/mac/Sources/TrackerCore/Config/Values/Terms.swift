@@ -47,6 +47,11 @@ public struct Money: Sendable, Equatable, Codable {
 
 /// The global settings, one field each.
 public struct GlobalSettings: Sendable, Equatable, Codable {
+  private enum CodingKeys: String, CodingKey {
+    case idleAfterSeconds, attendedWaitLimitSeconds, readingSecondsPer1000Tokens, readingLimitSeconds,
+      agentRunLimitSeconds, roundingStepMinutes, roundingMode
+  }
+
   public let idleAfterSeconds: Int
   public let attendedWaitLimitSeconds: Int
   public let readingSecondsPer1000Tokens: Int
@@ -76,16 +81,9 @@ public struct GlobalSettings: Sendable, Equatable, Codable {
 
 /// A client's terms as written, before global values are filled in.
 public struct BillingTerms: Sendable, Equatable, Codable {
-  /// The keys of stored documents. A stored document is never rewritten, so they never change.
   private enum CodingKeys: String, CodingKey {
-    case rate = "rate"
-    case agentBilled = "agentBilled"
-    case agentRate = "agentRate"
-    case agentGrouping = "agentGrouping"
-    case attendedWaitBilled = "attendedWaitBilled"
-    case attendedWaitLimitSeconds = "attendedWaitLimitSeconds"
-    case roundingStepMinutes = "roundingStepMinutes"
-    case roundingMode = "roundingMode"
+    case rate, agentBilled, agentRate, agentGrouping, attendedWaitBilled, attendedWaitLimitSeconds, roundingStepMinutes,
+      roundingMode
   }
 
   public let rate: Rate?

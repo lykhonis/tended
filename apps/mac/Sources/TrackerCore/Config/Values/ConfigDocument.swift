@@ -1,4 +1,8 @@
 public struct ConfigProject: Sendable, Equatable, Codable {
+  private enum CodingKeys: String, CodingKey {
+    case id, name, archived
+  }
+
   public let id: String
   public let name: String
   public let archived: Bool
@@ -11,10 +15,8 @@ public struct ConfigProject: Sendable, Equatable, Codable {
 }
 
 public struct ConfigFolder: Sendable, Equatable, Codable {
-  /// The keys of stored documents. A stored document is never rewritten, so they never change.
   private enum CodingKeys: String, CodingKey {
-    case path = "path"
-    case projectID = "projectID"
+    case path, projectID
   }
 
   public let path: String
@@ -41,6 +43,10 @@ public struct ConfigFolder: Sendable, Equatable, Codable {
 }
 
 public struct ConfigClient: Sendable, Equatable, Codable {
+  private enum CodingKeys: String, CodingKey {
+    case id, name, archived, terms, projects, folders
+  }
+
   public let id: String
   public let name: String
   public let archived: Bool
@@ -60,7 +66,13 @@ public struct ConfigClient: Sendable, Equatable, Codable {
   }
 }
 
+/// Stored as JSON. A stored document is never rewritten, so no key and no raw value in it, down to the terms of a
+/// client, ever changes.
 public struct ConfigDocument: Sendable, Equatable, Codable {
+  private enum CodingKeys: String, CodingKey {
+    case settings, clients, ignoredFolders
+  }
+
   public let settings: GlobalSettings
   public let clients: [ConfigClient]
   public let ignoredFolders: [String]
