@@ -6,6 +6,29 @@ public enum Calculation {
 
   /// Calculates over everything it is given and returns what lies in the range.
   public static func run(_ input: CalculationInput) -> CalculationResult {
+    let uncut = timeline(of: input)
+    let attention = uncut.attention.within(input.range)
+    // Cutting, to the range or where the app stopped, changes what starts first.
+    let agentRuns = uncut.agentRuns.within(input.range).inOrder()
+    let clock = uncut.clock.within(input.range).inOrder()
+    let turns =
+      TurnTarget.prompted(
+        in: input.range, now: input.now, observations: uncut.observations, sessions: uncut.sessions,
+        targets: uncut.targets)
+      + TurnTarget.opening(
+        in: input.range, observations: uncut.observations, sessions: uncut.sessions, targets: uncut.targets)
+    let shared = Billing.sharedSessions(
+      attention: attention, agentRuns: agentRuns, turns: turns, sessions: uncut.sessions)
+    return CalculationResult(
+      sessions: uncut.sessions.behind(attention, agentRuns), attention: attention, agentRuns: agentRuns, clock: clock,
+      lines: Billing.lines(
+        clock: clock, sessions: uncut.sessions, shared: shared, settings: uncut.settings, terms: uncut.terms,
+        zones: uncut.zones),
+      unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: uncut.zones),
+      sharedSessions: shared, now: NowState(attention: uncut.attention, now: input.now))
+  }
+
+  static func timeline(of input: CalculationInput) -> CalculationTimeline {
     let (settings, terms) = (input.config.settings, input.config.terms)
     let observations = Facts.effective(observations: input.observations, imports: input.imports)
     let sessions = Facts.sessions(observations: observations)
@@ -14,32 +37,18 @@ public enum Calculation {
     let targets = Assignment.resolve(
       observations: observations, sessions: sessions, config: input.config, corrections: input.corrections,
       coverage: coverage, zones: zones)
-    let allRuns = Timeline.agentRuns(
+    let agentRuns = Timeline.agentRuns(
       observations: observations, sessions: sessions, targets: targets, settings: settings, zones: zones,
       range: always, now: input.now)
-    let allAttention = Timeline.attention(
-      observations: observations, coverage: coverage, agentRuns: allRuns, corrections: input.corrections,
+    let attention = Timeline.attention(
+      observations: observations, coverage: coverage, agentRuns: agentRuns, corrections: input.corrections,
       targets: targets, settings: settings, terms: terms, zones: zones, range: always, now: input.now)
-    let allClock = BillableClock.build(
-      attention: allAttention, agentRuns: allRuns, settings: settings, terms: terms, zones: zones
+    let clock = BillableClock.build(
+      attention: attention, agentRuns: agentRuns, settings: settings, terms: terms, zones: zones
     ).estimatingAgentTime(outside: coverage)
-
-    let attention = allAttention.within(input.range)
-    // Cutting, to the range or where the app stopped, changes what starts first.
-    let agentRuns = allRuns.within(input.range).inOrder()
-    let clock = allClock.within(input.range).inOrder()
-    let turns =
-      TurnTarget.prompted(
-        in: input.range, now: input.now, observations: observations, sessions: sessions, targets: targets)
-      + TurnTarget.opening(
-        in: input.range, observations: observations, sessions: sessions, targets: targets)
-    let shared = Billing.sharedSessions(attention: attention, agentRuns: agentRuns, turns: turns, sessions: sessions)
-    return CalculationResult(
-      sessions: sessions.behind(attention, agentRuns), attention: attention, agentRuns: agentRuns, clock: clock,
-      lines: Billing.lines(
-        clock: clock, sessions: sessions, shared: shared, settings: settings, terms: terms, zones: zones),
-      unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: zones), sharedSessions: shared,
-      now: NowState(attention: allAttention, now: input.now))
+    return CalculationTimeline(
+      observations: observations, sessions: sessions, targets: targets, zones: zones, settings: settings, terms: terms,
+      agentRuns: agentRuns, attention: attention, clock: clock)
   }
 
   /// How far outside a range observations can still change what is inside it: the longest limit of any day.
@@ -56,6 +65,18 @@ public enum Calculation {
     let reading = settings.map(\.settings.readingLimitSeconds).max() ?? 0
     return max(idle, reading, SignOfLife.timeoutSeconds, (waits.max() ?? 0) + idle) + inputMinuteSeconds
   }
+}
+
+struct CalculationTimeline {
+  let observations: [Observation]
+  let sessions: [SessionInfo]
+  let targets: TargetMap
+  let zones: ZoneHistory
+  let settings: SettingsHistory
+  let terms: TermsHistory
+  let agentRuns: [AgentRun]
+  let attention: [AttentionSegment]
+  let clock: [ClockSegment]
 }
 
 /// A stretch of a result that can be cut to a range.
