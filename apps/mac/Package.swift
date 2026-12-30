@@ -81,7 +81,7 @@ let package = Package(
     ),
     .testTarget(
       name: "TrackerConfigTests",
-      dependencies: ["TrackerConfig", "TrackerTestSupport"],
+      dependencies: ["TrackerConfig", "TrackerStore", "TrackerTestSupport"],
       swiftSettings: strict
     ),
     .testTarget(

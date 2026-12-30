@@ -4,6 +4,9 @@ import TrackerCore
 
 struct StoreFailure: Error, Equatable {}
 
+/// What the database would refuse too.
+struct RefusedByStore: Error {}
+
 struct StoredVersion: Equatable {
   let source: String
   let document: ConfigDocument
@@ -86,7 +89,8 @@ final class MemoryStore: Sendable {
       source: String, document: ConfigDocument, origin: ConfigOrigin, acceptedAt: Int64, acceptedDay: LocalDay,
       applyFrom: LocalDay?, fileSHA256: String?
     ) throws -> Int {
-      try power.run("store version") {
+      try refuse(unless: ZoneHistory.isDay(acceptedDay) && applyFrom.map(ZoneHistory.isDay) ?? true)
+      return try power.run("store version") {
         try store.call(.appendVersion) { state in
           state.versions.append(
             StoredVersion(
@@ -103,6 +107,8 @@ final class MemoryStore: Sendable {
     }
 
     func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws {
+      try refuse(unless: day.map(ZoneHistory.isDay) ?? true && (kind == .applyFrom) == (day != nil))
+      try refuse(unless: store.versions.indices.contains(version - 1))
       try power.run("store \(kind.rawValue)") {
         try store.call(.appendAction) { state in
           switch kind {
@@ -120,7 +126,10 @@ final class MemoryStore: Sendable {
 
     func configHistory() throws -> ConfigHistory { try read { $0.history } }
 
-    func configSource(version: Int) throws -> String { try read { $0.versions[version - 1].source } }
+    func configSource(version: Int) throws -> String {
+      try refuse(unless: store.versions.indices.contains(version - 1))
+      return try read { $0.versions[version - 1].source }
+    }
 
     func configFileHash() throws -> String? { try read { $0.hash } }
 
@@ -135,6 +144,10 @@ final class MemoryStore: Sendable {
     }
 
     func configReferences() throws -> ConfigReferences { try read { $0.references } }
+
+    private func refuse(unless isAccepted: Bool) throws {
+      guard isAccepted else { throw RefusedByStore() }
+    }
 
     private func read<Value: Sendable>(_ work: (State) -> Value) throws -> Value {
       guard power.isOn else { throw Stopped() }
