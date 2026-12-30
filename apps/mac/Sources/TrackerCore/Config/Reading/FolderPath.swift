@@ -6,4 +6,9 @@ enum FolderPath {
   static func key(_ path: String) -> String {
     path.folding(options: .caseInsensitive, locale: nil)
   }
+
+  /// Split by Unicode scalar, because a slash and a combining mark after it are one `Character`.
+  static func names(in path: String) -> [String] {
+    path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+  }
 }

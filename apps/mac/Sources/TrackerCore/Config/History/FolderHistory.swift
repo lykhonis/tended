@@ -26,7 +26,7 @@ struct FolderHistory: Sendable {
     rules = Set(targets.flatMap(\.value.keys)).map { path in
       Rule(
         path: path,
-        names: Self.names(in: path),
+        names: FolderPath.names(in: path),
         target: DatedValue(
           defaultValue: .unassigned,
           versions: targets.map { FromDay(startDay: $0.startDay, value: $0.value[path] ?? .unassigned) }))
@@ -35,16 +35,10 @@ struct FolderHistory: Sendable {
 
   /// The longest path that contains the folder and has a rule on that day decides.
   func rule(folder: String, on day: LocalDay) -> FolderRule? {
-    let names = Self.names(in: folder)
+    let names = FolderPath.names(in: folder)
     let containing = rules.filter { names.starts(with: $0.names) && $0.target.value(on: day) != .unassigned }
     return containing.max { $0.names.count < $1.names.count }
       .map { FolderRule(path: $0.path, target: $0.target.value(on: day)) }
-  }
-
-  /// Split by Unicode scalar, because a slash and a combining mark after it are one `Character`. Names are compared as
-  /// texts, so the composed and the decomposed form of a letter are equal.
-  private static func names(in path: String) -> [String] {
-    path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
   }
 
   private static func targets(of document: ConfigDocument) -> [String: Target] {

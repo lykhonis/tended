@@ -48,7 +48,7 @@ public enum ClientProposal {
       .compactMap { same in
         guard let path = same.first, ConfigFields.folderPath.problem(with: .scalar(path, quoted: true, nil)) == nil
         else { return nil }
-        let parts = parts(of: path)
+        let parts = FolderPath.names(in: path)
         return Folder(path: path, parts: parts, keys: parts.map(FolderPath.key), sessionCount: same.count)
       }
       .sorted { isBefore($0.path, $1.path) }
@@ -68,10 +68,5 @@ public enum ClientProposal {
     }
     let below = Set(paths.compactMap { $0.dropFirst(shared).first })
     return below.count > 1 ? shared : shared - 1
-  }
-
-  /// Split by Unicode scalar, because a slash and a combining mark after it are one `Character`.
-  private static func parts(of path: String) -> [String] {
-    path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
   }
 }
