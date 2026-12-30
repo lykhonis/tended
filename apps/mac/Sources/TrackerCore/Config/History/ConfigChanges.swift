@@ -16,6 +16,26 @@ extension Config {
     parts.map { "/" + escaped($0) }.joined()
   }
 
+  public static func pathParts(_ path: String) -> [String] {
+    path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map { part in
+      var unescaped = String.UnicodeScalarView()
+      var scalars = part.makeIterator()
+      while let scalar = scalars.next() {
+        guard scalar == "~" else {
+          unescaped.append(scalar)
+          continue
+        }
+        switch scalars.next() {
+        case "1": unescaped.append("/")
+        case "0": unescaped.append("~")
+        case let other?: unescaped.append(contentsOf: [scalar, other])
+        case nil: unescaped.append(scalar)
+        }
+      }
+      return String(unescaped)
+    }
+  }
+
   /// By Unicode scalar, because a slash and a combining mark after it are one `Character`.
   private static func escaped(_ part: String) -> String {
     part.unicodeScalars.reduce(into: "") { escaped, scalar in

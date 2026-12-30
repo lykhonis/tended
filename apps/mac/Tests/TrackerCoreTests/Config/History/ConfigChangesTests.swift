@@ -1,7 +1,8 @@
 import Foundation
 import Testing
-import TrackerCore
 import TrackerTestSupport
+
+@testable import TrackerCore
 
 @Suite struct ConfigChangesTests {
   @Test func aRateIsShownAtItsValue() {
@@ -88,5 +89,28 @@ import TrackerTestSupport
       #expect(changes.allSatisfy { $0.before != $0.after })
       #expect(Set(Config.changes(from: to, to: from).map(\.path)) == Set(changes.map(\.path)))
     }
+  }
+
+  @Test func aPathIsSplitAndItsPartsAreReadBack() {
+    #expect(
+      Config.pathParts("/clients/client-b/folders/~1work~1b/path") == [
+        "clients", "client-b", "folders", "/work/b", "path",
+      ])
+    #expect(Config.pathParts("/a/~01") == ["a", "~1"])
+    #expect(Config.pathParts("/~0~1") == ["~/"])
+  }
+
+  @Test(arguments: 0..<300 as Range<UInt64>)
+  func thePartsOfAMadePathAreGivenBack(seed: UInt64) {
+    var generator = SeededGenerator(seed: seed)
+    let scalars = Array("ab/~01 ü\u{301}".unicodeScalars)
+    let parts = (0..<Int.random(in: 0...5, using: &generator)).map { _ in
+      var part = String.UnicodeScalarView()
+      for _ in 0..<Int.random(in: 0...6, using: &generator) {
+        part.append(scalars.randomElement(using: &generator) ?? "a")
+      }
+      return String(part)
+    }
+    #expect(Config.pathParts(Config.path(parts)) == parts)
   }
 }
