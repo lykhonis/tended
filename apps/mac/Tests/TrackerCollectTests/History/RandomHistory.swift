@@ -89,11 +89,15 @@ struct RandomHistory {
 }
 
 /// One session as it really went, with what the plugin recorded of it and the messages opencode has of it. The two give
-/// the same prompts and runs, at times that differ by seconds, and for a prompt that waited by much more.
+/// the same prompts and runs, at times that differ by seconds, and for a prompt that waited by much more. Only hidden
+/// runs, when they are asked for, are missing in the messages in whole or in part.
 struct RandomWork {
   static let session = "ses_a"
   static let largestDifference: Int64 = 4000
   private static let minute: Int64 = 60_000
+
+  /// A run that was recorded and that the messages do not show, or do not show the end of.
+  private enum HiddenRun: CaseIterable { case startedBySkill, reverted, endNotShown, died, startedBySkillAndDied }
 
   private var generator: SeededGenerator
   private(set) var runs: [TimeRange] = []
@@ -106,13 +110,18 @@ struct RandomWork {
     SampleSession(id: Self.session, created: time(0), updated: time(23, 59), messages: messages)
   }
 
-  init(seed: UInt64) {
+  init(seed: UInt64, withHiddenRuns: Bool = false) {
     generator = SeededGenerator(seed: seed)
     var at = time(1)
     var waiting: [(id: String, sent: Int64)] = []
     for number in 0..<integer(2...9) {
       at += waiting.isEmpty ? Int64(integer(1...60)) * Self.minute : 10_000
       let run = TimeRange(start: at, end: at + Int64(integer(10...90)) * Self.minute)
+      if withHiddenRuns, waiting.isEmpty, chance(60) {
+        addHiddenRun(number, run)
+        at = run.end
+        continue
+      }
       let starting = waiting.isEmpty && chance(80) ? [send("msg_\(number)", at - Int64(integer(1...500)))] : waiting
       waiting = []
       for prompt in starting { message(prompt.id, "user", at + difference()) }
@@ -126,6 +135,21 @@ struct RandomWork {
       runs.append(run)
       at = run.end
     }
+  }
+
+  private mutating func addHiddenRun(_ number: Int, _ run: TimeRange) {
+    let kind = HiddenRun.allCases[integer(0...(HiddenRun.allCases.count - 1))]
+    let isDeath = kind == .died || kind == .startedBySkillAndDied
+    if [.reverted, .endNotShown, .died].contains(kind) {
+      let prompt = send("msg_\(number)", run.start - Int64(integer(1...500)))
+      if kind != .reverted { message(prompt.id, "user", run.start + difference()) }
+    }
+    if kind == .startedBySkill { message("msg_\(number)_z", "idle", run.end + difference()) }
+    recorded +=
+      isDeath
+      ? Live.runWithoutEnd("\(number)", Self.session, from: run.start, lastSign: run.end)
+      : Live.run("\(number)", Self.session, from: run.start, to: run.end)
+    runs.append(run)
   }
 
   mutating func integer(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &generator) }

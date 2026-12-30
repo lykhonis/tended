@@ -5,6 +5,9 @@
 /// another time than the recorded fact it stands for, so near an end of the range one can lie inside and the other
 /// outside. A fact is then taken over as it was recorded, or left to the recorded one, so that it is neither lost nor
 /// there twice.
+///
+/// Recorded facts of runs that the messages cannot show are kept in the same way, so that the import changes no hours
+/// that were recorded: where opencode died in a run, and runs without messages, such as one that a skill started.
 public struct SessionImport {
   private let session: PastSession
   private let range: TimeRange
@@ -14,8 +17,8 @@ public struct SessionImport {
   private let recorded: [Observation]
   private let imports: [ImportRecord]
 
-  /// `recorded` holds the stored prompts, starts and ends of runs of this session, at any time. `earlier` are the
-  /// imports before this one.
+  /// `recorded` holds the stored prompts and the starts, signs of life and ends of runs of this session, at any time.
+  /// `earlier` are the imports before this one.
   public init(
     of session: PastSession, messages: [PastMessage], range: TimeRange, recorded: [Observation],
     earlier: [ImportRecord]
@@ -72,9 +75,39 @@ public struct SessionImport {
 
   /// Recorded facts of runs, each once, also when it is taken for two reasons.
   private var takenOver: [Observation] {
-    let taken = Set(runEdges.map(\.id))
+    let taken = Set((runEdges + notShown).map(\.id))
     return recorded.filter { taken.contains($0.id) && range.contains($0.at) }
       .map { Observation("\($0.id)-\($0.kind)", session.id, at: $0.at, $0.data) }
+  }
+
+  /// What the messages cannot show of the recorded runs, at any time.
+  private var notShown: [Observation] {
+    // At the end of time no run is still going on, so one without an end lasts to its last sign of life.
+    let live = RecordedRun.all(in: recorded, now: .max)
+    let shown = RecordedRun.all(in: runs, now: .max)
+    let finished = shown.filter(\.hasEnd).map(\.range)
+    // Nothing tells how long the last run of the messages went on when they do not show its end.
+    let unfinished = shown.last { !$0.hasEnd }
+
+    let lastSigns = live.map(\.last).filter { $0.data == .runAlive }
+    let startsAfterDeath = zip(live, live.dropFirst()).filter { before, _ in !before.hasEnd }
+      .map { _, next in next.started }
+    // An end and a start inside one run of the messages: that run was two.
+    let betweenRuns = zip(live, live.dropFirst()).filter { before, next in
+      before.hasEnd
+        && shown.contains { run in
+          run.range.start <= before.range.end && (!run.hasEnd || next.range.start < run.range.end)
+        }
+    }
+    .flatMap { before, next in [before.last, next.started] }
+    // Runs that only touch share a moment, too.
+    let withoutMessages = live.filter { run in
+      !finished.contains { $0.start <= run.range.end && run.range.start <= $0.end }
+    }
+    let sinceUnfinished = live.flatMap(\.evidence).filter { fact in
+      unfinished.map { $0.range.start <= fact.at } ?? false
+    }
+    return lastSigns + startsAfterDeath + betweenRuns + withoutMessages.flatMap(\.evidence) + sinceUnfinished
   }
 
   /// The first and the last recorded start or end inside the range, when the message that shows it lies outside.

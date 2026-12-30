@@ -96,6 +96,7 @@ struct RecordedRun {
   let range: TimeRange
 
   var evidence: [Observation] { [started, last] }
+  var hasEnd: Bool { last.data.kind == .runEnded }
 
   private init?(from started: Observation, to last: Observation, end: Int64) {
     guard let sessionID = started.sessionID else { return nil }

@@ -141,8 +141,8 @@ import TrackerCore
       ])
   }
 
-  /// opencode stopped for five minutes inside the range during a run that goes past an end of it. The messages show one
-  /// run, and taking over only one side of the interruption would lose most of it.
+  /// Two whole runs were recorded, five minutes apart inside the range, and one of them goes past an end of it. The
+  /// messages show one run, and taking over only one side of the interruption would lose most of it.
   @Test(arguments: [(time(8, 30), time(10)), (time(16), time(17, 30))])
   func aRunInterruptedNearAnEndOfTheRangeIsNotCutShort(start: Int64, end: Int64) async throws {
     let stop = start + 40 * 60_000
@@ -152,7 +152,10 @@ import TrackerCore
       SampleMessage(id: "msg_a", type: "user", at: start), SampleMessage(id: "msg_b", type: "idle", at: end),
     ]
     try await bench.run(FakeOpencode([session(messages)]))
-    #expect(try bench.agentTime("ses_a") == [TimeRange(start: start, end: end)])
+    #expect(
+      try bench.agentTime("ses_a") == [
+        TimeRange(start: start, end: stop), TimeRange(start: stop + 5 * 60_000, end: end),
+      ])
   }
 
   /// The plugin recorded nothing from 10:00 to 13:00.
