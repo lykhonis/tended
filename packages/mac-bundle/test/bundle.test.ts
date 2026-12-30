@@ -58,7 +58,7 @@ test("builds, assembles from nothing, checks and signs, in this order", () => {
     `plutil -lint -s ${bundle}/Contents/Info.plist`,
     `copy plugin ${bundle}/Contents/Resources/plugin`,
     `create ${bundle}/Contents/Resources`,
-    `xcrun actool /app/Assets/AppIcon.icon --compile ${bundle}/Contents/Resources --app-icon AppIcon --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /app/.build/bundle/Sample Dev.assets.plist --output-format human-readable-text --errors --warnings`,
+    `xcrun actool /app/Assets/AppIcon.icon /app/Assets/Symbols.xcassets --compile ${bundle}/Contents/Resources --app-icon AppIcon --platform macosx --minimum-deployment-target 27.0 --output-partial-info-plist /app/.build/bundle/Sample Dev.assets.plist --output-format human-readable-text --errors --warnings`,
     "plutil -extract CFBundleIconName raw -o - /app/.build/bundle/Sample Dev.assets.plist",
     `codesign --force --sign - ${bundle}`,
   ]);

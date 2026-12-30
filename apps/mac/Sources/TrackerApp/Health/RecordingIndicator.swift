@@ -1,6 +1,6 @@
 import TrackerCore
 
-/// Whether the app records or would, as a symbol. The shapes differ, so it needs no colour.
+/// Whether the app records or would, as a symbol. The states differ in shape or in strength, so they need no colour.
 enum RecordingIndicator: Equatable {
   case checking, recording, ready, notRecording
 
@@ -19,10 +19,10 @@ enum RecordingIndicator: Equatable {
 
   var symbol: String {
     switch self {
-    case .checking: Look.Symbol.checking
-    case .recording: Look.Symbol.recording
-    case .ready: Look.Symbol.ready
-    case .notRecording: Look.Symbol.notRecording
+    case .checking: Look.MenuBarSymbol.checking
+    case .recording: Look.MenuBarSymbol.recording
+    case .ready: Look.MenuBarSymbol.ready
+    case .notRecording: Look.MenuBarSymbol.notRecording
     }
   }
 

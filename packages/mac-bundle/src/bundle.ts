@@ -79,6 +79,7 @@ export function assembleBundle(
   run("xcrun", [
     "actool",
     join(appFolder, "Assets", `${iconName}.icon`),
+    join(appFolder, "Assets", "Symbols.xcassets"),
     "--compile",
     resources,
     "--app-icon",

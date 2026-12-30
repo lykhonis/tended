@@ -14,8 +14,8 @@ public struct AppScenes: Scene {
     MenuBarExtra {
       PopoverView(model: model, quit: quit)
     } label: {
-      // A title is not shown, and VoiceOver would read the name of the symbol instead.
-      Image(systemName: model.menuBarIndicator.symbol)
+      // A title is not shown, and VoiceOver would read the name of the image instead.
+      Image(model.menuBarIndicator.symbol)
         .accessibilityLabel("\(model.name), \(model.menuBarIndicator.label)")
     }
     .menuBarExtraStyle(.window)

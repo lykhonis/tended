@@ -175,8 +175,11 @@ import TrackerStore
     #expect(Set(all.map(\.symbol)).count == all.count)
     #expect(Set(all.map(\.label)).count == all.count)
     #expect(Set(all.map(RecordingSign.bars)).count == all.count)
+    #expect(all.map(\.label) == ["Checking", "Recording", "Ready", "Not recording"])
+    let app = (0..<4).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
     for indicator in all {
-      #expect(NSImage(systemSymbolName: indicator.symbol, accessibilityDescription: nil) != nil)
+      let contents = app.appending(path: "Assets/Symbols.xcassets/\(indicator.symbol).imageset/Contents.json")
+      #expect(FileManager.default.fileExists(atPath: contents.path))
     }
   }
 
