@@ -96,14 +96,14 @@ import TrackerTestSupport
       roundingMode: term(nil) { $0.roundingMode } ?? settings.roundingMode)
   }
 
-  private func rule(for path: String, in document: ConfigDocument) -> Target {
+  private func rule(for path: String, in document: ConfigDocument) -> Target? {
     if document.ignoredFolders.contains(path) { return .ignored }
     for client in document.clients {
       for folder in client.folders where folder.path == path {
         return .client(clientID: client.id, projectID: folder.projectID)
       }
     }
-    return .unassigned
+    return document.sharedFolders.contains { $0.path == path } ? .unassigned : nil
   }
 
   private func parents(of folder: String) -> [String] {
@@ -167,11 +167,11 @@ import TrackerTestSupport
         #expect(value == expectedTerms(clientID, versions, on: day, settings), "\(clientID) on \(day)")
       }
       for folder in Self.folders {
-        let rules = parents(of: folder).map { path in
-          FolderRule(
-            path: path, target: laidOver(versions, on: day, default: Target.unassigned) { rule(for: path, in: $0) })
+        let rules = parents(of: folder).lazy.compactMap { path in
+          laidOver(versions, on: day, default: nil) { rule(for: path, in: $0) }
+            .map { FolderRule(path: path, target: $0) }
         }
-        let expected = rules.first { $0.target != .unassigned }
+        let expected = rules.first
         #expect(history.rule(folder: folder, on: day) == expected, "\(folder) on \(day)")
         #expect(history.target(folder: folder, on: day) == expected?.target ?? .unassigned, "\(folder) on \(day)")
       }

@@ -78,7 +78,9 @@ private struct Days {
     self.appRuns = appRuns
     self.versions = versions
     config = ConfigHistory(versions: versions)
-    let paths = versions.flatMap { $0.document.clients.flatMap(\.folders).map(\.path) + $0.document.ignoredFolders }
+    let paths = versions.map(\.document).flatMap { document in
+      document.clients.flatMap(\.folders).map(\.path) + document.ignoredFolders + document.sharedFolders.map(\.path)
+    }
     onlyPath = Dictionary(
       paths.map { path in (path, ConfigHistory(versions: versions.map { $0.keeping(path) })) },
       uniquingKeysWith: { $1 })
@@ -157,9 +159,9 @@ private struct Days {
     return (folders.last { $0.at <= moment } ?? folders.first)?.directory
   }
 
-  /// The longest path that still gives a target when it is the only one in the configuration.
+  /// The longest path that still gives a rule when it is the only one in the configuration.
   private func rulePath(_ folder: String, on day: LocalDay) -> String? {
-    onlyPath.filter { $0.value.target(folder: folder, on: day) != .unassigned }.keys.max { $0.count < $1.count }
+    onlyPath.filter { $0.value.rule(folder: folder, on: day) != nil }.keys.max { $0.count < $1.count }
   }
 }
 
@@ -172,7 +174,7 @@ extension ConfigVersion {
     }
     let kept = ConfigDocument(
       settings: document.settings, clients: clients, ignoredFolders: document.ignoredFolders.filter { $0 == path },
-      sharedFolders: [])
+      sharedFolders: document.sharedFolders.filter { $0.path == path })
     return ConfigVersion(
       version: version, document: kept, origin: origin, acceptedAt: acceptedAt, appliesFrom: appliesFrom,
       undone: undone)

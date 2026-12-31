@@ -2,7 +2,7 @@
 public struct FolderRule: Sendable, Equatable {
   /// The path the rule was written for, not the folder that was asked about.
   public let path: String
-  /// Never `.unassigned`.
+  /// `.unassigned` for a folder that clients share.
   public let target: Target
 
   public init(path: String, target: Target) {
@@ -62,6 +62,9 @@ struct FolderHistory: Sendable {
     }
     for path in document.ignoredFolders {
       targets[path] = .ignored
+    }
+    for folder in document.sharedFolders {
+      targets[folder.path] = .unassigned
     }
     return targets
   }
