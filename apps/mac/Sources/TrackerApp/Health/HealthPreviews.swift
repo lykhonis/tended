@@ -27,7 +27,9 @@
     func plan() async throws -> InstallPlan {
       let folder = "/Users/sample/.config/opencode/plugins"
       let files = ["", "/install.json", "/package.json", "/src", "/src/index.ts", "/src/install.ts", "/src/spool.ts"]
-      return InstallPlan(pluginFolder: "\(folder)/tended", paths: [folder] + files.map { "\(folder)/tended\($0)" })
+      return InstallPlan(
+        pluginFolder: "\(folder)/tended", paths: [folder] + files.map { "\(folder)/tended\($0)" },
+        replacesPlugin: health != .notInstalled)
     }
 
     func install(_ plan: InstallPlan) async throws {
@@ -37,7 +39,7 @@
 
     func remove() async throws -> RemovalResult {
       health = .notInstalled
-      return RemovalResult(projectLeftInOpencode: "/Users/sample/check")
+      return RemovalResult(projectLeftInOpencode: "/Users/sample/check", pluginRemoved: true, skillRemoved: false)
     }
   }
 
@@ -132,7 +134,7 @@
     var prepare: (HealthModel) async -> Void = { _ in }
 
     var body: some View {
-      Form { HealthView(model: model, look: {}) }
+      Form { HealthView(model: model, look: {}, remove: { await model.remove(skill: nil) }) }
         .formStyle(.grouped)
         .frame(width: Look.Settings.width, height: Look.Settings.height)
         .task {
@@ -155,7 +157,7 @@
     }
   }
   #Preview("Removed") {
-    HealthPreview(model: .preview(PreviewInstaller())) { await $0.removePlugin() }
+    HealthPreview(model: .preview(PreviewInstaller())) { await $0.remove(skill: nil) }
   }
   #Preview("Damaged") { HealthPreview(model: .preview(PreviewInstaller(health: .damaged))) }
   #Preview("Outdated") { HealthPreview(model: .preview(PreviewInstaller(health: .outdated))) }

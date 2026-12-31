@@ -1,24 +1,73 @@
 import SwiftUI
 
-/// A part that follows is one more view with sections of its own, below the health view.
 struct RecordingPane: View {
   let model: AppModel
 
   var body: some View {
-    Form {
-      switch model.phase {
-      case .starting: Section { HealthHeader(indicator: .checking, summary: nil) }
-      case .running(let health): HealthView(model: health, look: look)
-      case .failed(let summary):
-        Section {
-          HealthHeader(indicator: .notRecording, summary: summary)
-          if let detail = summary.detail { ExplanationView(explanation: detail) }
+    ScrollViewReader { scroll in
+      Form {
+        switch model.phase {
+        case .starting: Section { HealthHeader(indicator: .checking, summary: nil) }
+        case .running(let health):
+          if let running = model.running, let skill = model.skill {
+            RunningPane(
+              app: model, health: health, skill: skill, running: running, scroll: scroll, look: look)
+          }
+        case .failed(let summary):
+          Section {
+            HealthHeader(indicator: .notRecording, summary: summary)
+            if let detail = summary.detail { ExplanationView(explanation: detail) }
+          }
         }
       }
+      .formStyle(.grouped)
     }
-    .formStyle(.grouped)
     .onChange(of: model.settings.pane) { look() }
   }
 
   private func look() { Task { await model.recordingPaneSeen() } }
+}
+
+private struct RunningPane: View {
+  let app: AppModel
+  let health: HealthModel
+  let skill: SkillModel
+  let scroll: ScrollViewProxy
+  let look: () -> Void
+  @State private var history: HistoryImportModel
+
+  init(
+    app: AppModel, health: HealthModel, skill: SkillModel, running: RunningApp, scroll: ScrollViewProxy,
+    look: @escaping () -> Void
+  ) {
+    self.app = app
+    self.health = health
+    self.skill = skill
+    self.scroll = scroll
+    self.look = look
+    _history = State(
+      initialValue: HistoryImportModel(services: running.services, now: running.now, ends: running.importEnds))
+  }
+
+  var body: some View {
+    HealthView(model: health, skill: skill.state, look: lookAtAll, remove: skill.remove)
+      .onChange(of: isShown) { lookAtSkillAndHistory() }
+    SkillSection(model: skill)
+    HistoryImportSection(model: history, isShown: isShown, scroll: scroll)
+  }
+
+  private var isShown: Bool { app.settings.pane == .recording }
+
+  private func lookAtAll() {
+    look()
+    lookAtSkillAndHistory()
+  }
+
+  private func lookAtSkillAndHistory() {
+    guard isShown else { return }
+    Task {
+      await history.look()
+      await skill.look()
+    }
+  }
 }

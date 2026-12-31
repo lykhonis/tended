@@ -1,10 +1,12 @@
 import SwiftUI
+import TrackerSetup
 
-/// Whether recording works and the one thing to do about it, as a section of a form.
 struct HealthView: View {
   let model: HealthModel
-  /// Called when the owner may look at it. A task of the view would end when the window closes.
+  var skill: SkillState?
+  // A task of the view would end when the window closes.
   let look: () -> Void
+  let remove: () async -> Void
   @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
@@ -16,6 +18,7 @@ struct HealthView: View {
           ProgressView().controlSize(.small).accessibilityLabel("Checking")
         }
         HealthAction(model: model)
+        if isHealthy, canRemove { RemovalButton(model: model, remove: remove) }
       }
       if let detail = model.summary?.detail { ExplanationView(explanation: detail) }
       if let refusal = model.pluginChangeRefusal { ExplanationView(explanation: Explanation(text: refusal)) }
@@ -25,6 +28,7 @@ struct HealthView: View {
         }
       }
       ForEach(model.banners) { BannerView(banner: $0, dismiss: model.dismissNotice) }
+      if !isHealthy, canRemove { RemovalButton(model: model, remove: remove) }
     }
     .onAppear { look() }
     // The owner may come back from solving it elsewhere.
@@ -33,6 +37,9 @@ struct HealthView: View {
       if let confirmation = model.confirmation { InstallPlanView(model: model, confirmation: confirmation) }
     }
   }
+
+  private var isHealthy: Bool { RecordingIndicator(model.status).isHealthy }
+  private var canRemove: Bool { model.canRemove(skill: skill) }
 }
 
 struct HealthHeader<Trailing: View>: View {
@@ -68,29 +75,34 @@ extension HealthHeader where Trailing == EmptyView {
   }
 }
 
-/// The one action that fits the state.
 private struct HealthAction: View {
   let model: HealthModel
-  @State private var asksToRemove = false
 
   var body: some View {
-    Group {
-      if let action = model.pluginAction {
-        PrimaryButton(title: "\(action.verb)…") { Task { await model.prepareInstall() } }
-      } else if model.canRemovePlugin {
-        Button("Remove…") { asksToRemove = true }
-          .buttonStyle(.borderless)
-          .confirmationDialog("Remove the plugin from opencode?", isPresented: $asksToRemove) {
-            Button("Remove", role: .destructive) { Task { await model.removePlugin() } }
-          } message: {
-            Text("Recording stops. What was recorded stays.")
-          }
-      }
+    if let action = model.pluginAction {
+      PrimaryButton(title: "\(action.verb)…") { Task { await model.prepareInstall() } }
+        .disabled(model.pluginChangeRefusal != nil || model.isChangingPlugin)
     }
-    .disabled(model.pluginChangeRefusal != nil || model.isChangingPlugin)
     if model.canCheckAgain {
       Button("Check again") { Task { await model.check() } }
         .disabled(model.isBusy)
     }
+  }
+}
+
+private struct RemovalButton: View {
+  let model: HealthModel
+  let remove: () async -> Void
+  @State private var asksToRemove = false
+
+  var body: some View {
+    Button(HealthModel.Removal.title) { asksToRemove = true }
+      .buttonStyle(.borderless)
+      .disabled(model.pluginChangeRefusal != nil || model.isChangingPlugin)
+      .confirmationDialog("\(HealthModel.Removal.title)?", isPresented: $asksToRemove) {
+        Button("Remove", role: .destructive) { Task { await remove() } }
+      } message: {
+        Text(HealthModel.Removal.message)
+      }
   }
 }

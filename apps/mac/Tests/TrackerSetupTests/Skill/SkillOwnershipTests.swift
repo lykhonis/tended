@@ -91,7 +91,7 @@ import TrackerSetup
   /// `confirmed` is a plan with the skill, from before something else took its place.
   private func expectLeftAsItIs(_ confirmed: InstallPlan) async throws {
     let before = try bench.configuration()
-    #expect(try await bench.installer().skillState(body: SetupBench.skillBody) == .notInstalled)
+    #expect(try await bench.installer().skillState(body: SetupBench.skillBody) == .placeTaken(path: bench.skill))
     await #expect(throws: InstallError.foreignFolder) { try await bench.installer().install(confirmed) }
     #expect(try bench.configuration() == before)
 
@@ -99,7 +99,9 @@ import TrackerSetup
     #expect(try await plan == bench.installer().plan())
     try await bench.installer().install(plan)
     #expect(try bench.configuration().leavingOut(bench.installedName) == before)
-    try await bench.installer().remove()
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(projectLeftInOpencode: nil, pluginRemoved: true, skillRemoved: false))
     #expect(try bench.configuration() == before)
   }
 
@@ -108,7 +110,7 @@ import TrackerSetup
   @Test(arguments: damaged)
   func aDamagedSkillOfOursIsReplaced(folder: Folder) async throws {
     try bench.putFolder(folder.files, at: bench.skill)
-    #expect(try await bench.installer().skillState(body: SetupBench.skillBody) == .notInstalled)
+    #expect(try await bench.installer().skillState(body: SetupBench.skillBody) == .damaged)
     try await bench.installWithSkill()
     #expect(try bench.names(in: bench.skill) == ["SKILL.md", "install.json"])
     #expect(try await bench.installer().skillState(body: SetupBench.skillBody) == .installed)
@@ -118,7 +120,9 @@ import TrackerSetup
   func aDamagedSkillOfOursIsRemoved(folder: Folder) async throws {
     let before = try bench.configuration()
     try bench.putFolder(folder.files, at: bench.skill)
-    try await bench.installer().remove()
+    #expect(
+      try await bench.installer().remove()
+        == RemovalResult(projectLeftInOpencode: nil, pluginRemoved: false, skillRemoved: true))
     #expect(try bench.configuration().leavingOut("skills") == before)
     #expect(try bench.names(in: bench.skills).isEmpty)
   }

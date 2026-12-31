@@ -11,6 +11,8 @@ struct Explanation: Hashable, Sendable {
   /// The folder the owner has to go to.
   var folder: String?
 
+  static let placeInUse = "Another folder is in its place. Move it."
+
   /// `otherwise` is the text for an error the app has no words of its own for.
   static func of(_ error: any Error, otherwise: String = "Something went wrong.") -> Explanation {
     switch error {
@@ -24,9 +26,9 @@ struct Explanation: Hashable, Sendable {
   private static func of(_ error: InstallError) -> Explanation {
     switch error {
     case .foreignFolder:
-      Explanation(text: "Another plugin in opencode uses the same folder name. Move or rename its folder.")
+      Explanation(text: "Another folder is in the place of the plugin or the skill. Move it.")
     case .foreignFolderKept(let path):
-      Explanation(text: "A folder that is not ours was in the place of the plugin. It was kept.", folder: path)
+      Explanation(text: "Another folder was in the place of the plugin or the skill. It was kept.", folder: path)
     case .busy: Explanation(text: "Another copy of the app is changing the plugin. Try again.")
     case .otherVolume:
       Explanation(text: "opencode’s configuration is on another volume than the app’s data. This is not supported.")

@@ -6,11 +6,13 @@ public struct InstallPlan: Sendable, Equatable {
     /// Every folder and file that would be created for the skill, in the same form as those of the plugin.
     public let paths: [String]
     public let body: String
+    public let isReplacement: Bool
 
-    public init(folder: String, paths: [String], body: String) {
+    public init(folder: String, paths: [String], body: String, isReplacement: Bool) {
       self.folder = folder
       self.paths = paths
       self.body = body
+      self.isReplacement = isReplacement
     }
   }
 
@@ -19,21 +21,26 @@ public struct InstallPlan: Sendable, Equatable {
   /// skill are in `skill` only.
   public let paths: [String]
   public let skill: Skill?
+  public let replacesPlugin: Bool
 
-  public init(pluginFolder: String, paths: [String], skill: Skill? = nil) {
+  public init(pluginFolder: String, paths: [String], skill: Skill? = nil, replacesPlugin: Bool) {
     self.pluginFolder = pluginFolder
     self.paths = paths
     self.skill = skill
+    self.replacesPlugin = replacesPlugin
   }
 }
 
 public struct RemovalResult: Sendable, Equatable {
-  /// The check folder, when there was one. opencode may keep an entry for it in its list of projects, which is harmless
-  /// and which its interface cannot remove.
+  // opencode may keep an entry for this folder in its list of projects, which its interface cannot remove.
   public let projectLeftInOpencode: String?
+  public let pluginRemoved: Bool
+  public let skillRemoved: Bool
 
-  public init(projectLeftInOpencode: String?) {
+  public init(projectLeftInOpencode: String?, pluginRemoved: Bool, skillRemoved: Bool) {
     self.projectLeftInOpencode = projectLeftInOpencode
+    self.pluginRemoved = pluginRemoved
+    self.skillRemoved = skillRemoved
   }
 }
 

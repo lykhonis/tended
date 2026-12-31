@@ -71,7 +71,7 @@ struct RecordingSummary: Equatable {
     case .foreignFolder:
       RecordingSummary(
         title: "Folder name taken",
-        detail: Explanation(text: Explanation.of(InstallError.foreignFolder).text, folder: foreignFolder))
+        detail: Explanation(text: Explanation.placeInUse, folder: foreignFolder))
     case .damaged:
       RecordingSummary(
         title: "Plugin damaged", detail: Explanation(text: "Repair the plugin to record again."), action: .repair,

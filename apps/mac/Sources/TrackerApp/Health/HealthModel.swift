@@ -33,10 +33,22 @@ final class HealthModel {
     let plan: InstallPlan
   }
 
+  enum ChangeOutcome {
+    case done
+    case refused
+    case failed(any Error)
+  }
+
   private struct Records {
     let ingest: IngestHealth
     let today: DayActivity
     let currentHalfHour: Int?
+  }
+
+  enum Removal {
+    fileprivate static let kept = "What was recorded stays."
+    static let title = "Remove plugin and skill"
+    static let message = "opencode loses the plugin and the skill. Recording stops. \(kept)"
   }
 
   private(set) var confirmation: Confirmation?
@@ -130,6 +142,14 @@ final class HealthModel {
   var isChecking: Bool { runningCheck != nil || automaticCheck != nil }
   var pluginAction: PluginAction? { summary?.action }
   var canRemovePlugin: Bool { summary?.canRemove ?? false }
+
+  func canRemove(skill: SkillState?) -> Bool {
+    switch skill {
+    case .installed, .outdated, .damaged: canRemovePlugin || status == .known(.plugin(.notInstalled))
+    case .notInstalled, .placeTaken, nil: canRemovePlugin
+    }
+  }
+
   /// Why this build may not make the change of the plugin that fits the state. `nil` when it may, or none does.
   var pluginChangeRefusal: String? {
     guard !canChangePlugin, pluginAction != nil || canRemovePlugin else { return nil }
@@ -353,43 +373,74 @@ final class HealthModel {
   /// Installs exactly what is shown.
   func confirmInstall() async {
     guard let plan = confirmation?.plan, !isChangingPlugin else { return }
-    await changePlugin { try await installer.install(plan) }
+    await changePlugin(checksAnew: true) { try await installer.install(plan) }
     confirmation = nil
-    await checkAnew()
+    await check()
   }
 
-  func removePlugin() async {
-    guard canChangePlugin, canRemovePlugin else { return }
-    await changePlugin {
-      let result = try await installer.remove()
-      let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
-      notice = Banner(
-        explanation: Explanation(text: "Plugin removed. What was recorded stays.\(kept)"), isError: false,
-        canDismiss: true)
+  @discardableResult
+  func remove(skill: SkillState?, settle: () async -> Void = {}) async -> ChangeOutcome {
+    guard canRemove(skill: skill) else { return .refused }
+    let outcome = await changePlugin(
+      checksAnew: true, otherwise: "The plugin or the skill could not be removed.", settle: settle
+    ) {
+      notice = Banner(explanation: Self.explanation(try await installer.remove()), isError: false, canDismiss: true)
     }
-    await checkAnew()
+    if case .refused = outcome { return outcome }
+    await check()
+    return outcome
+  }
+
+  private static func explanation(_ result: RemovalResult) -> Explanation {
+    let removed =
+      switch (result.pluginRemoved, result.skillRemoved) {
+      case (true, true): "Plugin and skill removed."
+      case (true, false): "Plugin removed."
+      case (false, true): "Skill removed."
+      case (false, false): "There was nothing to remove."
+      }
+    let kept = result.projectLeftInOpencode == nil ? "" : " opencode may keep an empty project, which is harmless."
+    return Explanation(text: "\(removed) \(Removal.kept)\(kept)")
   }
 
   func dismissNotice() { notice = nil }
 
-  private func changePlugin(_ change: () async throws -> Void) async {
-    guard canChangePlugin, !isChangingPlugin else { return }
-    isChangingPlugin = true
-    defer { isChangingPlugin = false }
-    notice = nil
-    // A check can take 20 seconds, and the installer does one thing at a time.
-    runningCheck?.cancel()
-    await runningCheck?.value
-    do {
-      try await change()
-    } catch {
-      notice = Banner(
-        explanation: .of(error, otherwise: "The plugin could not be changed."), isError: true, canDismiss: true)
+  @discardableResult
+  private func changePlugin(
+    checksAnew: Bool = false, otherwise: String = "The plugin could not be changed.",
+    settle: () async -> Void = {}, _ change: () async throws -> Void
+  ) async -> ChangeOutcome {
+    let outcome = await self.change(checksAnew: checksAnew, settle: settle, change)
+    if case .failed(let error) = outcome {
+      notice = Banner(explanation: .of(error, otherwise: otherwise), isError: true, canDismiss: true)
     }
+    return outcome
   }
 
-  private func checkAnew() async {
-    plugin = nil
-    await check()
+  func change(
+    checksAnew: Bool, settle: () async -> Void = {}, _ change: () async throws -> Void
+  ) async -> ChangeOutcome {
+    guard canChangePlugin, !isChangingPlugin else { return .refused }
+    isChangingPlugin = true
+    notice = nil
+    // A check can take 20 seconds, and the installer does one thing at a time.
+    let cancelled = runningCheck
+    cancelled?.cancel()
+    await cancelled?.value
+    let outcome = await Self.outcome(of: change)
+    await settle()
+    isChangingPlugin = false
+    if checksAnew { plugin = nil }
+    if checksAnew || cancelled != nil { runningCheck = Task { await runCheck() } }
+    return outcome
+  }
+
+  private static func outcome(of change: () async throws -> Void) async -> ChangeOutcome {
+    do {
+      try await change()
+      return .done
+    } catch {
+      return .failed(error)
+    }
   }
 }

@@ -11,7 +11,7 @@ struct ImportBlock: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let block = model.block {
-        ImportRow(block: block, act: act)
+        ImportRow(block: block, isStarting: model.isStarting, act: act)
           .padding(.bottom, ImportLook.gapBelow)
           .transition(.opacity)
       }
@@ -33,11 +33,12 @@ struct ImportBlock: View {
 
 private struct ImportRow: View {
   let block: ImportLine
+  let isStarting: Bool
   let act: (ImportLine.Action) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      ImportHeader(block: block, act: act)
+      ImportHeader(block: block, isStarting: isStarting, act: act)
       if !block.isLow { ImportedLines(block: block) }
     }
     .frame(
@@ -50,13 +51,14 @@ private struct ImportRow: View {
 
 private struct ImportHeader: View {
   let block: ImportLine
+  let isStarting: Bool
   let act: (ImportLine.Action) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: Look.Session.strokeGap) {
       HStack(alignment: .firstTextBaseline, spacing: ImportLook.buttonGap) {
         words
-        if let action = block.action { ImportButton(action: action) { act(action) } }
+        if let action = block.action { ImportButton(action: action, isStarting: isStarting) { act(action) } }
       }
       ImportStroke(block: block)
     }
@@ -166,12 +168,14 @@ private struct ImportedLines: View {
 
 private struct ImportButton: View {
   let action: ImportLine.Action
+  let isStarting: Bool
   let act: () -> Void
   @FocusState private var isFocused: Bool
   @Environment(\.isSeen) private var isSeen
 
   var body: some View {
     Button(action.title, action: act)
+      .disabled(isStarting)
       .buttonStyle(.glass)
       .buttonBorderShape(.capsule)
       .controlSize(.small)

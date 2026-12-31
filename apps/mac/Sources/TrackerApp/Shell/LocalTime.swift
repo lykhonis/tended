@@ -13,7 +13,7 @@ struct LocalTime: Sendable {
 
   func day(_ milliseconds: Int64) -> String {
     DayText.words(
-      Date(timeIntervalSince1970: Double(milliseconds) / 1000), locale: locale, timeZone: timeZone)
+      Date(milliseconds: milliseconds), locale: locale, timeZone: timeZone)
   }
 
   func duration(_ milliseconds: Int64) -> String {
@@ -49,6 +49,6 @@ struct LocalTime: Sendable {
     formatter.timeStyle = .short
     formatter.formattingContext = .middleOfSentence
     formatter.doesRelativeDateFormatting = dateStyle != .none
-    return formatter.string(from: Date(timeIntervalSince1970: Double(milliseconds) / 1000))
+    return formatter.string(from: Date(milliseconds: milliseconds))
   }
 }

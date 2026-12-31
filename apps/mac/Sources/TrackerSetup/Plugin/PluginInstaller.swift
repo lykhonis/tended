@@ -59,9 +59,11 @@ public actor PluginInstaller {
         var skill: InstallPlan.Skill?
         if let skillBody, try place(of: folders.skill).found != .foreign {
           let place = try changeablePlace(of: folders.skill)
-          skill = InstallPlan.Skill(folder: place.owned.path, paths: place.created, body: skillBody)
+          skill = InstallPlan.Skill(
+            folder: place.owned.path, paths: place.created, body: skillBody, isReplacement: place.found != .absent)
         }
-        return InstallPlan(pluginFolder: plugin.owned.path, paths: created, skill: skill)
+        return InstallPlan(
+          pluginFolder: plugin.owned.path, paths: created, skill: skill, replacesPlugin: plugin.found != .absent)
       }
     }
   }
@@ -129,22 +131,21 @@ public actor PluginInstaller {
     }
   }
 
-  /// Looks only at the folder. `body` is the text the app would install now.
   public func skillState(body: String) async throws -> SkillState {
     try await oneAtATime {
       let config = try await opencode.configDirectory()
       return try await looking {
-        switch try installedSkill(folders(in: config, skillBody: body).skill) {
-        case .absent, .foreign, .damaged: .notInstalled
+        let skill = try folders(in: config, skillBody: body).skill
+        return switch try installedSkill(skill) {
+        case .absent: .notInstalled
+        case .foreign: .placeTaken(path: skill.path)
+        case .damaged: .damaged
         case .whole(let isCurrent): isCurrent ? .installed : .outdated
         }
       }
     }
   }
 
-  /// Removes the plugin, the empty check folder and the skill. Without them it only clears what an earlier removal
-  /// left. Something in the place of the skill that is not ours stays. What goes wrong with the skill is thrown after
-  /// the plugin is gone.
   @discardableResult
   public func remove() async throws -> RemovalResult {
     try await oneAtATime {
@@ -154,35 +155,40 @@ public actor PluginInstaller {
         let folders = try folders(in: config)
         let staging = staging(for: folders.all)
         let skillLeftover = Result { try staging.giveBackLeftover(of: folders.skill) }
-        let result: RemovalResult
+        let plugin: (project: String?, isRemoved: Bool)
         do {
-          result = try removePlugin(folders.plugin, staging)
+          plugin = try removePlugin(folders.plugin, staging)
         } catch {
           // It can name the only place where a folder that is not ours is kept.
           try skillLeftover.get()
           throw error
         }
         try skillLeftover.get()
-        try removeSkill(folders.skill, staging)
-        return result
+        let skillRemoved = try removeSkill(folders.skill, staging)
+        return RemovalResult(
+          projectLeftInOpencode: plugin.project, pluginRemoved: plugin.isRemoved, skillRemoved: skillRemoved)
       }
     }
   }
 
-  private func removePlugin(_ plugin: OwnedFolder, _ staging: StagingFolder) throws -> RemovalResult {
+  private func removePlugin(_ plugin: OwnedFolder, _ staging: StagingFolder) throws -> (
+    project: String?, isRemoved: Bool
+  ) {
     try staging.giveBackLeftover(of: plugin)
     let place = try changeablePlace(of: plugin)
     let wasChecked = try files.kind(of: paths.checkLocation) == .folder
     try staging.empty()
     if place.found != .absent { try staging.takeAway(plugin) }
     if wasChecked { try files.removeFolderIfEmpty(paths.checkLocation) }
-    return RemovalResult(projectLeftInOpencode: wasChecked ? paths.checkLocation : nil)
+    return (wasChecked ? paths.checkLocation : nil, place.found != .absent)
   }
 
-  private func removeSkill(_ skill: OwnedFolder, _ staging: StagingFolder) throws {
+  private func removeSkill(_ skill: OwnedFolder, _ staging: StagingFolder) throws -> Bool {
     switch try installedSkill(skill) {
-    case .absent, .foreign: break
-    case .damaged, .whole: try staging.takeAway(changeablePlace(of: skill).owned)
+    case .absent, .foreign: return false
+    case .damaged, .whole:
+      try staging.takeAway(changeablePlace(of: skill).owned)
+      return true
     }
   }
 

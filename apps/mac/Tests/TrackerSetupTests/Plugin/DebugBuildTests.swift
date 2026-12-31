@@ -40,7 +40,7 @@ import TrackerSetup
   }
 
   private func expectRefused(_ environment: [String: String]) async throws {
-    let plan = InstallPlan(pluginFolder: bench.installed, paths: [])
+    let plan = InstallPlan(pluginFolder: bench.installed, paths: [], replacesPlugin: false)
     let before = try bench.everything()
     let installer = bench.installer(environment: environment)
     await #expect(throws: InstallError.outsideSandbox) { try await installer.plan() }
