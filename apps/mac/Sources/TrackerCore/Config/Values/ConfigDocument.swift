@@ -66,7 +66,7 @@ public struct ConfigClient: Sendable, Equatable, Codable {
 
   public init(
     id: String, name: String, archived: Bool, terms: BillingTerms, projects: [ConfigProject], folders: [ConfigFolder],
-    sites: [ConfigSite] = [], apps: [ConfigApp] = []
+    sites: [ConfigSite], apps: [ConfigApp]
   ) {
     self.id = id
     self.name = name
@@ -108,7 +108,7 @@ public struct ConfigDocument: Sendable, Equatable, Codable {
 
   public init(
     settings: GlobalSettings, clients: [ConfigClient], ignoredFolders: [String], sharedFolders: [ConfigSharedFolder],
-    ignoredSites: [SitePattern] = [], ignoredApps: [String] = [], capture: CaptureSettings = .defaults
+    ignoredSites: [SitePattern], ignoredApps: [String], capture: CaptureSettings
   ) {
     self.settings = settings
     self.clients = clients

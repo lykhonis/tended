@@ -21,10 +21,10 @@ import TrackerCore
           projects: [ConfigProject(id: "project-a", name: "Project A", archived: true)],
           folders: [
             ConfigFolder(path: "/work/a", projectID: "project-a"), ConfigFolder(path: "/work/b", projectID: nil),
-          ]
+          ], sites: [], apps: []
         )
       ],
-      ignoredFolders: ["/work/ignored"], sharedFolders: [])
+      ignoredFolders: ["/work/ignored"], sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 
   private func roundTrip<Value: Codable & Equatable>(_ value: Value) throws -> Value {

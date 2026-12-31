@@ -120,7 +120,7 @@ struct RandomAttention {
       ConfigClient(
         id: client.id, name: client.name, archived: false,
         terms: terms(attendedWaitLimitSeconds: random.chance(50) ? seconds(0...90) : nil), projects: client.projects,
-        folders: client.folders)
+        folders: client.folders, sites: client.sites, apps: client.apps)
     }
     return document(
       settings: .attention(

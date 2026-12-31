@@ -31,7 +31,8 @@ func client(
   projects: [ConfigProject] = [], folders: [ConfigFolder] = []
 ) -> ConfigClient {
   ConfigClient(
-    id: id, name: name ?? "Name of \(id)", archived: archived, terms: terms, projects: projects, folders: folders)
+    id: id, name: name ?? "Name of \(id)", archived: archived, terms: terms, projects: projects, folders: folders,
+    sites: [], apps: [])
 }
 
 func document(
@@ -40,7 +41,8 @@ func document(
 ) -> ConfigDocument {
   ConfigDocument(
     settings: settings, clients: clients, ignoredFolders: ignoredFolders,
-    sharedFolders: sharedFolders.map { ConfigSharedFolder(path: $0) })
+    sharedFolders: sharedFolders.map { ConfigSharedFolder(path: $0) },
+    ignoredSites: [], ignoredApps: [], capture: .defaults)
 }
 
 func version(

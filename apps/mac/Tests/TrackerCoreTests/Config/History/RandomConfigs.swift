@@ -68,13 +68,16 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
       free.removeFirst(folders.count)
       clients.append(
         ConfigClient(
-          id: id, name: name(id), archived: chance(20), terms: terms(), projects: projects, folders: folders))
+          id: id, name: name(id), archived: chance(20), terms: terms(), projects: projects, folders: folders,
+          sites: [], apps: []))
     }
     let settings = settings()
     let ignored = Array(free.prefix(integer(0...2)))
     free.removeFirst(ignored.count)
     let shared = chance(50) ? free.prefix(integer(1...2)).map { ConfigSharedFolder(path: $0) } : []
-    return ConfigDocument(settings: settings, clients: clients, ignoredFolders: ignored, sharedFolders: shared)
+    return ConfigDocument(
+      settings: settings, clients: clients, ignoredFolders: ignored, sharedFolders: shared,
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 
   /// Versions of which each changes a few values of the one before, with start days in January and some undone.
@@ -97,11 +100,12 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
     let clients = document.clients.map { client in
       ConfigClient(
         id: client.id, name: client.name, archived: client.archived, terms: changed(client.terms),
-        projects: client.projects, folders: client.folders)
+        projects: client.projects, folders: client.folders, sites: client.sites, apps: client.apps)
     }
     return ConfigDocument(
       settings: chance(30) ? settings() : document.settings, clients: clients, ignoredFolders: document.ignoredFolders,
-      sharedFolders: document.sharedFolders)
+      sharedFolders: document.sharedFolders,
+      ignoredSites: document.ignoredSites, ignoredApps: document.ignoredApps, capture: document.capture)
   }
 
   private mutating func changed(_ terms: BillingTerms) -> BillingTerms {

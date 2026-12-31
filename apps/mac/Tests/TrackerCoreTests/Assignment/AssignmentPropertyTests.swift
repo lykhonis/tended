@@ -170,11 +170,12 @@ extension ConfigVersion {
     let clients = document.clients.map { client in
       ConfigClient(
         id: client.id, name: client.name, archived: client.archived, terms: client.terms, projects: client.projects,
-        folders: client.folders.filter { $0.path == path })
+        folders: client.folders.filter { $0.path == path }, sites: client.sites, apps: client.apps)
     }
     let kept = ConfigDocument(
       settings: document.settings, clients: clients, ignoredFolders: document.ignoredFolders.filter { $0 == path },
-      sharedFolders: document.sharedFolders.filter { $0.path == path })
+      sharedFolders: document.sharedFolders.filter { $0.path == path },
+      ignoredSites: document.ignoredSites, ignoredApps: document.ignoredApps, capture: document.capture)
     return ConfigVersion(
       version: version, document: kept, origin: origin, acceptedAt: acceptedAt, appliesFrom: appliesFrom,
       undone: undone)

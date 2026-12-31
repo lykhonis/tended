@@ -11,14 +11,16 @@ func sample(rate: Decimal, folder: String? = nil, second: Bool = false) -> Confi
     let terms = BillingTerms(
       rate: rate, agentBilled: true, agentRate: nil, agentGrouping: .separate, attendedWaitBilled: true,
       attendedWaitLimitSeconds: nil, roundingStepMinutes: nil, roundingMode: nil)
-    return ConfigClient(id: id, name: name, archived: false, terms: terms, projects: [], folders: folders)
+    return ConfigClient(
+      id: id, name: name, archived: false, terms: terms, projects: [], folders: folders,
+      sites: [], apps: [])
   }
   let first = client(
     "client-a", "Client A", Rate(perHour: rate, currency: "EUR"),
     folder.map { [ConfigFolder(path: $0, projectID: nil)] } ?? [])
   return ConfigDocument(
     settings: .defaults, clients: [first] + (second ? [client("client-b", "Client B", nil, [])] : []),
-    ignoredFolders: [], sharedFolders: [])
+    ignoredFolders: [], sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults)
 }
 
 /// Of the first client in `sample`.

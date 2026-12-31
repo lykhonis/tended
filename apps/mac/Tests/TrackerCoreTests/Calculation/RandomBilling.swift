@@ -90,7 +90,7 @@ struct RandomBilling {
       ConfigClient(
         id: id, name: id, archived: false, terms: terms(ownWaitLimit: id != "client-c"),
         projects: ["website", "app"].map { ConfigProject(id: $0, name: $0, archived: false) },
-        folders: folders[id] ?? [])
+        folders: folders[id] ?? [], sites: [], apps: [])
     }
     let settings = random.settings()
     return ConfigDocument(
@@ -99,7 +99,8 @@ struct RandomBilling {
         readingSecondsPer1000Tokens: random.integer(0...40) * 10, readingLimitSeconds: random.integer(0...90) * 10,
         agentRunLimitSeconds: 7200, roundingStepMinutes: settings.roundingStepMinutes,
         roundingMode: settings.roundingMode),
-      clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [])
+      clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [],
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 
   private mutating func terms(ownWaitLimit: Bool) -> BillingTerms {

@@ -125,11 +125,13 @@ import TrackerReport
     let clients = clientIDs.map { id in
       ConfigClient(
         id: id, name: id, archived: false, terms: .defaults, projects: [],
-        folders: id == "client-a" ? [ConfigFolder(path: "/work/a", projectID: nil)] : [])
+        folders: id == "client-a" ? [ConfigFolder(path: "/work/a", projectID: nil)] : [], sites: [], apps: [])
     }
     let version = ConfigVersion(
       version: 1,
-      document: ConfigDocument(settings: .defaults, clients: clients, ignoredFolders: [], sharedFolders: []),
+      document: ConfigDocument(
+        settings: .defaults, clients: clients, ignoredFolders: [], sharedFolders: [],
+        ignoredSites: [], ignoredApps: [], capture: .defaults),
       origin: .file,
       acceptedAt: 1, appliesFrom: "2026-01-01", undone: false)
     let now = nine + 600 * minute

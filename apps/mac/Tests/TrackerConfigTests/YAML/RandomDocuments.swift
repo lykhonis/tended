@@ -32,13 +32,15 @@ struct RandomDocuments<Generator: RandomNumberGenerator> {
       return ConfigClient(
         id: "client-\(number)", name: "\(text())\(number)", archived: integer(0...1) == 0, terms: terms,
         projects: [ConfigProject(id: "1e3", name: text(), archived: false)],
-        folders: [ConfigFolder(path: "/\(number)/\(text())", projectID: integer(0...1) == 0 ? "1e3" : nil)])
+        folders: [ConfigFolder(path: "/\(number)/\(text())", projectID: integer(0...1) == 0 ? "1e3" : nil)],
+        sites: [], apps: [])
     }
     let settings = GlobalSettings(
       idleAfterSeconds: integer(120...3600), attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
       readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 15, roundingMode: .up)
     return ConfigDocument(
       settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" },
-      sharedFolders: (0..<integer(0...3)).map { ConfigSharedFolder(path: "/shared/\($0)/\(text())") })
+      sharedFolders: (0..<integer(0...3)).map { ConfigSharedFolder(path: "/shared/\($0)/\(text())") },
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 }

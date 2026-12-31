@@ -100,8 +100,10 @@ struct HistoryEvaluation {
     let document = ConfigDocument(
       settings: .defaults,
       clients: clients.sorted { $0.value < $1.value }.map { id, number in
-        ConfigClient(id: id, name: "Client \(number)", archived: false, terms: .defaults, projects: [], folders: [])
-      }, ignoredFolders: [], sharedFolders: [])
+        ConfigClient(
+          id: id, name: "Client \(number)", archived: false, terms: .defaults, projects: [], folders: [],
+          sites: [], apps: [])
+      }, ignoredFolders: [], sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults)
     _ = try ConfigStore(database: database).appendConfigVersion(
       source: String(decoding: Config.encode(document), as: UTF8.self), document: document, origin: .app,
       acceptedAt: now(), acceptedDay: day, applyFrom: nil, fileSHA256: nil)

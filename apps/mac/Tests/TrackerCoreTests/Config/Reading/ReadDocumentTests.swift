@@ -76,7 +76,7 @@ import TrackerCore
       sharedFolders: [
         ConfigSharedFolder(path: "/Users/example/work/shared"),
         ConfigSharedFolder(path: "/Users/example/work/Library"),
-      ])
+      ], ignoredSites: [], ignoredApps: [], capture: .defaults)
     #expect(try readDocument(tree) == expected)
   }
 

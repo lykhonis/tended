@@ -295,10 +295,11 @@ import TrackerCore
     let clients = (0..<600).map { number in
       ConfigClient(
         id: "client-\(number)", name: "\(number)" + String(repeating: "👩", count: 90), archived: false,
-        terms: .defaults, projects: [], folders: [])
+        terms: .defaults, projects: [], folders: [], sites: [], apps: [])
     }
     let large = ConfigDocument(
-      settings: .defaults, clients: sample(rate: 110).clients + clients, ignoredFolders: [], sharedFolders: [])
+      settings: .defaults, clients: sample(rate: 110).clients + clients, ignoredFolders: [], sharedFolders: [],
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
     try #require(Config.validate(large, current: sample(rate: 110)).isEmpty)
     guard case .invalid(let issues) = try await bench.service().submit(large, appliesFrom: nil) else {
       Issue.record("not refused")
