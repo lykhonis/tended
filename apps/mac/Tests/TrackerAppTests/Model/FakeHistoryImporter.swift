@@ -27,11 +27,14 @@ final class FakeHistoryImporter: HistoryImporting {
   }
 
   let startResult = SharedValue(true)
+  let refusesAfterFirstStart = SharedValue(false)
   private let shown = Mutex(Shown())
   private let made = Mutex<[Call]>([])
   private let streams = Mutex(0)
+  private let refused = Mutex(0)
 
   var streamsGiven: Int { streams.withLock { $0 } }
+  var refusals: Int { refused.withLock { $0 } }
 
   var calls: [Call] { made.withLock { $0 } }
 
@@ -56,7 +59,15 @@ final class FakeHistoryImporter: HistoryImporting {
   }
 
   func start(range: TimeRange) async -> Bool {
-    made.withLock { $0.append(.start(range)) }
+    let refuses = made.withLock { calls in
+      let hasStarted = calls.contains { if case .start = $0 { true } else { false } }
+      calls.append(.start(range))
+      return hasStarted && refusesAfterFirstStart.value
+    }
+    guard !refuses else {
+      refused.withLock { $0 += 1 }
+      return false
+    }
     return startResult.value
   }
 

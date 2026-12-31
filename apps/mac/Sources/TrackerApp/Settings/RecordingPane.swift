@@ -10,9 +10,9 @@ struct RecordingPane: View {
         switch model.phase {
         case .starting: Section { HealthHeader(indicator: .checking, summary: nil) }
         case .running(let health):
-          if let running = model.running, let skill = model.skill {
+          if model.running != nil, let skill = model.skill, let history = model.history {
             RunningPane(
-              app: model, health: health, skill: skill, running: running, withoutMotion: withoutMotion, scroll: scroll,
+              app: model, health: health, skill: skill, history: history, withoutMotion: withoutMotion, scroll: scroll,
               look: look)
           }
         case .failed(let summary):
@@ -34,25 +34,11 @@ private struct RunningPane: View {
   let app: AppModel
   let health: HealthModel
   let skill: SkillModel
+  let history: HistoryImportModel
   let withoutMotion: Bool
   let scroll: ScrollViewProxy
   let look: () -> Void
-  @State private var history: HistoryImportModel
   @Environment(\.appearsActive) private var appearsActive
-
-  init(
-    app: AppModel, health: HealthModel, skill: SkillModel, running: RunningApp, withoutMotion: Bool,
-    scroll: ScrollViewProxy, look: @escaping () -> Void
-  ) {
-    self.app = app
-    self.health = health
-    self.skill = skill
-    self.withoutMotion = withoutMotion
-    self.scroll = scroll
-    self.look = look
-    _history = State(
-      initialValue: HistoryImportModel(services: running.services, now: running.now, ends: running.importEnds))
-  }
 
   var body: some View {
     HealthView(model: health, skill: skill.state, remove: skill.remove)
