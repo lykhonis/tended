@@ -4,8 +4,8 @@
 
   struct PreviewConfig: ConfigServing {
     let overview = ConfigOverview(
-      state: .current, issues: [], versionInForce: 1, notice: nil, conflict: nil, fileWriteFailed: false,
-      fileDiffersFromAppLayout: false)
+      state: .current, issues: [], versionInForce: 1, capture: .defaults, notice: nil, conflict: nil,
+      fileWriteFailed: false, fileDiffersFromAppLayout: false)
 
     var updates: AsyncStream<ConfigOverview> { AsyncStream { $0.yield(overview) } }
     func start() async throws {}

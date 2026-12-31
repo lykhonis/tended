@@ -15,7 +15,8 @@ extension Config {
     }
   }
 
-  /// Fails when a key other than `sharedFolders` is missing, also that of a value that may be null.
+  /// Fails when a key is missing, also that of a value that may be null. Only `sharedFolders`, `ignoredSites`,
+  /// `ignoredApps` and `capture` of a document and `sites` and `apps` of a client may be missing.
   public static func decode(_ data: Data) throws -> ConfigDocument {
     try JSONDecoder().decode(ConfigDocument.self, from: data)
   }

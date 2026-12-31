@@ -50,6 +50,7 @@ public struct ConfigOverview: Sendable, Equatable {
   public let issues: [ConfigIssue]
   /// nil when none is in force, or while nobody knows which one is.
   public let versionInForce: Int?
+  public let capture: CaptureSettings
   public let notice: ConfigNotice?
   /// In the state `conflict`.
   public let conflict: ConfigConflict?
@@ -61,13 +62,14 @@ public struct ConfigOverview: Sendable, Equatable {
   public let lookProblem: ConfigLookProblem?
 
   public init(
-    state: ConfigFileState, issues: [ConfigIssue], versionInForce: Int?, notice: ConfigNotice?,
-    conflict: ConfigConflict?, fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool,
+    state: ConfigFileState, issues: [ConfigIssue], versionInForce: Int?, capture: CaptureSettings,
+    notice: ConfigNotice?, conflict: ConfigConflict?, fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool,
     lookProblem: ConfigLookProblem? = nil
   ) {
     self.state = state
     self.issues = issues
     self.versionInForce = versionInForce
+    self.capture = capture
     self.notice = notice
     self.conflict = conflict
     self.fileWriteFailed = fileWriteFailed

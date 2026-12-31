@@ -25,8 +25,8 @@ public actor ConfigService {
 
   /// What the service shows now.
   public private(set) var overview = ConfigOverview(
-    state: .current, issues: [], versionInForce: nil, notice: nil, conflict: nil, fileWriteFailed: false,
-    fileDiffersFromAppLayout: false)
+    state: .current, issues: [], versionInForce: nil, capture: .defaults, notice: nil, conflict: nil,
+    fileWriteFailed: false, fileDiffersFromAppLayout: false)
   /// A stream of its own for each caller: the overview as it is now, and then each time it has changed. A listener that
   /// is slow gets the latest.
   public var updates: AsyncStream<ConfigOverview> {
@@ -448,8 +448,8 @@ public actor ConfigService {
     }
     show(
       ConfigOverview(
-        state: state, issues: issues, versionInForce: inForce?.version, notice: notice, conflict: conflict,
-        fileWriteFailed: fileWriteFailed,
+        state: state, issues: issues, versionInForce: inForce?.version, capture: inForce?.document.capture ?? .defaults,
+        notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
         fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
         lookProblem: lookProblem))
     write(
@@ -466,7 +466,8 @@ public actor ConfigService {
     show(
       ConfigOverview(
         state: overview.state, issues: overview.issues,
-        versionInForce: afterStoring ? nil : overview.versionInForce, notice: afterStoring ? nil : overview.notice,
+        versionInForce: afterStoring ? nil : overview.versionInForce,
+        capture: afterStoring ? .defaults : overview.capture, notice: afterStoring ? nil : overview.notice,
         conflict: overview.conflict, fileWriteFailed: overview.fileWriteFailed,
         fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem))
   }
