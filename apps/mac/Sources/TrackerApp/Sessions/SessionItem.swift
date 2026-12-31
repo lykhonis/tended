@@ -34,18 +34,19 @@ struct SessionItem: Equatable, Identifiable {
   let subagents: [SubagentItem]
   let events: [EventItem]
 
-  init(_ session: LiveSession, day: ActivityDay, time: LocalTime) {
-    id = session.id
-    title = Self.title(session.title)
-    path = session.folder
-    folder = session.folder.map(FolderName.last)
-    signal = SessionSignal(session.state)
-    isLive = session.state.isLive
-    state = session.state.words(time)
-    work = WorkTime(session.workedTime, time)
-    bars = Ribbon.bars(day.activity(during: session.seenWork))
-    subagents = session.subagents.map { SubagentItem($0, time: time) }
-    events = session.events.map { EventItem($0, time: time) }
+  init(_ session: TrackedDay.Session, time: LocalTime) {
+    let live = session.live
+    id = live.id
+    title = Self.title(live.title)
+    path = live.folder
+    folder = live.folder.map(FolderName.last)
+    signal = SessionSignal(live.state)
+    isLive = live.state.isLive
+    state = live.state.words(time)
+    work = WorkTime(live.workedTime, time)
+    bars = Ribbon.bars(session.activity)
+    subagents = live.subagents.map { SubagentItem($0, time: time) }
+    events = live.events.map { EventItem($0, time: time) }
   }
 
   static func title(_ title: String?) -> String { oneLine(title) ?? "Untitled session" }

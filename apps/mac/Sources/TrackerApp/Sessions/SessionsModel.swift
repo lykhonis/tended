@@ -117,7 +117,7 @@ final class SessionsModel {
     let facts = try store.observations(
       ObservationQuery(
         kinds: [ObservationKind.sessionSeen.rawValue], sessionIDs: Set(today.compactMap(\.sessionID))))
-    return LiveSession.all(observations: facts + today, eventLimit: SessionList.eventsToRead, now: now)
-      .map { SessionItem($0, day: day, time: time) }
+    return day.tracked(observations: facts + today, imports: [], eventLimit: SessionList.eventsToRead, now: now)
+      .sessions.map { SessionItem($0, time: time) }
   }
 }
