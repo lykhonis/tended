@@ -5,7 +5,7 @@ import TrackerCore
 
 @testable import TrackerApp
 
-@MainActor @Suite(.timeLimit(.minutes(1))) struct ImportDaysTests {
+@MainActor @Suite(.serialized, .oneKeyboard, .timeLimit(.minutes(1))) struct ImportDaysTests {
   private let madrid = TimeZone(identifier: "Europe/Madrid") ?? .gmt
 
   private func moment(_ text: String) throws -> Date { try Date(text, strategy: .iso8601) }

@@ -5,7 +5,7 @@ import TrackerCore
 
 @testable import TrackerApp
 
-@MainActor @Suite struct ImportKeyboardTests {
+@MainActor @Suite(.serialized, .oneKeyboard) struct ImportKeyboardTests {
   private let importer = FakeHistoryImporter()
   private let line: ImportLineModel
   private let window = FrontWindow()
