@@ -8,6 +8,9 @@ public enum WorkPlace: Sendable, Hashable, Codable {
 public struct PlaceSession: Sendable, Equatable, Codable {
   public let sessionID: String
   public let time: UnassignedTime
+  /// The ranges `time` is the length of.
+  public let attention: [TimeRange]
+  public let agent: [TimeRange]
 }
 
 public struct UnassignedPlace: Sendable, Equatable, Codable {

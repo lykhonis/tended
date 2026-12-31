@@ -83,7 +83,7 @@ struct UnassignedPlaces {
     }
     return whole.map { day, time in
       let sessions = families.compactMap { family, byDay in
-        byDay[day].map { PlaceSession(sessionID: family, time: $0.time) }
+        byDay[day].map { PlaceSession(sessionID: family, time: $0.time, attention: $0.own, agent: $0.agent) }
       }.sorted { $0.sortKey < $1.sortKey }
       let placed = UnassignedPlace(
         place: place, time: time.time, attention: time.own, agent: time.agent, sessions: sessions)
