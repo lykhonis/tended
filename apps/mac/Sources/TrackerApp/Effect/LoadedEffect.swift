@@ -14,19 +14,13 @@ struct LoadedEffect: Sendable {
     snapshots: any SnapshotStoring
   ) async throws -> LoadedEffect {
     let change = try await Blocking.run { try Change(correction, in: input, from: calculation) }
-    let saved = try await SavedDays.load(for: change.differences.compactMap(\.line), from: snapshots)
-    let effect = AssignEffect.Effect(
-      lines: change.differences.map { AssignEffect.Line($0, names: change.input.config.current, saved: saved) },
-      unassignedBefore: change.unassignedBefore, unassignedAfter: change.unassignedAfter)
-    return LoadedEffect(input: change.input, effect: effect)
+    return LoadedEffect(input: change.input, effect: try await change.comparison.effect(savedIn: snapshots))
   }
 }
 
 private struct Change {
   let input: CalculationInput
-  let differences: [LineDifference]
-  let unassignedBefore: UnassignedTime
-  let unassignedAfter: UnassignedTime
+  let comparison: EffectComparison
 
   init(_ correction: Correction, in shown: CalculationInput, from calculation: any CalculationLoading) throws {
     guard let sessionID = correction.sessionID, let reach = Calculation.reach(ofSession: sessionID, in: shown) else {
@@ -40,11 +34,7 @@ private struct Change {
     } else {
       input = loaded
     }
-    let before = Calculation.run(input)
-    let after = Calculation.run(input.adding(correction))
-    differences = Billing.differences(before: before.lines, after: after.lines)
-    unassignedBefore = UnassignedTime.total(before.unassigned)
-    unassignedAfter = UnassignedTime.total(after.unassigned)
+    comparison = EffectComparison(before: input, after: input.adding(correction))
   }
 }
 
@@ -57,19 +47,5 @@ extension CalculationInput {
     CalculationInput(
       observations: observations, imports: imports, appRuns: appRuns, corrections: corrections + [correction],
       config: config, range: range, now: now)
-  }
-}
-
-extension LineDifference {
-  fileprivate var line: ReportLine? { after ?? before }
-}
-
-extension AssignEffect.Line {
-  fileprivate init(_ difference: LineDifference, names: ConfigDocument, saved: SavedDays) {
-    let client = names.clients.first { $0.id == difference.clientID }
-    self.init(
-      difference: difference, client: client?.name ?? difference.clientID,
-      project: difference.projectID.map { id in client?.projects.first { $0.id == id }?.name ?? id },
-      isInSavedReport: difference.line.map(saved.contains) ?? false)
   }
 }
