@@ -48,6 +48,11 @@ let package = Package(
       dependencies: ["TrackerCore", "TrackerStore", "TrackerCollect", "TrackerSetup"],
       swiftSettings: strict
     ),
+    .executableTarget(
+      name: "TrackerWindowProof",
+      dependencies: ["TrackerCore", "TrackerCollect"],
+      swiftSettings: strict
+    ),
     .target(name: "TrackerTestSupport", swiftSettings: strict),
     .testTarget(
       name: "TrackerCoreTests",
@@ -92,6 +97,11 @@ let package = Package(
     .testTarget(
       name: "TrackerDevToolTests",
       dependencies: ["TrackerDevTool", "TrackerStore", "TrackerTestSupport"],
+      swiftSettings: strict
+    ),
+    .testTarget(
+      name: "TrackerWindowProofTests",
+      dependencies: ["TrackerWindowProof", "TrackerTestSupport"],
       swiftSettings: strict
     ),
     .testTarget(

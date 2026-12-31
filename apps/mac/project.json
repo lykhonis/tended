@@ -87,6 +87,14 @@
       },
       "cache": false
     },
+    "prove-windows": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../packages/mac-bundle/src/proof.ts TrackerWindowProof",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
     "dev-tool": {
       "executor": "nx:run-commands",
       "options": {

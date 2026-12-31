@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import TrackerCore
 import TrackerStore
+import TrackerTestSupport
 
 @testable import TrackerDevTool
 
@@ -29,7 +30,7 @@ import TrackerStore
 
   @Test(arguments: ["app-support", "app-config"])
   func aFolderThatLeadsOutOfTheSeparateOpencodeIsRefused(name: String) throws {
-    let outside = try TemporaryFolder()
+    let outside = try TemporaryFolder(prefix: "tracker-dev-tool")
     try FileManager.default.createSymbolicLink(
       atPath: "\(bench.sandbox.path)/\(name)", withDestinationPath: outside.path)
     let (result, starts) = bench.run()
@@ -39,7 +40,7 @@ import TrackerStore
   }
 
   @Test func aDatabaseThatIsALinkOutOfTheSeparateOpencodeIsRefused() throws {
-    let outside = try TemporaryFolder()
+    let outside = try TemporaryFolder(prefix: "tracker-dev-tool")
     let support = "\(bench.sandbox.path)/app-support"
     try FileManager.default.createDirectory(atPath: support, withIntermediateDirectories: false)
     try FileManager.default.createSymbolicLink(

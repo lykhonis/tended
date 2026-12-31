@@ -9,6 +9,13 @@ export interface PackageDescription {
   readonly minimumSystemVersion: string;
 }
 
+export interface Certificate {
+  readonly name: string;
+  readonly hash: string;
+}
+
+const adHocNames: ReadonlySet<string> = new Set(["-", "adhoc"]);
+
 interface DumpedPackage {
   readonly platforms: readonly { readonly platformName: string; readonly version: string }[];
   readonly products: readonly { readonly name: string; readonly type: { readonly executable?: null } }[];
@@ -44,6 +51,24 @@ export function identifierPrefix(variable: string | undefined, localFile: string
   if (!/^[A-Za-z0-9.-]+$/.test(prefix))
     throw new Error("BUNDLE_ID_PREFIX may hold only letters, digits, dots and hyphens");
   return prefix;
+}
+
+export function signingIdentity(variable: string | undefined, localFile: string | undefined): string | undefined {
+  const name = variable || parseEnv(localFile ?? "").SIGNING_IDENTITY;
+  if (!name) return undefined;
+  if (/[\r\n]/.test(name)) throw new Error("SIGNING_IDENTITY may not hold a line break");
+  if (adHocNames.has(name)) throw new Error(`SIGNING_IDENTITY may not be ${name}; leave it out to sign ad hoc`);
+  return name;
+}
+
+export function findCertificate(name: string, identityListing: string): Certificate {
+  const identities = identityListing.matchAll(/^ *\d+\) (?<hash>[0-9A-F]{40}) "(?<held>.*)"$/gm);
+  const hashes = new Set([...identities].flatMap(({ groups }) => (groups?.held === name ? [groups.hash] : [])));
+  const [hash] = hashes;
+  if (hash === undefined)
+    throw new Error("SIGNING_IDENTITY names no valid code signing certificate in the keychain; see the README");
+  if (hashes.size > 1) throw new Error("SIGNING_IDENTITY names more than one code signing certificate in the keychain");
+  return { name, hash };
 }
 
 export function bundleIdentifier(prefix: string, name: string): string {

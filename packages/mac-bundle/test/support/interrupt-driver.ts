@@ -1,5 +1,5 @@
 import { type Host, runApp, systemHost } from "../../src/app.ts";
-import { sampleDependencies } from "./sample.ts";
+import { fakes } from "./fakes.ts";
 
 const [appFolder, startDelay] = process.argv.slice(2);
 if (appFolder === undefined) throw new Error("usage: interrupt-driver.ts <app folder> [start delay in ms]");
@@ -13,4 +13,4 @@ const host: Host = {
     return app;
   },
 };
-process.exit(await runApp("debug", appFolder, sampleDependencies([], false, appFolder), host));
+process.exit(await runApp("debug", appFolder, fakes({ folder: appFolder }).dependencies, host));

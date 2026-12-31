@@ -1,0 +1,35 @@
+import Foundation
+
+struct ProofSystem: Sendable {
+  let isTrusted: @Sendable (_ prompt: Bool) -> Bool
+  let pauseOneSecond: @Sendable () async throws -> Void
+}
+
+struct ProofRun {
+  let arguments: ProofArguments
+  let system: ProofSystem
+
+  func run() async throws {
+    let folder = ProofFolder(path: arguments.output)
+    var results: [RowResult] = []
+    for row in ProofRow.allCases { results.append(await result(of: row, in: folder)) }
+    let table = ResultsTable(bundle: arguments.bundle, results: results)
+    try ProofFolder.write(Data(table.text.utf8), to: URL(filePath: arguments.results))
+  }
+
+  private func result(of row: ProofRow, in folder: ProofFolder) async -> RowResult {
+    if arguments.isDry { return RowResult(row: row, outcome: .skipped, seen: "Dry run") }
+    guard arguments.rows.contains(row) else { return RowResult(row: row, outcome: .skipped, seen: "Not chosen") }
+    do {
+      switch row {
+      case .permissionSurvives:
+        return try await TrustRow(bundle: arguments.bundle, folder: folder, system: system).run()
+      case .frontWindow, .editor, .terminal, .tabByAccessibility, .tabByAppleEvents, .privateWindow, .cost,
+        .changeInBrowser, .webApp, .monitor:
+        return RowResult(row: row, outcome: .skipped, seen: "Not built yet")
+      }
+    } catch {
+      return RowResult(row: row, outcome: .failed, seen: "The row stopped: \(error)")
+    }
+  }
+}

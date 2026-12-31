@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type App, type Exit, type Host, runApp } from "../src/app.ts";
-import { sampleDependencies } from "./support/sample.ts";
+import { fakes } from "./support/fakes.ts";
 
 function fakeHost(exit: Exit): {
   started: string[];
@@ -45,9 +45,9 @@ for (const [configuration, name] of [
   ["release", "Sample"],
 ] as const) {
   test(`starts the executable inside the ${configuration} bundle that was built`, async () => {
-    const steps: string[] = [];
+    const { steps, dependencies } = fakes();
     const { started, host } = fakeHost(0);
-    await runApp(configuration, "/app", sampleDependencies(steps), host);
+    await runApp(configuration, "/app", dependencies, host);
     assert.deepEqual(started, [`/app/.build/bundle/${name}.app/Contents/MacOS/SampleMain`]);
     assert.ok(steps.some((step) => step.startsWith(`swift build --configuration ${configuration}`)));
   });
@@ -55,19 +55,19 @@ for (const [configuration, name] of [
 
 test("passes on the exit code of the app", async () => {
   for (const code of [0, 3])
-    assert.equal(await runApp("debug", "/app", sampleDependencies([]), fakeHost(code).host), code);
-  assert.equal(await runApp("debug", "/app", sampleDependencies([]), fakeHost("SIGTERM").host), 128 + 15);
+    assert.equal(await runApp("debug", "/app", fakes().dependencies, fakeHost(code).host), code);
+  assert.equal(await runApp("debug", "/app", fakes().dependencies, fakeHost("SIGTERM").host), 128 + 15);
 });
 
 test("a failed build starts nothing", async () => {
   const { started, host } = fakeHost(0);
-  await assert.rejects(runApp("debug", "/app", sampleDependencies([], true), host), /build failed/);
+  await assert.rejects(runApp("debug", "/app", fakes({ failing: "build" }).dependencies, host), /build failed/);
   assert.deepEqual(started, []);
 });
 
 test("an interrupt is passed to the app, and a second one kills it", async () => {
   const { stops, host, interrupt } = fakeHost("SIGKILL");
-  const done = runApp("debug", "/app", sampleDependencies([]), host);
+  const done = runApp("debug", "/app", fakes().dependencies, host);
   interrupt("SIGINT");
   interrupt("SIGINT");
   assert.equal(await done, 130);

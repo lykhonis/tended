@@ -9,6 +9,7 @@ export const appFolder = fileURLToPath(new URL("../../../apps/mac", import.meta.
 export function systemDependencies(): Dependencies {
   return {
     prefix: process.env.BUNDLE_ID_PREFIX,
+    identity: process.env.SIGNING_IDENTITY,
     run: (command, args) => {
       execFileSync(command, args, { cwd: appFolder, stdio: "inherit" });
     },

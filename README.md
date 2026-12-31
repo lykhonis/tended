@@ -128,6 +128,7 @@ It prints a command that sends a prompt there. What it records is deleted when i
 | `TRACKER_INVENTED_IMPORT=finished pnpm nx run mac:run-sandbox-sample`                                          | Run the debug app there on sample data and play an invented import, which stores nothing; or `failed`.               |
 | `pnpm nx run mac:bundle:release`                                                                               | Build the release app bundle.                                                                                        |
 | `pnpm nx run mac:install`                                                                                      | Build the release app and put it into the Applications folder.                                                       |
+| `pnpm nx run mac:prove-windows --output-style=static`                                                          | Check that a permission from macOS outlasts a rebuild. macOS asks for Accessibility; add `-- --dry` to avoid it.     |
 | `pnpm nx run mac:export-icon`                                                                                  | Export the light and dark app icon images to `apps/mac/Assets/Exported`, with Icon Composer's `ictool` from Xcode.   |
 | `pnpm nx run opencode-sandbox:verify`                                                                          | Check that the separate opencode stays apart from your own.                                                          |
 | `pnpm nx run opencode-plugin:proof --output-style=static`                                                      | Test the plugin in the separate opencode. Run it after a change to the plugin and for a new opencode version.        |
@@ -135,6 +136,46 @@ It prints a command that sends a prompt there. What it records is deleted when i
 | `pnpm nx run opencode-plugin:proof-live-report --output-style=static --report=<spool folder> --rows=<letters>` | Show the result of a kept `proof-live` recording again.                                                              |
 
 </details>
+
+### Sign with your own certificate
+
+Without a certificate the app is signed ad hoc, and macOS takes each build for a new app: a permission you gave to one build does not hold for the next. A certificate of your own keeps the signature the same.
+
+1. Open Keychain Access. In its menu, choose **Certificate Assistant**, then **Create a Certificate**.
+2. Enter a name, such as `Tended Local Signing`. Choose **Self Signed Root** as identity type and **Code Signing** as certificate type.
+3. Select **Let me override defaults** and continue. Set the validity period to `3650` days, which is ten years. Keep everything else as it is, choose the **login** keychain at the end, and create the certificate.
+4. In the **login** keychain, under **My Certificates**, open the new certificate. Under **Trust**, set only **Code Signing** to **Always Trust**, and leave every other use as it is. Close the window and enter your password.
+5. Check that the certificate is listed:
+
+   ```sh
+   security find-identity -v -p codesigning
+   ```
+
+6. Set its name in `apps/mac/local.env`:
+
+   ```sh
+   SIGNING_IDENTITY="Tended Local Signing"
+   ```
+
+At each build, macOS asks whether `codesign` may use the key. Enter your password and choose **Allow**, not **Always Allow**. With **Always Allow**, any program you run could sign itself as Tended without a question and get the permissions you gave to Tended.
+
+Do not export or share the key: who holds it can sign code that your account accepts. When the certificate expires, the build stops and says that it is not valid. Make a new one then, and allow each permission again.
+
+To undo all this, delete the certificate and its private key in Keychain Access, and remove the line from `apps/mac/local.env`. The app is then signed ad hoc again.
+
+To check that a permission outlasts a rebuild:
+
+1. Run this command. When macOS asks, allow **Tended Proof** under **Accessibility** in System Settings, within five minutes. Row 1 ends as `skipped` and says to run again.
+
+   ```sh
+   pnpm nx run mac:prove-windows --output-style=static -- --rows 1
+   ```
+
+2. Run it again. macOS does not ask for Accessibility, and row 1 is `passed`.
+3. To compare, put `#` before the `SIGNING_IDENTITY` line in `apps/mac/local.env`, run the command once more, and remove the `#`. Row 1 says whether the build without the certificate was trusted.
+4. Remove **Tended Proof** under **Accessibility** in System Settings.
+
+To start over, do step 4 and delete `apps/mac/.build/proof/trust.json`.
 
 ## Contributing
 
