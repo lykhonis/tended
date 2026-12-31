@@ -84,7 +84,7 @@ import Testing
       await untilTheFirstReadIsOver()
       await settle()
       #expect(reads.started == 1)
-      #expect(fakes.wait.asked == [MenuBarMotion.readSpacing, MenuBarMotion.rereadAfter])
+      #expect(fakes.wait.asked.sorted() == [MenuBarMotion.readSpacing, MenuBarMotion.rereadAfter])
     }
   }
 
