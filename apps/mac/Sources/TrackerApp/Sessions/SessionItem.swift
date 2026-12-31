@@ -38,7 +38,7 @@ struct SessionItem: Equatable, Identifiable {
     id = session.id
     title = Self.title(session.title)
     path = session.folder
-    folder = session.folder.map { URL(filePath: $0).lastPathComponent }
+    folder = session.folder.map(FolderName.last)
     signal = SessionSignal(session.state)
     isLive = session.state.isLive
     state = session.state.words(time)

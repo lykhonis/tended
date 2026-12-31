@@ -17,12 +17,10 @@ struct LocalTime: Sendable {
   }
 
   func duration(_ milliseconds: Int64) -> String {
-    let units: Set<Duration.UnitsFormatStyle.Unit> =
-      milliseconds < ClockMinute.milliseconds ? [.seconds] : [.hours, .minutes]
-    let style = Duration.UnitsFormatStyle(
-      allowedUnits: units, width: .narrow, fractionalPart: .hide(rounded: .down))
-    return Duration.milliseconds(milliseconds).formatted(style.locale(locale))
+    milliseconds < ClockMinute.milliseconds ? length(milliseconds, in: [.seconds]) : hoursAndMinutes(milliseconds)
   }
+
+  func hoursAndMinutes(_ milliseconds: Int64) -> String { length(milliseconds, in: [.hours, .minutes]) }
 
   func counter(_ seconds: Int) -> String {
     let style = Duration.TimeFormatStyle(pattern: seconds < 3600 ? .minuteSecond : .hourMinuteSecond)
@@ -39,6 +37,12 @@ struct LocalTime: Sendable {
     var style = Date.FormatStyle(locale: locale).hour()
     style.timeZone = .gmt
     return Date(timeIntervalSince1970: Double(hour) * 3600).formatted(style)
+  }
+
+  private func length(_ milliseconds: Int64, in units: Set<Duration.UnitsFormatStyle.Unit>) -> String {
+    let style = Duration.UnitsFormatStyle(
+      allowedUnits: units, width: .narrow, fractionalPart: .hide(rounded: .down))
+    return Duration.milliseconds(milliseconds).formatted(style.locale(locale))
   }
 
   private func text(_ milliseconds: Int64, _ dateStyle: DateFormatter.Style) -> String {
