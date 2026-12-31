@@ -2,7 +2,7 @@ import TrackerCore
 
 /// The observations of `packages/fixtures/spool/v1/valid.jsonl`, in the order of its lines.
 enum SampleObservations {
-  static let all = server + terminal + imported + presence + manual
+  static let all = server + terminal + imported + presence + manual + window
 
   /// One observation for each field that holds a time, with `time` in that field.
   static func withEachTime(_ time: Int64) -> [Observation] {
@@ -113,6 +113,18 @@ enum SampleObservations {
     make("00000000-0000-4000-8000-000000000007", .manual, 47, nil, .pinEnded),
     make(
       "00000000-0000-4000-8000-000000000008", .manual, 48, nil, .pinStarted(clientID: "client-sample", projectID: nil)),
+  ]
+
+  private static let window = [
+    make(
+      "00000000-0000-4000-8000-000000000009", .window, 49, nil,
+      .windowFront(
+        .shown(
+          ShownWindow(
+            app: "com.example.browser", appName: "Browser", title: "Sample story", document: nil, documentKind: nil,
+            address: WebAddress(scheme: "https", host: "news.example", port: 8443, path: "/story"), webApp: nil)))),
+    make("00000000-0000-4000-8000-000000000010", .window, 50, nil, .windowFront(.withheld)),
+    make("00000000-0000-4000-8000-000000000011", .window, 51, nil, .windowFront(.none)),
   ]
 
   private static func event(

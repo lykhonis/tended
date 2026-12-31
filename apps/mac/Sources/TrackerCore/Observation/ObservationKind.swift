@@ -23,6 +23,7 @@ public enum ObservationKind: String, Sendable, CaseIterable {
   case timezoneChanged = "timezone.changed"
   case pinStarted = "pin.started"
   case pinEnded = "pin.ended"
+  case windowFront = "window.front"
 }
 
 extension ObservationKind {
@@ -33,7 +34,7 @@ extension ObservationKind {
       .viewAlive, .inputMinute:
       true
     case .sessionSeen, .sessionRemoved, .viewChanged, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed,
-      .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded:
+      .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded, .windowFront:
       false
     }
   }
@@ -46,6 +47,7 @@ extension ObservationKind {
     case .spoolOpened, .spoolDropped, .spoolClosed: [.server, .terminal]
     case .inputMinute, .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged: [.presence]
     case .pinStarted, .pinEnded: [.manual]
+    case .windowFront: [.window]
     }
   }
 
@@ -55,7 +57,7 @@ extension ObservationKind {
       .ownerAsked, .ownerAnswered, .resultViewed:
       true
     case .viewChanged, .viewAlive, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed, .inputMinute,
-      .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded:
+      .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded, .windowFront:
       false
     }
   }

@@ -134,6 +134,42 @@ import TrackerTestSupport
     }
   }
 
+  private static func longText(_ limit: Int, _ generator: inout SeededGenerator) -> String {
+    let count = [1, limit - 1, limit, limit + 1, limit * 2].randomElement(using: &generator) ?? limit
+    return String(repeating: Bool.random(using: &generator) ? "a" : "é", count: count)
+  }
+
+  private static func longAddress(_ generator: inout SeededGenerator) -> String {
+    let scheme = Bool.random(using: &generator) ? "https" : longText(64, &generator)
+    let host = Bool.random(using: &generator) ? "news.example" : longText(253, &generator)
+    let port = ["", ":0", ":1", ":65535", ":65536"].randomElement(using: &generator) ?? ""
+    let end = ["", "?q=1", "#f", "%3Fq", ";a"].randomElement(using: &generator) ?? ""
+    return "\(scheme)://\(host)\(port)/\(longText(1024, &generator))\(end)"
+  }
+
+  private static func longReading(_ generator: inout SeededGenerator) -> WindowReading {
+    let base = reading(&generator)
+    let tab: TabAnswer? =
+      Bool.random(using: &generator)
+      ? .tab(address: longAddress(&generator), title: longText(300, &generator)) : base.tab
+    return WindowReading(
+      app: Bool.random(using: &generator) ? longText(255, &generator) : base.app, appName: longText(255, &generator),
+      webAddressApps: base.webAddressApps, declaresWebAddresses: base.declaresWebAddresses,
+      manifestParent: Bool.random(using: &generator) ? longText(255, &generator) : nil,
+      startAddress: longAddress(&generator), title: longText(300, &generator),
+      document: "/" + longText(1024, &generator), documentKind: base.documentKind, tab: tab)
+  }
+
+  @Test func whatTheFilterGivesIsAlwaysAValidObservation() {
+    var generator = SeededGenerator(seed: 16)
+    for number in 0..<6000 {
+      let reading = number.isMultiple(of: 2) ? Self.reading(&generator) : Self.longReading(&generator)
+      let front = WindowPrivacy.filter(reading, settings: Self.settings(&generator))
+      let observation = Observation(id: "id-1", source: .window, at: 1, sessionID: nil, data: .windowFront(front))
+      #expect(throws: Never.self, "\(reading)") { try observation.validate() }
+    }
+  }
+
   @Test func theSameInputGivesTheSameResult() {
     for (reading, settings) in Self.cases(seed: 15, count: 500) {
       #expect(WindowPrivacy.filter(reading, settings: settings) == WindowPrivacy.filter(reading, settings: settings))

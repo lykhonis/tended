@@ -11,7 +11,8 @@ extension ConfigOverview {
     fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil
   ) -> ConfigOverview {
     ConfigOverview(
-      state: state, issues: issues, versionInForce: versionInForce, notice: notice, conflict: conflict,
+      state: state, issues: issues, versionInForce: versionInForce, capture: .defaults, notice: notice,
+      conflict: conflict,
       fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem)
   }
 }

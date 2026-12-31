@@ -10,6 +10,7 @@ enum Migrations {
     var migrator = DatabaseMigrator()
     register("recording", recording, in: &migrator) { _ in }
     register("first-usable-version", firstUsableVersion, in: &migrator, prepare: prepare)
+    register("windows-and-chrome", windowsAndChrome, in: &migrator, prepare: prepare)
     return migrator
   }
 
@@ -235,5 +236,19 @@ enum Migrations {
     BEGIN SELECT RAISE(ABORT, 'a saved report has a rowid from 1'); END;
 
     CREATE INDEX observation_kind_at ON observation (kind, at);
+    """
+
+  private static let windowsAndChrome = """
+    CREATE TABLE capture_review (
+      version INTEGER PRIMARY KEY REFERENCES config_version (version),
+      at      INTEGER NOT NULL
+    ) STRICT;
+    CREATE TRIGGER capture_review_update BEFORE UPDATE ON capture_review
+    BEGIN SELECT RAISE(ABORT, 'a review of capture changes is never changed'); END;
+    CREATE TRIGGER capture_review_delete BEFORE DELETE ON capture_review
+    BEGIN SELECT RAISE(ABORT, 'a review of capture changes is never deleted'); END;
+    CREATE TRIGGER capture_review_insert BEFORE INSERT ON capture_review
+    WHEN EXISTS (SELECT 1 FROM capture_review WHERE version = NEW.version)
+    BEGIN SELECT RAISE(IGNORE); END;
     """
 }

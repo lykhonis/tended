@@ -12,7 +12,7 @@ extension Observation {
     case .promptSent: isOwnerPrompt(inTopLevelSession: isTopLevel)
     case .sessionSeen, .sessionRemoved, .runStarted, .runAlive, .runEnded, .responseFinished, .ownerAsked,
       .viewChanged, .viewAlive, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed, .inputMinute, .screenLocked,
-      .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded:
+      .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded, .windowFront:
       false
     }
   }

@@ -40,7 +40,7 @@ extension Observation {
     case .pinStarted, .pinEnded, .screenLocked, .systemSlept: true
     case .sessionSeen, .sessionRemoved, .promptSent, .runStarted, .runAlive, .runEnded, .responseFinished, .ownerAsked,
       .ownerAnswered, .resultViewed, .viewChanged, .viewAlive, .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed,
-      .inputMinute, .screenUnlocked, .systemWoke, .timezoneChanged:
+      .inputMinute, .screenUnlocked, .systemWoke, .timezoneChanged, .windowFront:
       false
     }
   }

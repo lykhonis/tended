@@ -36,6 +36,7 @@ public enum ObservationData: Sendable, Equatable {
   case timezoneChanged(identifier: String)
   case pinStarted(clientID: String, projectID: String?)
   case pinEnded
+  case windowFront(WindowFront)
 
   public var kind: ObservationKind {
     switch self {
@@ -63,6 +64,7 @@ public enum ObservationData: Sendable, Equatable {
     case .timezoneChanged: .timezoneChanged
     case .pinStarted: .pinStarted
     case .pinEnded: .pinEnded
+    case .windowFront: .windowFront
     }
   }
 }
@@ -105,6 +107,7 @@ extension ObservationData: Encodable, DecodableWithConfiguration {
       self = .pinStarted(
         clientID: try value(.clientID), projectID: try container.decodeWhenPresent(String.self, forKey: .projectID))
     case .pinEnded: self = .pinEnded
+    case .windowFront: self = .windowFront(try WindowFront(from: decoder))
     }
   }
 
@@ -140,6 +143,8 @@ extension ObservationData: Encodable, DecodableWithConfiguration {
     case .pinStarted(let clientID, let projectID):
       try container.encode(clientID, forKey: .clientID)
       try container.encodeIfPresent(projectID, forKey: .projectID)
+    case .windowFront(let front):
+      try front.encode(to: encoder)
     case .sessionRemoved, .runStarted, .runAlive, .spoolOpened, .spoolClosed, .screenLocked, .screenUnlocked,
       .systemSlept, .systemWoke, .pinEnded:
       break

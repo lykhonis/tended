@@ -11,7 +11,7 @@ import TrackerCore
       client.id == "client-a"
         ? ConfigClient(
           id: client.id, name: client.name, archived: false, terms: termsOfA, projects: client.projects,
-          folders: client.folders) : client
+          folders: client.folders, sites: client.sites, apps: client.apps) : client
     }
     day.config = ConfigHistory(versions: [version(1, document(settings: settings, clients), from: "2026-01-01")])
     day.view("ses-a", at: "10:00", id: "view")

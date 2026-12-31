@@ -120,6 +120,49 @@ import TrackerCore
     #expect(await service.overview.versionInForce == nil)
   }
 
+  private static let recording = CaptureSettings(
+    windows: true, chromeTabs: true, excludedApps: ["com.example.chat"], excludedSites: ["bank.example"])
+
+  private func benchThatRecordsFromItsSecondVersion() throws -> ServiceBench {
+    let second = handText(rate: "110")
+    return try ServiceBench(
+      [(sample(rate: 100), Self.first), (sample(rate: 110).replacing(capture: Self.recording), second)], file: second,
+      kept: second)
+  }
+
+  @Test func whatIsRecordedIsThatOfTheVersionInForce() async throws {
+    #expect(try await ServiceBench().service().overview.capture == .defaults)
+    let service = try benchThatRecordsFromItsSecondVersion().service()
+    #expect(await service.overview.capture == .defaults)
+    try await service.look()
+    #expect(await service.overview.capture == Self.recording)
+    #expect(try await service.undo(version: 2) == .undone)
+    #expect(await service.overview.versionInForce == 1)
+    #expect(await service.overview.capture == .defaults)
+  }
+
+  @Test func whileNobodyKnowsTheVersionInForceNothingIsRecorded() async throws {
+    let bench = try benchThatRecordsFromItsSecondVersion()
+    let service = bench.service()
+    try await service.look()
+    #expect(await service.overview.capture == Self.recording)
+    bench.store.fail([.readAfterRow])
+    _ = try await service.submit(sample(rate: 120), appliesFrom: nil)
+    #expect(await service.overview.versionInForce == nil)
+    #expect(await service.overview.capture == .defaults)
+  }
+
+  @Test func aLookThatFailsLeavesWhatIsRecorded() async throws {
+    let bench = try benchThatRecordsFromItsSecondVersion()
+    let service = bench.service()
+    try await service.look()
+    bench.store.fail([.read])
+    await #expect(throws: StoreFailure.self) { try await service.look() }
+    #expect(await service.overview.lookProblem == .storeFailed)
+    #expect(await service.overview.versionInForce == 2)
+    #expect(await service.overview.capture == Self.recording)
+  }
+
   /// The owner has not seen the new rate yet, and a comment saved after it must not hide it.
   @Test func anEditOfTheLayoutAloneLeavesTheEarlierNotice() async throws {
     let bench = try bench()

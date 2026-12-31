@@ -68,6 +68,16 @@ public struct ConfigStore: ConfigStoring {
     try queue.write { try Self.keep(sha256, in: $0) }
   }
 
+  public func appendCaptureReview(version: Int, at: Int64) throws {
+    try queue.write {
+      try $0.execute(sql: "INSERT INTO capture_review (version, at) VALUES (?, ?)", arguments: [version, at])
+    }
+  }
+
+  public func captureReviewedThrough() throws -> Int {
+    try queue.read { try Int.fetchOne($0, sql: "SELECT max(version) FROM capture_review") } ?? 0
+  }
+
   private static func references(in db: Database) throws -> ConfigReferences {
     let named = try Row.fetchAll(
       db,

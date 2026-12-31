@@ -172,6 +172,12 @@ import TrackerTestSupport
     #expect(WebAddress.stored(from: "https://\(host(ofLength: 254))/") == nil)
   }
 
+  @Test func aSchemeOf64CharactersIsKeptAndOneOf65IsNoAddress() {
+    let limit = String(repeating: "a", count: 64)
+    #expect(WebAddress.stored(from: "\(limit)://x")?.scheme == limit)
+    #expect(WebAddress.stored(from: "\(limit)a://x") == nil)
+  }
+
   @Test func effectivePortIsTheStoredPortElseTheSchemes() {
     #expect(WebAddress(scheme: "http", host: "example.com", port: nil, path: nil).effectivePort == 80)
     #expect(WebAddress(scheme: "https", host: "example.com", port: nil, path: nil).effectivePort == 443)

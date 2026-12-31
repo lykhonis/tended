@@ -32,7 +32,7 @@ struct ConfigReader {
     }
     let document = ConfigDocument(
       settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root),
-      sharedFolders: sharedFolders(in: root))
+      sharedFolders: sharedFolders(in: root), ignoredSites: [], ignoredApps: [], capture: .defaults)
     reportRepeated(folderPaths, as: .duplicatePath, by: FolderPath.key)
     return document
   }
@@ -99,7 +99,7 @@ struct ConfigReader {
     }
     return ConfigClient(
       id: id, name: name, archived: value(ConfigFields.Client.archived, in: map), terms: terms(in: map),
-      projects: projects, folders: folders(in: map, projectIDs: Set(projects.map(\.id))))
+      projects: projects, folders: folders(in: map, projectIDs: Set(projects.map(\.id))), sites: [], apps: [])
   }
 
   private mutating func projects(in client: ConfigNodeMap) -> [ConfigProject] {

@@ -3,7 +3,7 @@ import GRDB
 import System
 import TrackerFiles
 
-/// The database could not be copied before a migration, so nothing was migrated and the file is as it was.
+/// The database could not be copied before the migration that `path` names, so that one and those after it did not run.
 public struct MigrationCopyError: Error {
   /// Where the copy should be.
   public let path: String

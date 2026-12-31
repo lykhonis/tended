@@ -119,13 +119,13 @@ import Testing
           idleAfterSeconds: 240, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 3600, roundingStepMinutes: 15, roundingMode: .up),
         clients: [client("client-a", name: "Client A", terms(attendedWaitLimitSeconds: 300))], ignoredFolders: [],
-        sharedFolders: []),
+        sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults),
       ConfigDocument(
         settings: GlobalSettings(
           idleAfterSeconds: 180, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .nearest),
         clients: [client("client-a", name: "Client A", terms(roundingMode: RoundingMode.none))], ignoredFolders: [],
-        sharedFolders: []),
+        sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults),
       document(
         [client("client-a", name: "Client A", archived: true)], ignoredFolders: ["/Users/example/play"],
         sharedFolders: ["/Users/example/work/shared"]),

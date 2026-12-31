@@ -33,4 +33,8 @@ public protocol ConfigStoring: Sendable {
 
   /// Replaces the kept hash. Called only with another value than the stored one.
   func setConfigFileHash(_ sha256: String) throws
+
+  func appendCaptureReview(version: Int, at: Int64) throws
+
+  func captureReviewedThrough() throws -> Int
 }

@@ -9,6 +9,9 @@ import TrackerTestSupport
     "clients": { $0.replacing(clients: []) },
     "ignoredFolders": { $0.replacing(ignoredFolders: []) },
     "sharedFolders": { $0.replacing(sharedFolders: []) },
+    "ignoredSites": { $0.replacing(ignoredSites: []) },
+    "ignoredApps": { $0.replacing(ignoredApps: []) },
+    "capture": { $0.replacing(capture: .defaults) },
   ]
   private let clientChanges: [String: (ConfigClient) -> ConfigClient] = [
     "name": { $0.replacing(name: "Renamed client") },
@@ -16,6 +19,8 @@ import TrackerTestSupport
     "terms": { $0.replacing(terms: .defaults) },
     "projects": { $0.replacing(projects: []) },
     "folders": { $0.replacing(folders: []) },
+    "sites": { $0.replacing(sites: []) },
+    "apps": { $0.replacing(apps: []) },
   ]
   private let neverReplaced: Set<String> = ["id"]
 
@@ -63,11 +68,29 @@ import TrackerTestSupport
     #expect(document.replacing(ignoredFolders: ["/Users/example/other"]).ignoredFolders == ["/Users/example/other"])
     let shared = [ConfigSharedFolder(path: "/Users/example/other")]
     #expect(document.replacing(sharedFolders: shared).sharedFolders == shared)
+    let site = SitePattern(host: "other.example", port: 3000, path: "/a")
+    #expect(document.replacing(ignoredSites: [site]).ignoredSites == [site])
+    #expect(document.replacing(ignoredApps: ["com.example.other"]).ignoredApps == ["com.example.other"])
+    #expect(document.replacing(capture: .defaults).capture == .defaults)
     #expect(client.replacing(name: "Renamed client").name == "Renamed client")
     #expect(!client.replacing(archived: false).archived)
     #expect(client.replacing(terms: .defaults).terms == .defaults)
     #expect(client.replacing(projects: []).projects.isEmpty)
     #expect(client.replacing(folders: []).folders.isEmpty)
+    let sites = [ConfigSite(site: site, projectID: nil)]
+    #expect(client.replacing(sites: sites).sites == sites)
+    let apps = [ConfigApp(bundleID: "com.example.other", projectID: nil)]
+    #expect(client.replacing(apps: apps).apps == apps)
+  }
+
+  @Test func newSettingsKeepWhatIsRecordedAndTheRulesOfWindows() throws {
+    let document = try storedFixture()
+    let changed = document.replacing(settings: .defaults)
+    #expect(changed.capture == document.capture)
+    #expect(changed.ignoredSites == document.ignoredSites)
+    #expect(changed.ignoredApps == document.ignoredApps)
+    #expect(changed.clients.map(\.sites) == document.clients.map(\.sites))
+    #expect(changed.clients.map(\.apps) == document.clients.map(\.apps))
   }
 
   @Test func aRowChangesOnlyItsValue() throws {

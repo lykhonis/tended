@@ -16,6 +16,10 @@ public enum WindowPrivacy {
   public static let documentLimit = 1024
   public static let identifierLimit = 255
 
+  static func isStorablePath(_ path: String) -> Bool {
+    path.hasPrefix("/") && path.count <= documentLimit
+  }
+
   public static func kind(of reading: WindowReading) -> AppKind {
     guard let app = reading.app?.lowercased() else { return .other }
     if isNoBrowser(app) { return .other }
@@ -107,10 +111,6 @@ public enum WindowPrivacy {
     else { return nil }
     if TitleComparison.holds(title, of: text) { return nil }
     return cut(title, to: titleLimit)
-  }
-
-  private static func isStorablePath(_ path: String) -> Bool {
-    path.hasPrefix("/") && path.count <= documentLimit
   }
 
   private static func cut(_ text: String?, to limit: Int) -> String? {

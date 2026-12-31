@@ -21,12 +21,14 @@ import TrackerTestSupport
           folders: [
             ConfigFolder(path: "/Users/example/work/client-a", projectID: nil),
             ConfigFolder(path: "/Users/example/work/client-a/site", projectID: "website"),
-          ]),
+          ], sites: [], apps: []),
         ConfigClient(
-          id: "client-b", name: "Client B", archived: true, terms: .defaults, projects: [], folders: []),
+          id: "client-b", name: "Client B", archived: true, terms: .defaults, projects: [], folders: [],
+          sites: [], apps: []),
       ],
       ignoredFolders: ["/Users/example/play"],
-      sharedFolders: [ConfigSharedFolder(path: "/Users/example/work/shared")])
+      sharedFolders: [ConfigSharedFolder(path: "/Users/example/work/shared")],
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
     #expect(try document(readFixture("valid.yaml")) == expected)
   }
 

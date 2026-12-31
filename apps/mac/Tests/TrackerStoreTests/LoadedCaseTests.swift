@@ -25,10 +25,12 @@ import TrackerStore
   private func version(_ number: Int, folder: String, client: String, from day: LocalDay) -> ConfigVersion {
     let owner = ConfigClient(
       id: client, name: client, archived: false, terms: .defaults, projects: [],
-      folders: [ConfigFolder(path: folder, projectID: nil)])
+      folders: [ConfigFolder(path: folder, projectID: nil)], sites: [], apps: [])
     return ConfigVersion(
       version: number,
-      document: ConfigDocument(settings: .defaults, clients: [owner], ignoredFolders: [], sharedFolders: []),
+      document: ConfigDocument(
+        settings: .defaults, clients: [owner], ignoredFolders: [], sharedFolders: [],
+        ignoredSites: [], ignoredApps: [], capture: .defaults),
       origin: .file, acceptedAt: 1, appliesFrom: day, undone: false)
   }
 
@@ -549,7 +551,10 @@ import TrackerStore
       agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .up)
     let preview = ConfigHistory(versions: [
       ConfigVersion(
-        version: 1, document: ConfigDocument(settings: long, clients: [], ignoredFolders: [], sharedFolders: []),
+        version: 1,
+        document: ConfigDocument(
+          settings: long, clients: [], ignoredFolders: [], sharedFolders: [],
+          ignoredSites: [], ignoredApps: [], capture: .defaults),
         origin: .file,
         acceptedAt: 1, appliesFrom: "2026-01-01", undone: false)
     ])

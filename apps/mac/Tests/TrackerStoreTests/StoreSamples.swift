@@ -19,8 +19,8 @@ enum SampleConfig {
       clients: [
         ConfigClient(
           id: "client-a", name: "Client A", archived: false, terms: terms, projects: [],
-          folders: [ConfigFolder(path: "/work/a", projectID: nil)])
-      ], ignoredFolders: [], sharedFolders: [])
+          folders: [ConfigFolder(path: "/work/a", projectID: nil)], sites: [], apps: [])
+      ], ignoredFolders: [], sharedFolders: [], ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 }
 

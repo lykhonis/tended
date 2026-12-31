@@ -320,14 +320,16 @@ struct RandomDays {
     let clients = ["client-a", "client-b", "client-c"].map { id in
       ConfigClient(
         id: id, name: id, archived: false, terms: terms(),
-        projects: [ConfigProject(id: "app", name: "App", archived: false)], folders: folders[id] ?? [])
+        projects: [ConfigProject(id: "app", name: "App", archived: false)], folders: folders[id] ?? [],
+        sites: [], apps: [])
     }
     return ConfigDocument(
       settings: GlobalSettings(
         idleAfterSeconds: integer(4...12) * 30, attendedWaitLimitSeconds: integer(0...40) * 30,
         readingSecondsPer1000Tokens: integer(0...12) * 30, readingLimitSeconds: integer(0...(chance(50) ? 8 : 40)) * 30,
         agentRunLimitSeconds: [1800, 7200, 86_400][integer(0...2)], roundingStepMinutes: 6, roundingMode: .nearest),
-      clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [])
+      clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [],
+      ignoredSites: [], ignoredApps: [], capture: .defaults)
   }
 
   private mutating func terms() -> BillingTerms {

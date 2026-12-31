@@ -266,7 +266,7 @@ extension Observation {
     case .runStarted, .runAlive, .runEnded, .ownerAsked, .ownerAnswered: true
     case .sessionSeen, .sessionRemoved, .promptSent, .responseFinished, .resultViewed, .viewChanged, .viewAlive,
       .viewClosed, .spoolOpened, .spoolDropped, .spoolClosed, .inputMinute, .screenLocked, .screenUnlocked,
-      .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded:
+      .systemSlept, .systemWoke, .timezoneChanged, .pinStarted, .pinEnded, .windowFront:
       false
     }
   }

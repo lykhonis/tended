@@ -25,8 +25,8 @@ public actor ConfigService {
 
   /// What the service shows now.
   public private(set) var overview = ConfigOverview(
-    state: .current, issues: [], versionInForce: nil, notice: nil, conflict: nil, fileWriteFailed: false,
-    fileDiffersFromAppLayout: false)
+    state: .current, issues: [], versionInForce: nil, capture: .defaults, notice: nil, conflict: nil,
+    fileWriteFailed: false, fileDiffersFromAppLayout: false)
   /// A stream of its own for each caller: the overview as it is now, and then each time it has changed. A listener that
   /// is slow gets the latest.
   public var updates: AsyncStream<ConfigOverview> {
@@ -200,7 +200,6 @@ public actor ConfigService {
 
   // MARK: Changes made in the app
 
-  /// Throws the error of the store when nothing was stored.
   public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
     if let appliesFrom, !ZoneHistory.isDay(appliesFrom) { return .noSuchDay }
     let found = try situation()
@@ -208,16 +207,16 @@ public actor ConfigService {
     let current = found.history.current
     let issues = Config.validate(document, current: current)
     guard issues.isEmpty else { return .invalid(issues) }
-    // What is stored is what the text says, so that text and values can never differ.
     let text = ConfigText(of: document)
     switch text.read(current: current) {
     case .issues(let issues):
       // The lines are those of a text that nobody has seen.
       return .invalid(
         issues.map { ConfigIssue(code: $0.code, path: $0.path, mark: nil, detail: $0.detail) })
-    case .document(let document):
+    case .document(let written):
+      guard written == document else { return .textWouldLoseValues }
       try keepHashOfFile(found)
-      let version = try append(text, document, .app, appliesFrom: appliesFrom)
+      let version = try append(text, written, .app, appliesFrom: appliesFrom)
       finish(found)
       return .accepted(version: version)
     }
@@ -448,8 +447,8 @@ public actor ConfigService {
     }
     show(
       ConfigOverview(
-        state: state, issues: issues, versionInForce: inForce?.version, notice: notice, conflict: conflict,
-        fileWriteFailed: fileWriteFailed,
+        state: state, issues: issues, versionInForce: inForce?.version, capture: inForce?.document.capture ?? .defaults,
+        notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
         fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
         lookProblem: lookProblem))
     write(
@@ -466,7 +465,8 @@ public actor ConfigService {
     show(
       ConfigOverview(
         state: overview.state, issues: overview.issues,
-        versionInForce: afterStoring ? nil : overview.versionInForce, notice: afterStoring ? nil : overview.notice,
+        versionInForce: afterStoring ? nil : overview.versionInForce,
+        capture: afterStoring ? .defaults : overview.capture, notice: afterStoring ? nil : overview.notice,
         conflict: overview.conflict, fileWriteFailed: overview.fileWriteFailed,
         fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem))
   }
