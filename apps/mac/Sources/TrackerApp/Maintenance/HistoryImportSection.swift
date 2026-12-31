@@ -3,9 +3,10 @@ import SwiftUI
 struct HistoryImportSection: View {
   let model: HistoryImportModel
   var isShown = true
+  var withoutMotion = false
   let scroll: ScrollViewProxy
   @Namespace private var failureRow
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
 
   var body: some View {
     Section {
@@ -40,6 +41,8 @@ struct HistoryImportSection: View {
       if let days = model.days { ImportDaysView(model: model, days: days) }
     }
   }
+
+  private var reduceMotion: Bool { withoutMotion || systemReducesMotion }
 
   private func showFailure() {
     Task {
