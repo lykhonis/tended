@@ -54,7 +54,7 @@ struct PopoverBody: View {
     }
     .padding(Look.Popover.padding)
     .frame(width: Look.Popover.width)
-    .background { StateWash(indicator: overview.indicator) }
+    .background { StateWash(indicator: overview.indicator, radius: Look.Popover.wash) }
   }
 }
 
@@ -92,21 +92,5 @@ struct OverviewView: View {
       }
     }
     .animation(Look.change(reduceMotion: reduceMotion), value: overview)
-  }
-}
-
-/// The colour of the state, coming in from the corner of the headline.
-private struct StateWash: View {
-  let indicator: RecordingIndicator
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-  var body: some View {
-    if !reduceTransparency {
-      Palette.wash(indicator.color, radius: Look.Popover.wash)
-        .opacity(indicator == .checking ? 0 : 1)
-        .animation(Look.change(reduceMotion: reduceMotion), value: indicator)
-        .accessibilityHidden(true)
-    }
   }
 }

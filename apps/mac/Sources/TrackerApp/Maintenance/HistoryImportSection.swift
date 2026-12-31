@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HistoryImportSection: View {
   let model: HistoryImportModel
-  var isShown = true
   var withoutMotion = false
   let scroll: ScrollViewProxy
   @Namespace private var failureRow
@@ -36,7 +35,6 @@ struct HistoryImportSection: View {
       if let problem = model.problem { BannerView(banner: Banner(explanation: problem, isError: true)) }
     }
     .onChange(of: model.failure) { if model.failure != nil, model.wasFollowed { showFailure() } }
-    .task(id: isShown) { if isShown { await model.follow() } }
     .sheet(isPresented: Binding(get: { model.days != nil }, set: { if !$0 { model.cancelDays() } })) {
       if let days = model.days { ImportDaysView(model: model, days: days) }
     }

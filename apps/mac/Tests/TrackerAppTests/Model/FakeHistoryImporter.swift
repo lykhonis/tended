@@ -29,6 +29,9 @@ final class FakeHistoryImporter: HistoryImporting {
   let startResult = SharedValue(true)
   private let shown = Mutex(Shown())
   private let made = Mutex<[Call]>([])
+  private let streams = Mutex(0)
+
+  var streamsGiven: Int { streams.withLock { $0 } }
 
   var calls: [Call] { made.withLock { $0 } }
 
@@ -43,7 +46,8 @@ final class FakeHistoryImporter: HistoryImporting {
   }
 
   var updates: AsyncStream<ImportProgress?> {
-    shown.withLock {
+    streams.withLock { $0 += 1 }
+    return shown.withLock {
       let (updates, listener) = AsyncStream.makeStream(of: ImportProgress?.self, bufferingPolicy: .bufferingNewest(1))
       listener.yield($0.progress)
       $0.listeners.append(listener)

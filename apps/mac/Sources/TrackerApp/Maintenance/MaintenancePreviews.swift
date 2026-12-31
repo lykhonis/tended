@@ -69,13 +69,14 @@
     var body: some View {
       ScrollViewReader { scroll in
         Form {
-          HealthView(model: health, skill: skill.state, look: {}, remove: skill.remove)
+          HealthView(model: health, skill: skill.state, remove: skill.remove)
           SkillSection(model: skill)
           HistoryImportSection(model: history, scroll: scroll)
         }
         .formStyle(.grouped)
       }
       .frame(width: Look.Settings.width, height: Look.Settings.height)
+      .task { await history.follow() }
       .task {
         await health.check()
         await history.look()

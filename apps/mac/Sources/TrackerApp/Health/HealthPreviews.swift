@@ -134,7 +134,7 @@
     var prepare: (HealthModel) async -> Void = { _ in }
 
     var body: some View {
-      Form { HealthView(model: model, look: {}, remove: { await model.remove(skill: nil) }) }
+      Form { HealthView(model: model, remove: { await model.remove(skill: nil) }) }
         .formStyle(.grouped)
         .frame(width: Look.Settings.width, height: Look.Settings.height)
         .task {

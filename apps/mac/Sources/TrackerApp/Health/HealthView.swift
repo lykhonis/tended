@@ -4,10 +4,7 @@ import TrackerSetup
 struct HealthView: View {
   let model: HealthModel
   var skill: SkillState?
-  // A task of the view would end when the window closes.
-  let look: () -> Void
   let remove: () async -> Void
-  @Environment(\.appearsActive) private var appearsActive
 
   var body: some View {
     Section {
@@ -30,9 +27,6 @@ struct HealthView: View {
       ForEach(model.banners) { BannerView(banner: $0, dismiss: model.dismissNotice) }
       if !isHealthy, canRemove { RemovalButton(model: model, remove: remove) }
     }
-    .onAppear { look() }
-    // The owner may come back from solving it elsewhere.
-    .onChange(of: appearsActive) { if appearsActive { look() } }
     .sheet(isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.cancelInstall() } })) {
       if let confirmation = model.confirmation { InstallPlanView(model: model, confirmation: confirmation) }
     }
