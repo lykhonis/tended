@@ -15,17 +15,21 @@ public struct CorrectionStore: CorrectionStoring {
 
   public func add(_ correction: Correction) throws {
     try queue.write { db in
-      try db.execute(
-        sql: """
-          INSERT INTO correction
-            (id, kind, session_id, start_at, end_at, client_id, project_id, created_at, reverted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          """,
-        arguments: [
-          correction.id, correction.kind.rawValue, correction.sessionID, correction.startAt, correction.endAt,
-          correction.clientID, correction.projectID, correction.createdAt, correction.revertedAt,
-        ])
+      try Self.insert(correction, in: db)
     }
+  }
+
+  private static func insert(_ correction: Correction, in db: Database) throws {
+    try db.execute(
+      sql: """
+        INSERT INTO correction
+          (id, kind, session_id, start_at, end_at, client_id, project_id, created_at, reverted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+      arguments: [
+        correction.id, correction.kind.rawValue, correction.sessionID, correction.startAt, correction.endAt,
+        correction.clientID, correction.projectID, correction.createdAt, correction.revertedAt,
+      ])
   }
 
   public func revert(correctionID: String, at: Int64) throws {
