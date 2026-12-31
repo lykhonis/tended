@@ -21,8 +21,8 @@ import Testing
   }
 
   @Test func rowsAndDryAreRead() throws {
-    let arguments = try #require(ProofArguments(Self.signed + ["--rows", "1,11", "--dry"]))
-    #expect(arguments.rows == [.permissionSurvives, .monitor])
+    let arguments = try #require(ProofArguments(Self.signed + ["--rows", "1,12", "--dry"]))
+    #expect(arguments.rows == [.permissionSurvives, .libraryInjection])
     #expect(arguments.isDry)
   }
 
@@ -37,8 +37,8 @@ import Testing
   }
 
   @Test(arguments: [
-    ["--rows"], ["--rows", ""], ["--rows", "0"], ["--rows", "12"], ["--rows", "1,"], ["--rows", "one"],
-    ["--dry", "--dry"], ["--build", "b2"], ["--results", "/other.md"], ["--minutes", "5"], ["extra"],
+    ["--rows"], ["--rows", ""], ["--rows", "0"], ["--rows", "13"], ["--rows", "1,"], ["--rows", "one"],
+    ["--dry", "--dry"], ["--build", "b2"], ["--results", "/other.md"], ["extra"], ["--probe"],
     ["--signed-by", "Sample Signing"], ["--certificate", hash],
   ])
   func whatIsNotKnownIsRefused(more: [String]) {

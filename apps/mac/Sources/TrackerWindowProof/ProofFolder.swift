@@ -5,35 +5,27 @@ struct FirstTrust: Codable {
   let build: String
   let identifier: String
   let certificateHash: String
+  let isHardened: Bool?
 }
 
 struct ProofFolder {
-  private let folder: URL
+  let path: String
 
-  init(path: String) {
-    folder = URL(filePath: path, directoryHint: .isDirectory)
-  }
-
-  private var trustFile: URL { folder.appending(path: "trust.json") }
+  private var trustFile: String { "\(path)/trust.json" }
 
   func firstTrust() throws -> FirstTrust? {
-    guard FileManager.default.fileExists(atPath: trustFile.path(percentEncoded: false)) else { return nil }
-    return try JSONDecoder().decode(FirstTrust.self, from: Data(contentsOf: trustFile))
+    guard FileManager.default.fileExists(atPath: trustFile) else { return nil }
+    return try JSONDecoder().decode(FirstTrust.self, from: Data(contentsOf: URL(filePath: trustFile)))
   }
 
   func remember(_ trust: FirstTrust) throws {
-    try Self.write(JSONEncoder().encode(trust), to: trustFile)
+    try PrivateFile.write(JSONEncoder().encode(trust), to: trustFile)
   }
 
   func record(_ readings: [GuardedReading], row: ProofRow, app: String) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     let lines = try readings.map { try encoder.encode($0.timed) + Data("\n".utf8) }
-    try Self.write(Data(lines.joined()), to: folder.appending(path: "recordings/\(row.rawValue)-\(app).jsonl"))
-  }
-
-  static func write(_ data: Data, to file: URL) throws {
-    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try data.write(to: file, options: .atomic)
+    try PrivateFile.write(Data(lines.joined()), to: "\(path)/recordings/\(row.rawValue)-\(app).jsonl")
   }
 }

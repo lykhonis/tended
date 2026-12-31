@@ -1,5 +1,6 @@
 struct ResultsTable {
   let bundle: SignedBundle
+  let signature: CodeSignature
   let results: [RowResult]
 
   var text: String {
@@ -12,6 +13,7 @@ struct ResultsTable {
 
       Build: \(bundle.build)
       Signed: \(bundle.certificate?.name ?? "ad hoc")
+      Hardened runtime: \(signature.isHardened ? "yes" : "no")
       Rows: \(results.count)
 
       | # | Assumption | Result | Seen |

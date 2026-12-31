@@ -16,7 +16,7 @@ import TrackerTestSupport
   }
 
   private func run(
-    _ bundle: SignedBundle = first, rows: Set<ProofRow> = Set(ProofRow.allCases), isDry: Bool = false,
+    _ bundle: SignedBundle = first, rows: Set<ProofRow> = [.permissionSurvives], isDry: Bool = false,
     in system: FakeSystem
   ) async throws {
     let arguments = ProofArguments(
@@ -35,14 +35,44 @@ import TrackerTestSupport
   }
 
   @Test(arguments: [first, SignedBundle(build: "b1", identifier: "dev.example.proof", certificate: nil)])
-  func aDryRunListsElevenSkippedRowsAndAsksNothing(bundle: SignedBundle) async throws {
+  func aDryRunListsTwelveSkippedRowsAndAsksNothing(bundle: SignedBundle) async throws {
     let system = FakeSystem(allowedAfter: 0)
     try await run(bundle, isDry: true, in: system)
-    #expect(try rows().map { $0[0] } == (1...11).map(String.init))
+    #expect(try rows().map { $0[0] } == (1...12).map(String.init))
     #expect(try rows().allSatisfy { $0[2] == "skipped" })
     #expect(system.prompts.isEmpty)
     #expect(system.pauses == 0)
+    #expect(system.probes.isEmpty)
     #expect(try folder.entries() == ["results.md"])
+  }
+
+  @Test(
+    arguments: [
+      (.hardened, "Hardened runtime: yes"), (.notHardened, "Hardened runtime: no"),
+      (.unreadable(-67062), "Hardened runtime: no"),
+    ] as [(CodeSignature, String)])
+  func theHardenedRuntimeStandsAboveTheTable(signature: CodeSignature, line: String) async throws {
+    try await run(isDry: true, in: FakeSystem(allowedAfter: nil, signature: signature))
+    let lines = try folder.text("results.md").components(separatedBy: "\n")
+    #expect(try #require(lines.firstIndex(of: line)) < #require(lines.firstIndex { $0.hasPrefix("|") }))
+  }
+
+  @Test(arguments: [CodeSignature.hardened, .notHardened])
+  func aTrustFileThatDoesNotSayHowItWasSignedStartsAnew(signature: CodeSignature) async throws {
+    try folder.write(#"{"build":"b0","identifier":"dev.example.proof","certificateHash":"AA11"}"#, to: "trust.json")
+    try await run(in: FakeSystem(allowedAfter: 0, signature: signature))
+    #expect(try firstRow().result == "skipped")
+    #expect(try firstRow().seen.contains("Started anew, because the hardened runtime changed"))
+    try await run(Self.second, in: FakeSystem(allowedAfter: 0, signature: signature))
+    #expect(try firstRow().result == "passed")
+  }
+
+  @Test(arguments: [(CodeSignature.hardened, CodeSignature.notHardened), (.notHardened, .hardened)])
+  func anotherHardenedRuntimeStartsAnew(before: CodeSignature, after: CodeSignature) async throws {
+    try await run(in: FakeSystem(allowedAfter: 0, signature: before))
+    try await run(Self.second, in: FakeSystem(allowedAfter: 0, signature: after))
+    #expect(try firstRow().result == "skipped")
+    #expect(try firstRow().seen.contains("the hardened runtime changed"))
   }
 
   @Test func theBuildTheSignatureAndTheNumberOfRowsStandAboveTheTable() async throws {
@@ -50,7 +80,7 @@ import TrackerTestSupport
     let lines = try folder.text("results.md").split(separator: "\n")
     #expect(lines.contains("Build: b1"))
     #expect(lines.contains("Signed: Sample Signing"))
-    #expect(lines.contains("Rows: 11"))
+    #expect(lines.contains("Rows: 12"))
   }
 
   @Test func aRowThatIsNotChosenIsNotRun() async throws {
@@ -112,16 +142,22 @@ import TrackerTestSupport
 
   @Test(
     arguments: [
-      SignedBundle(build: "b2", identifier: "dev.example.other", certificate: certificate),
-      SignedBundle(
-        build: "b2", identifier: "dev.example.proof", certificate: Certificate(name: "Sample Signing", hash: "BB22")),
+      (SignedBundle(build: "b2", identifier: "dev.example.other", certificate: certificate), "identifier"),
+      (
+        SignedBundle(
+          build: "b2", identifier: "dev.example.proof", certificate: Certificate(name: "Sample Signing", hash: "BB22")),
+        "certificate"
+      ),
     ], [0, 2, nil] as [Int?])
-  func anotherIdentifierOrCertificateStartsAnew(other: SignedBundle, allowedAfter: Int?) async throws {
+  func anotherIdentifierOrCertificateStartsAnew(
+    given: (other: SignedBundle, changed: String), allowedAfter: Int?
+  ) async throws {
+    let (other, changed) = given
     try await run(in: FakeSystem(allowedAfter: 0))
     let system = FakeSystem(allowedAfter: allowedAfter)
     try await run(other, in: system)
     #expect(try firstRow().result == "skipped")
-    #expect(try firstRow().seen.contains("identifier or the certificate"))
+    #expect(try firstRow().seen.contains("Started anew, because the \(changed) changed"))
     #expect(try firstRow().seen.contains("Run again"))
     #expect(system.prompts.contains(true) == (allowedAfter != 0))
 
@@ -141,7 +177,7 @@ import TrackerTestSupport
   @Test func aTrustFileThatCannotBeReadFailsAndStays() async throws {
     try folder.write("no JSON", to: "trust.json")
     try await run(in: FakeSystem(allowedAfter: 0))
-    #expect(try firstRow().result == "failed")
+    #expect(try firstRow() == ("failed", "The row stopped (NSCocoaErrorDomain 4864)"))
     #expect(try folder.text("trust.json") == "no JSON")
   }
 
