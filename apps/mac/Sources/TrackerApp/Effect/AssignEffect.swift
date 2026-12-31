@@ -102,7 +102,7 @@ final class AssignEffect {
     }
   }
 
-  private var isWriting: Bool {
+  var isWriting: Bool {
     switch state {
     case .storing, .reverting: true
     case .idle, .loading, .ready, .assigned, .refused: false

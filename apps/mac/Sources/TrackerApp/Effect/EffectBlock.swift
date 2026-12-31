@@ -48,7 +48,7 @@ extension EffectBlock.Action {
 }
 
 extension AssignEffect.State {
-  fileprivate var asked: AssignEffect.Asked? {
+  var asked: AssignEffect.Asked? {
     switch self {
     case .idle: nil
     case .loading(let asked), .ready(let asked, _), .storing(let asked, _), .assigned(let asked), .reverting(let asked),
@@ -133,7 +133,7 @@ extension EffectRow {
     let hours = { HoursText.words($0 ?? 0, locale: locale) }
     self.init(
       id: ID(day: difference.day, clientID: difference.clientID, projectID: difference.projectID),
-      name: [line.client, line.project].compactMap(\.self).joined(separator: ", "),
+      name: ClientWords.name(client: line.client, project: line.project),
       day: DayText.words(difference.day, locale: locale) ?? difference.day,
       hours: EffectFigure.both(
         own: (hours(difference.before?.attentionHours), hours(difference.after?.attentionHours)),
