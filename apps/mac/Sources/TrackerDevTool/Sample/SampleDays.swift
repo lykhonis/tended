@@ -19,6 +19,7 @@ struct SampleDays {
   let appRuns: [AppRun]
   let observations: [Observation]
   let corrections: [Correction]
+  let hasClients: Bool
 
   /// The local days, the earliest first.
   static func days(endingAt now: Int64, timeZone: String) -> [LocalDay] {
@@ -29,7 +30,7 @@ struct SampleDays {
     }
   }
 
-  init(now: Int64, timeZone: String) {
+  init(now: Int64, timeZone: String, withoutClients: Bool = false) {
     let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: timeZone)])
     let starts = Self.days(endingAt: now, timeZone: timeZone).compactMap { zones.range(of: $0).first?.start }
     var recorder = SampleRecorder()
@@ -43,9 +44,12 @@ struct SampleDays {
       corrections += day == Self.correctedDay ? work.corrections : []
     }
     appRuns.append(Self.recordToday(until: now, timeZone: timeZone, in: &recorder))
+    let pinKinds: Set<ObservationKind> = [.pinStarted, .pinEnded]
+    hasClients = !withoutClients
     self.appRuns = appRuns
-    self.corrections = corrections
-    observations = recorder.observations
+    self.corrections = hasClients ? corrections : []
+    observations =
+      hasClients ? recorder.observations : recorder.observations.filter { !pinKinds.contains($0.data.kind) }
   }
 
   private struct WorkDay {

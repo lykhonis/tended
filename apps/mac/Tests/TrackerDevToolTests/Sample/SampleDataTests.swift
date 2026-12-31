@@ -134,4 +134,32 @@ import TrackerTestSupport
     #expect(result.exitCode == 1 && starts.isEmpty && !result.errorOutput.isEmpty)
     #expect(!FileManager.default.fileExists(atPath: bench.configuration))
   }
+
+  @Test func withoutClientsStoresNoClientAndStartsTheCommandAsItIs() throws {
+    let (result, starts) = bench.run(["--without-clients", "--then", "open-app", "--then", "debug"])
+    #expect(result.exitCode == 0)
+    #expect(starts == [.init(command: ["open-app", "--then", "debug"], environment: bench.environment)])
+    let stored = try bench.stored()
+    #expect(stored.input.appRuns.count == 6 && stored.input.corrections.isEmpty)
+    #expect(!stored.observations.contains { $0.data.kind == .pinStarted || $0.data.kind == .pinEnded })
+    let versions = ConfigStore(database: try TrackerDatabase(path: bench.database))
+    #expect(try versions.configHistory().inForce == nil)
+    #expect(!FileManager.default.fileExists(atPath: bench.configuration))
+  }
+
+  @Test func theOptionAfterThenBelongsToTheStartedCommand() throws {
+    let (result, starts) = bench.run(["--then", "open-app", "--without-clients"])
+    #expect(result.exitCode == 0)
+    #expect(starts == [.init(command: ["open-app", "--without-clients"], environment: bench.environment)])
+    #expect(try bench.stored().input.corrections.count == 2)
+    let versions = ConfigStore(database: try TrackerDatabase(path: bench.database))
+    #expect(try versions.configHistory().inForce != nil)
+  }
+
+  @Test(arguments: [["--without-clients"], ["--without-clients", "--then"]])
+  func theOptionWithoutACommandToStartIsWrongUsage(arguments: [String]) throws {
+    let (result, starts) = bench.run(arguments)
+    #expect(result.exitCode == 64 && starts.isEmpty)
+    #expect(try bench.sandbox.entries().isEmpty)
+  }
 }
