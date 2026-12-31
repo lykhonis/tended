@@ -5,13 +5,14 @@ struct PopoverView: View {
   let model: AppModel
   let quit: () -> Void
   @Environment(\.openSettings) private var openSettings
+  @Environment(\.openWindow) private var openWindow
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     PopoverBody(
       overview: model.overview, sessions: model.sessions, importLine: model.importLine,
-      configNotice: model.configNotice, solve: solve, showRecording: { show(.recording) }, settings: { show(nil) },
-      quit: quit
+      configNotice: model.configNotice, solve: solve, showRecording: { show(.recording) }, openTimeline: showTimeline,
+      settings: { show(nil) }, quit: quit
     )
     // A task of the view would end when the popover closes.
     .whileSeen(
@@ -24,16 +25,30 @@ struct PopoverView: View {
     show(.recording) { await model.solve(action) }
   }
 
-  /// `nil` leaves the pane that was open last. The window opens as part of the click,
-  /// because macOS lets an app come to the front only for something the user does.
+  private func showTimeline() {
+    open {
+      openWindow(id: MainWindow.id)
+    } then: {
+      await MainWindow.bringForward()
+    }
+  }
+
+  /// `nil` leaves the pane that was open last.
   private func show(_ pane: SettingsPane?, then next: @escaping () async -> Void = {}) {
     if let pane { model.settings.pane = pane }
-    dismiss()
-    openSettings()
-    Task {
+    open {
+      openSettings()
+    } then: {
       await SettingsWindow.bringForward(remembersPlace: model.build.mayWritePreferences)
       await next()
     }
+  }
+
+  // Opened as part of the click, because macOS lets an app come to the front only for something the user does.
+  private func open(_ window: () -> Void, then bringForward: @escaping () async -> Void) {
+    dismiss()
+    window()
+    Task { await bringForward() }
   }
 }
 
@@ -44,6 +59,7 @@ struct PopoverBody: View {
   let configNotice: NoticeModel?
   let solve: (Overview.Action) -> Void
   let showRecording: () -> Void
+  let openTimeline: () -> Void
   let settings: () -> Void
   let quit: () -> Void
 
@@ -62,7 +78,7 @@ struct PopoverBody: View {
         if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
       }
       Divider()
-      PopoverFooter(settings: settings, quit: quit)
+      PopoverFooter(openTimeline: openTimeline, settings: settings, quit: quit)
     }
     .stillAfterAMove(of: configNotice?.shown)
     .padding(Look.Popover.padding)

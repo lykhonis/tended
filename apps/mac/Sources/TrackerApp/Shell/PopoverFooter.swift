@@ -1,11 +1,14 @@
 import SwiftUI
 
 struct PopoverFooter: View {
+  let openTimeline: () -> Void
   let settings: () -> Void
   let quit: () -> Void
 
   var body: some View {
-    HStack {
+    HStack(spacing: Look.Popover.spacing) {
+      Button(MainWindow.title, action: openTimeline)
+        .keyboardShortcut("0")
       Button("Settings…", action: settings)
         .keyboardShortcut(",")
       Spacer()
