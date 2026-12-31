@@ -2,6 +2,11 @@ public enum ConfigActionKind: String, Sendable, Equatable, Codable {
   case applyFrom, undo
 }
 
+public enum ConfigUndoOutcome: Sendable, Equatable {
+  case stored
+  case blocked([String])
+}
+
 /// Keeps every accepted configuration and the owner's actions on it.
 public protocol ConfigStoring: Sendable {
   /// Stores, in one transaction, the version, its `apply_from` action when `applyFrom` is given, and `fileSHA256` as
@@ -12,8 +17,11 @@ public protocol ConfigStoring: Sendable {
     applyFrom: LocalDay?, fileSHA256: String?
   ) throws -> Int
 
-  /// A later "Apply from…", with its day, or an undo.
-  func appendConfigAction(version: Int, kind: ConfigActionKind, day: LocalDay?, at: Int64) throws
+  func appendConfigApplyFrom(version: Int, day: LocalDay, at: Int64) throws
+
+  func appendConfigUndo(
+    versions: [Int], at: Int64, unlessBlocked blockers: @Sendable (ConfigReferences) -> [String]
+  ) throws -> ConfigUndoOutcome
 
   func configHistory() throws -> ConfigHistory
 
@@ -25,7 +33,4 @@ public protocol ConfigStoring: Sendable {
 
   /// Replaces the kept hash. Called only with another value than the stored one.
   func setConfigFileHash(_ sha256: String) throws
-
-  /// The identifiers named by corrections, reverted or not, pins and saved reports.
-  func configReferences() throws -> ConfigReferences
 }

@@ -39,11 +39,29 @@ import TrackerCore
   }
 
   @Test func onlyWhatTheUndoTakesAwayBlocks() {
-    #expect(blockers(1, clientIDs: ["client-a"]).isEmpty)
+    #expect(blockers(1, clientIDs: ["client-a"]) == ["client-a"])
     #expect(blockers(9, clientIDs: ["client-a", "client-b"]).isEmpty)
     let undone = history(isUndone: true)
     let references = ConfigReferences(clientIDs: ["client-a", "client-b"], projectIDs: [:])
     #expect(Config.undoBlockers(history: undone, version: 2, references: references).isEmpty)
     #expect(Config.undoBlockers(history: undone, version: 1, references: references) == ["client-a"])
+  }
+
+  private func historyWithComments(undone: Set<Int> = []) -> ConfigHistory {
+    let one = document([client("client-a")])
+    let two = document([client("client-a"), client("client-b")])
+    return ConfigHistory(versions: [
+      version(4, one, from: "2026-01-04", undone: undone.contains(4)),
+      version(5, two, from: "2026-01-05", undone: undone.contains(5)),
+      version(6, two, from: "2026-01-06", undone: undone.contains(6)),
+      version(7, two, from: "2026-01-07", undone: undone.contains(7)),
+    ])
+  }
+
+  @Test func aClientOfTheChangeBlocksBelowEditsOfComments() {
+    let references = ConfigReferences(clientIDs: ["client-a", "client-b"], projectIDs: [:])
+    let history = historyWithComments(undone: [7])
+    #expect(Config.undoBlockers(history: history, version: 5, references: references) == ["client-b"])
+    #expect(Config.undoBlockers(history: history, version: 6, references: references).isEmpty)
   }
 }

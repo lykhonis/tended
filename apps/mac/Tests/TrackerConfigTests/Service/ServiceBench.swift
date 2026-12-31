@@ -50,8 +50,9 @@ struct ServiceBench: Sendable {
         source: text, document: document, origin: .file, acceptedAt: 0, acceptedDay: "2026-05-01", applyFrom: nil,
         fileSHA256: nil)
     }
-    for version in (versions.count - undone..<versions.count).reversed() {
-      try connection.appendConfigAction(version: version + 1, kind: .undo, day: nil, at: 0)
+    if undone > 0 {
+      let last = Array((versions.count - undone + 1)...versions.count)
+      _ = try connection.appendConfigUndo(versions: last, at: 0, unlessBlocked: { _ in [] })
     }
     if let kept { try connection.setConfigFileHash(sha(kept)) }
     disk.save(file)

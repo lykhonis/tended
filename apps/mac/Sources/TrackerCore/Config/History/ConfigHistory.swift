@@ -87,13 +87,13 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     return undoing(from: latest)
   }
 
-  /// The history after an undo of that version alone.
-  func undoing(version: Int) -> ConfigHistory {
-    replacing { $0.version == version ? $0.with(undone: true) : $0 }
+  public func versionsToUndo(from version: Int) -> [Int] {
+    versions.filter { $0.version >= version && !$0.undone }.map(\.version)
   }
 
   func undoing(from version: Int) -> ConfigHistory {
-    replacing { $0.version >= version ? $0.with(undone: true) : $0 }
+    let undone = Set(versionsToUndo(from: version))
+    return replacing { undone.contains($0.version) ? $0.with(undone: true) : $0 }
   }
 
   private func replacing(_ change: (ConfigVersion) -> ConfigVersion) -> ConfigHistory {

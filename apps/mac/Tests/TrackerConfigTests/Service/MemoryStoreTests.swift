@@ -34,22 +34,21 @@ import TrackerStore
       try append(to: store)
       let history = try store.configHistory()
       #expect(throws: (any Error).self) {
-        try store.appendConfigAction(version: 1, kind: .applyFrom, day: text, at: 1)
+        try store.appendConfigApplyFrom(version: 1, day: text, at: 1)
       }
       #expect(try store.configHistory() == history)
     }
   }
 
-  @Test(
-    arguments: Kind.allCases,
-    [(1, .applyFrom, nil), (1, .undo, today), (0, .undo, nil), (2, .undo, nil), (2, .applyFrom, today)]
-      as [(Int, ConfigActionKind, LocalDay?)])
-  func anActionThatSaysNothingClearIsRefused(kind: Kind, action: (Int, ConfigActionKind, LocalDay?)) throws {
+  @Test(arguments: Kind.allCases, [0, 2]) func aVersionThatIsNotThereIsNeitherMovedNorUndone(
+    kind: Kind, version: Int
+  ) throws {
     try withStore(kind) { store in
       try append(to: store)
       let history = try store.configHistory()
+      #expect(throws: (any Error).self) { try store.appendConfigApplyFrom(version: version, day: today, at: 1) }
       #expect(throws: (any Error).self) {
-        try store.appendConfigAction(version: action.0, kind: action.1, day: action.2, at: 1)
+        try store.appendConfigUndo(versions: [version], at: 1, unlessBlocked: { _ in [] })
       }
       #expect(try store.configHistory() == history)
     }

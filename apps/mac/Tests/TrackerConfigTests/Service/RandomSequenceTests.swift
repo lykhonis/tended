@@ -89,13 +89,16 @@ import TrackerTestSupport
           #expect(journal.submitted == submitted)
         }
       case 2, 3:
-        let version = journal.latest
-        let result = try? await service.undo(version: version ?? 1)
-        if result == .undone {
-          #expect(journal.latest != version)
+        let latest = journal.latest
+        let taken = isLucky(2) ? latest : journal.latestChange
+        let below = journal.latest(below: taken ?? 1)
+        let undo = await service.undo(taken ?? 1) { journal.latest }
+        if undo.result == .undone {
+          #expect(undo.latest == below, "after \(steps) \(journal.log)")
         } else if power.isOn {
-          #expect(journal.latest == version)
+          #expect(undo.latest == latest, "after \(steps) \(journal.log)")
         }
+        #expect(taken == nil || undo.result != .notLatest, "after \(steps) \(journal.log)")
       case 4, 5:
         let text = edit()
         steps.append("save \(text)")
@@ -249,6 +252,13 @@ import TrackerTestSupport
 extension ConfigService {
   /// Between two steps of the service, so that the order of what happens is certain.
   fileprivate func run(_ work: @Sendable () -> Void) { work() }
+
+  fileprivate func undo(
+    _ version: Int, _ latest: @Sendable () -> Int?
+  ) async -> (result: UndoResult?, latest: Int?) {
+    let result = try? await undo(version: version)
+    return (result, latest())
+  }
 
   /// Nothing comes between the move and what is read before and after it.
   fileprivate func move(

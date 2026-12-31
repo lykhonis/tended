@@ -14,7 +14,6 @@ public enum SubmitResult: Sendable, Equatable {
 
 public enum UndoResult: Sendable, Equatable {
   case undone
-  /// The version is not the one in force.
   case notLatest
   /// The identifiers that would go and that a correction, a pin or a saved report names.
   case referenced([String])

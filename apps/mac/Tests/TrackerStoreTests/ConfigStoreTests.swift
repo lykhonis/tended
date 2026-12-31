@@ -104,11 +104,11 @@ import TrackerStore
     try append(2, applyFrom: "2025-12-02")
     try append(3)
     try append(4)
-    try store.appendConfigAction(version: 2, kind: .applyFrom, day: "2025-11-02", at: 9000)
+    try store.appendConfigApplyFrom(version: 2, day: "2025-11-02", at: 9000)
     // Stored last, although the clock says it came before.
-    try store.appendConfigAction(version: 2, kind: .applyFrom, day: "2026-02-02", at: 8000)
-    try store.appendConfigAction(version: 3, kind: .undo, day: nil, at: 9500)
-    try store.appendConfigAction(version: 3, kind: .applyFrom, day: "2025-10-03", at: 9600)
+    try store.appendConfigApplyFrom(version: 2, day: "2026-02-02", at: 8000)
+    _ = try store.appendConfigUndo(versions: [3], at: 9500, unlessBlocked: { _ in [] })
+    try store.appendConfigApplyFrom(version: 3, day: "2025-10-03", at: 9600)
 
     let days = ["2026-01-01", "2026-02-02", "2025-10-03", "2026-01-04"]
     let expected = (1...4).map { number in
@@ -119,15 +119,9 @@ import TrackerStore
     #expect(try store.configHistory() == ConfigHistory(versions: expected))
   }
 
-  @Test(
-    arguments: [
-      (1, ConfigActionKind.applyFrom, nil), (1, .undo, "2026-01-01"), (2, .undo, nil), (2, .applyFrom, "2026-01-01"),
-    ] as [(Int, ConfigActionKind, LocalDay?)])
-  func anActionThatSaysNothingClearIsRefused(version: Int, kind: ConfigActionKind, day: LocalDay?) throws {
+  @Test func theStartDayOfAVersionThatIsNotThereIsRefused() throws {
     try append(1)
-    #expect(throws: (any Error).self) {
-      try store.appendConfigAction(version: version, kind: kind, day: day, at: 9000)
-    }
+    #expect(throws: (any Error).self) { try store.appendConfigApplyFrom(version: 2, day: "2026-01-01", at: 9000) }
     #expect(try plain.dump("config_action").isEmpty)
   }
 
@@ -144,7 +138,7 @@ import TrackerStore
     }
     #expect(throws: NoSuchDay(text: text)) { try append(2, applyFrom: text) }
     #expect(throws: NoSuchDay(text: text)) {
-      try store.appendConfigAction(version: 1, kind: .applyFrom, day: text, at: 1)
+      try store.appendConfigApplyFrom(version: 1, day: text, at: 1)
     }
     #expect(try plain.dump("config_version") == versions)
     #expect(try plain.dump("config_action").isEmpty)
@@ -174,8 +168,16 @@ import TrackerStore
 
   // MARK: References
 
+  private func expectReferences(_ expected: ConfigReferences) throws {
+    let outcome = try store.appendConfigUndo(versions: [], at: 1) { references in
+      #expect(references == expected)
+      return ["read"]
+    }
+    #expect(outcome == .blocked(["read"]))
+  }
+
   @Test func anEmptyStoreNamesNothing() throws {
-    #expect(try store.configReferences() == ConfigReferences(clientIDs: [], projectIDs: [:]))
+    try expectReferences(ConfigReferences(clientIDs: [], projectIDs: [:]))
   }
 
   @Test func correctionsPinsAndSavedReportsNameTheirClientsAndProjects() throws {
@@ -204,12 +206,11 @@ import TrackerStore
       ReportSnapshot(
         id: "report-2", clientID: "without-lines", startDay: "2026-01-01", endDay: "2026-01-31", lines: [],
         createdAt: 1))
-    #expect(
-      try store.configReferences()
-        == ConfigReferences(
-          clientIDs: ["corrected", "reverted", "pinned", "reported", "without-lines"],
-          projectIDs: [
-            "corrected": ["website"], "reverted": ["app"], "pinned": ["website", "app"], "reported": ["app"],
-          ]))
+    try expectReferences(
+      ConfigReferences(
+        clientIDs: ["corrected", "reverted", "pinned", "reported", "without-lines"],
+        projectIDs: [
+          "corrected": ["website"], "reverted": ["app"], "pinned": ["website", "app"], "reported": ["app"],
+        ]))
   }
 }

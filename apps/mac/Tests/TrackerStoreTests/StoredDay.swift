@@ -35,7 +35,9 @@ struct StoredDay {
       let number = try configStore.appendConfigVersion(
         source: "version: 1\n", document: version.document, origin: version.origin, acceptedAt: version.acceptedAt,
         acceptedDay: "2026-01-01", applyFrom: version.appliesFrom, fileSHA256: nil)
-      if version.undone { try configStore.appendConfigAction(version: number, kind: .undo, day: nil, at: 1) }
+      if version.undone {
+        _ = try configStore.appendConfigUndo(versions: [number], at: 1, unlessBlocked: { _ in [] })
+      }
     }
   }
 
