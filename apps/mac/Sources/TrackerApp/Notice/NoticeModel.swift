@@ -89,10 +89,9 @@ final class NoticeModel {
   }
 
   private func restoreFile() async throws {
-    try await config.restoreFile()
-    let overview = await config.service.overview
-    took(overview)
-    guard overview.fileWriteFailed else { return }
+    let result = try await config.restoreFile()
+    took(await config.service.overview)
+    guard result == .writeFailed else { return }
     show(
       Explanation(text: "The file could not be written. Check that the folder can be written."), on: words?.action)
   }

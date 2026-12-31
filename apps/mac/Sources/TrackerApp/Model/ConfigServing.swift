@@ -10,7 +10,7 @@ public protocol ConfigServing: Sendable {
   func undo(version: Int) async throws -> UndoResult
   func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult
   func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult
-  func restoreFile() async throws
+  func restoreFile() async throws -> RestoreResult
 }
 
 extension ConfigService: ConfigServing {}

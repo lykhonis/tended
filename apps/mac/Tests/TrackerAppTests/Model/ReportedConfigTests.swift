@@ -1,4 +1,5 @@
 import Testing
+import TrackerConfig
 
 @testable import TrackerApp
 
@@ -26,7 +27,10 @@ import Testing
 
   @Test func whatWorksIsNotReported() async throws {
     try await config.look()
-    try await config.restoreFile()
-    #expect(service.calls == [.look, .restoreFile] && reported.value.isEmpty)
+    for result in [RestoreResult.restored, .fileChanged, .writeFailed] {
+      service.set { $0.restoreFile = { result } }
+      #expect(try await config.restoreFile() == result)
+    }
+    #expect(service.calls == [.look, .restoreFile, .restoreFile, .restoreFile] && reported.value.isEmpty)
   }
 }

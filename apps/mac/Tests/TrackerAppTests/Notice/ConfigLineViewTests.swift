@@ -67,7 +67,14 @@ import TrackerCore
     #expect(solved.value == (refusal == nil ? 1 : 0) && !model.isActing)
   }
 
-  private func holdTheRestore() { bench.config.set { $0.restoreFile = { try await Task.sleep(for: .seconds(600)) } } }
+  private func holdTheRestore() {
+    bench.config.set {
+      $0.restoreFile = {
+        try await Task.sleep(for: .seconds(600))
+        return .restored
+      }
+    }
+  }
 
   private func tabToTheRestore(_ model: NoticeModel, _ window: KeyboardWindow, pressing key: Key = .space) async throws
   {

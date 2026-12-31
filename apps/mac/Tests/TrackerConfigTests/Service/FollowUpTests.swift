@@ -212,7 +212,7 @@ import TrackerCore
       #expect(await iterator.next()?.fileDiffersFromAppLayout == true)
       try await service.look()
       _ = try await service.undo(version: 7)
-      try await service.restoreFile()
+      _ = try await service.restoreFile()
       return updates
     }
     // The stream ends with the service, so whatever it still held would come now.

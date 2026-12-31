@@ -111,16 +111,22 @@ public actor ConfigService {
   }
 
   /// In a conflict it only shows it.
-  public func restoreFile() async throws {
-    try await lookAndRetrySideFiles(isRestoring: true, givingUp: invalidFileShown)
+  public func restoreFile() async throws -> RestoreResult {
+    switch try await lookAndRetrySideFiles(isRestoring: true, givingUp: invalidFileShown) {
+    case .written: .restored
+    case .fileChanged: .fileChanged
+    case .failed: .writeFailed
+    }
   }
 
-  private func lookAndRetrySideFiles(isRestoring: Bool, givingUp: ConfigFileContent?) async throws {
+  @discardableResult
+  private func lookAndRetrySideFiles(isRestoring: Bool, givingUp: ConfigFileContent?) async throws -> WriteResult {
     defer { failedSideFiles.forEach(writeSideFile) }
-    try await look(isRestoring: isRestoring, givingUp: givingUp)
+    return try await look(isRestoring: isRestoring, givingUp: givingUp)
   }
 
-  private func look(isRestoring: Bool, givingUp givenUp: ConfigFileContent?) async throws {
+  @discardableResult
+  private func look(isRestoring: Bool, givingUp givenUp: ConfigFileContent?) async throws -> WriteResult {
     var seenBefore: ConfigFileContent?
     var readings = 0
     while true {
@@ -128,17 +134,20 @@ public actor ConfigService {
       readings += 1
       let isGivenUp = found.file == givenUp
       if !isGivenUp, seenBefore != found.file, needsSecondRead(found.fileCase, isRestoring: isRestoring) {
-        guard readings < Self.mostReadings else { return show(found, .fileKeepsChanging) }
+        guard readings < Self.mostReadings else {
+          show(found, .fileKeepsChanging)
+          return .fileChanged
+        }
         seenBefore = found.file
         try await wait(Self.timeToSecondRead)
         continue
       }
       switch found.fileCase {
       case .agrees, .behind:
-        bringFile(found)
+        return bringFile(found)
       case .missing:
         show(found)
-        bringFile(found)
+        return bringFile(found)
       case .edited(let document):
         do {
           try accept(document, from: found)
@@ -147,11 +156,12 @@ public actor ConfigService {
           throw error
         }
       case .refused:
-        if isGivenUp { bringFile(found) } else { show(found) }
+        if isGivenUp { return bringFile(found) }
+        show(found)
       case .conflict:
         show(found)
       }
-      return
+      return .fileChanged
     }
   }
 

@@ -54,7 +54,7 @@ import TrackerCore
     try root.write(brokenText, to: "example/config.yaml")
     try await expect { await service.overview.state == .invalid }
     #expect(file == brokenText)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(file == edit)
     #expect(store.versions.count == 3)
 

@@ -119,7 +119,7 @@ import TrackerCore
     try await service.start()
     await bench.settle(service)
     bench.disk.fail([])
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(record.outcomes(of: .guide) == [.failure, .success])
   }
 

@@ -43,3 +43,11 @@ public enum ConflictResult: Sendable, Equatable {
   case fileInvalid
   case writeFailed
 }
+
+public enum RestoreResult: Sendable, Equatable {
+  /// The file holds the text in force.
+  case restored
+  /// The file holds another text than the one to replace. Nothing was written over it.
+  case fileChanged
+  case writeFailed
+}

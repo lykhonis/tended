@@ -33,7 +33,7 @@ final class FakeConfigService: ConfigServing {
     var undo: @Sendable () async throws -> UndoResult = { .undone }
     var applyFrom: @Sendable () async throws -> ApplyFromResult = { .applied }
     var resolveConflict: @Sendable () async throws -> ConflictResult = { .resolved }
-    var restoreFile: @Sendable () async throws -> Void = {}
+    var restoreFile: @Sendable () async throws -> RestoreResult = { .restored }
   }
 
   private struct Shown {
@@ -73,7 +73,7 @@ final class FakeConfigService: ConfigServing {
 
   func start() async throws { try await answer(.start, \.start)() }
   func look() async throws { try await answer(.look, \.look)() }
-  func restoreFile() async throws { try await answer(.restoreFile, \.restoreFile)() }
+  func restoreFile() async throws -> RestoreResult { try await answer(.restoreFile, \.restoreFile)() }
 
   func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
     try await answer(.submit(document, appliesFrom: appliesFrom), \.submit)()

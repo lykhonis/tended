@@ -16,6 +16,6 @@
     func undo(version: Int) async throws -> UndoResult { .undone }
     func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult { .applied }
     func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult { .resolved }
-    func restoreFile() async throws {}
+    func restoreFile() async throws -> RestoreResult { .restored }
   }
 #endif

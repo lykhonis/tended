@@ -118,10 +118,10 @@ import TrackerCore
     let service = try await started(bench)
     bench.disk.fail([.config])
     _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .writeFailed)
     #expect(await service.overview.fileWriteFailed)
     bench.disk.fail([])
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.text() == Self.second)
     #expect(await service.overview.fileWriteFailed == false)
   }
@@ -181,7 +181,7 @@ import TrackerCore
     let service = bench.service()
     try await service.look()
     bench.disk.beforeReplacing { bench.disk.save(Self.edit) }
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.disk.text() == Self.edit)
     #expect(bench.store.writes.isEmpty)
   }
@@ -203,7 +203,7 @@ import TrackerCore
     bench.store.fail([.keepHash])
     #expect(try await service.undo(version: 2) == .undone)
     bench.disk.save(nil)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.text() == Self.first)
   }
 

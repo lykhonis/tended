@@ -18,6 +18,7 @@ import TrackerConfig
       $0.restoreFile = {
         while isHeld.value { try await Task.sleep(for: .milliseconds(5)) }
         if let error { throw error }
+        return .restored
       }
     }
     return isHeld
@@ -111,7 +112,7 @@ import TrackerConfig
     #expect(model.banner == Self.thrown)
     config.set {
       $0.look = {}
-      $0.restoreFile = {}
+      $0.restoreFile = { .restored }
     }
     config.overview = .sample()
     await model.act(action)
@@ -141,17 +142,30 @@ import TrackerConfig
   func aWriteThatFailedWithoutAnErrorIsSaid(overview: ConfigOverview, action: NoticeWords.Action) async {
     let model = bench.model(isPopoverOpen: true, showing: overview)
     config.overview = .sample(fileWriteFailed: true)
+    config.set { $0.restoreFile = { .writeFailed } }
     await model.act(action)
     #expect(model.banner == writeFailed && model.line == .writeFailed && model.showsDot)
     config.overview = .sample()
+    config.set { $0.restoreFile = { .restored } }
     await model.act(.writeAgain)
     #expect(model.banner == nil && model.line == nil && !model.showsDot)
+  }
+
+  @Test func aRestoreThatWroteNothingShowsNoFailureOfAnEarlierWrite() async {
+    let newer = ConfigOverview.sample(state: .invalid, issues: [.sample(line: 14)], fileWriteFailed: true)
+    config.overview = newer
+    config.set { $0.restoreFile = { .fileChanged } }
+    let model = bench.model(isPopoverOpen: true, showing: .invalid())
+    await model.act(.restore)
+    #expect(config.calls == [.restoreFile] && model.banner == nil)
+    #expect(model.words?.issue == "Line 14: The rate is not an amount.")
   }
 
   @Test func aBannerGoesWithItsLine() async {
     let failed = ConfigOverview.sample(fileWriteFailed: true)
     let model = bench.model(isPopoverOpen: true, showing: failed)
     config.overview = failed
+    config.set { $0.restoreFile = { .writeFailed } }
     await model.act(.writeAgain)
     model.took(failed)
     #expect(model.banner == writeFailed)

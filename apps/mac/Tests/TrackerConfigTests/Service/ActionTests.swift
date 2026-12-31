@@ -177,7 +177,7 @@ import TrackerCore
   func restoreFileWritesOverAFileThatIsBehindOrMissingWithoutAWait(file: String?, kept: String) async throws {
     let bench = try ServiceBench(Self.versions, file: file, kept: kept)
     let service = bench.service()
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.configWrites() == [Self.second])
     #expect(bench.store.hash == sha(Self.second))
     #expect(bench.store.versions.count == 2)
@@ -190,7 +190,7 @@ import TrackerCore
     let service = bench.service()
     try await service.look()
     bench.forgetWrites()
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.configWrites() == [Self.second])
     #expect(bench.store.writes.isEmpty)
     #expect(await service.overview.state == .current)
@@ -204,10 +204,10 @@ import TrackerCore
     try await service.look()
     let newer = brokenText + " and more"
     bench.disk.save(newer)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.disk.text() == newer)
     #expect(try bench.statusText("fileSHA256") == sha(newer))
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.text() == Self.second)
   }
 
@@ -218,16 +218,16 @@ import TrackerCore
     try await service.look()
     bench.disk.put(.unreadable(.tooLarge, identity(size: 6)))
     bench.forgetWrites()
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.disk.configWrites().isEmpty)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.configWrites() == [Self.second])
   }
 
   @Test func restoreFileAcceptsAnEdit() async throws {
     let bench = try ServiceBench(Self.versions, file: Self.edit, kept: Self.second)
     let service = bench.service()
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.store.writes == [.version(3)])
     #expect(bench.disk.configWrites().isEmpty)
   }
@@ -239,7 +239,7 @@ import TrackerCore
     try await service.look()
     bench.forgetWrites()
     let before = await service.overview
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
     #expect(await service.overview == before)
@@ -254,11 +254,28 @@ import TrackerCore
     try? await service.look()
     #expect(await service.overview.lookProblem == .storeFailed)
     bench.store.fail([])
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(await service.overview.lookProblem == nil)
     #expect(await service.overview.state == .conflict)
     #expect(bench.disk.text() == file)
     #expect(bench.store.writes.isEmpty)
+  }
+
+  @Test func restoreFileFindsNothingToWriteInAFileThatAgrees() async throws {
+    let bench = try ServiceBench(Self.versions, file: Self.second, kept: Self.second)
+    #expect(try await bench.service().restoreFile() == .restored)
+    #expect(bench.disk.configWrites().isEmpty && bench.store.writes.isEmpty)
+  }
+
+  @Test func aRestoreThatWroteNothingIsNoFailedWriteAlthoughAnEarlierOneFailed() async throws {
+    let bench = try ServiceBench(Self.versions, file: brokenText, kept: Self.second)
+    let service = bench.service()
+    try await service.look()
+    bench.disk.fail([.config])
+    #expect(try await service.restoreFile() == .writeFailed)
+    bench.disk.save(brokenText + " and more")
+    #expect(try await service.restoreFile() == .fileChanged)
+    #expect(await service.overview.fileWriteFailed)
   }
 
   @Test func aDocumentThatBreaksARuleIsRefused() async throws {

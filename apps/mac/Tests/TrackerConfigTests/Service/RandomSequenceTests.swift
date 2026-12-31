@@ -118,7 +118,7 @@ import TrackerTestSupport
         // Only a text that was shown as invalid may go.
         let overview = await service.overview
         journal.choosing(givingUp: overview.state == .invalid ? try bench.shown(among: journal.saved) : nil)
-        try? await service.restoreFile()
+        _ = try? await service.restoreFile()
       default:
         guard let conflict = await service.overview.conflict else { break }
         let side = isLucky(2) ? ConflictSide.file : .app

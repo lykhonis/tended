@@ -87,7 +87,7 @@ import TrackerCore
     let service = bench.service()
     bench.clock.during(TestClock.second) {
       try? await service.look()
-      try? await service.restoreFile()
+      _ = try? await service.restoreFile()
     }
     try await service.look()
     expectAgreement(bench, text: Self.edit, versions: 3)
@@ -96,7 +96,7 @@ import TrackerCore
   @Test func aRestoreDuringTheWaitForAnInvalidFileLeavesItAlone() async throws {
     let bench = try bench(file: brokenText)
     let service = bench.service()
-    bench.clock.during(TestClock.second) { try? await service.restoreFile() }
+    bench.clock.during(TestClock.second) { _ = try? await service.restoreFile() }
     try await service.look()
     #expect(bench.disk.text() == brokenText)
     #expect(await service.overview.state == .invalid)
@@ -113,9 +113,9 @@ import TrackerCore
       bench.disk.save(newer)
       try? await service.look()
     }
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .fileChanged)
     #expect(bench.disk.text() == newer)
-    try await service.restoreFile()
+    #expect(try await service.restoreFile() == .restored)
     #expect(bench.disk.text() == Self.second)
   }
 

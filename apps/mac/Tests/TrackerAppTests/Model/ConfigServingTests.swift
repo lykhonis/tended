@@ -53,7 +53,7 @@ extension ConfigService {
       try await config.start()
       #expect(await config.overview.versionInForce == 1)
       try await config.look()
-      try await config.restoreFile()
+      #expect(try await config.restoreFile() == .restored)
       let document = ConfigDocument(
         settings: Config.empty.settings, clients: [], ignoredFolders: ["/work/private"], sharedFolders: [],
         ignoredSites: [], ignoredApps: [], capture: .defaults)
