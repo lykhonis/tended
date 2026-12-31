@@ -55,12 +55,12 @@ final class ReadingGuard: Sendable {
     entries.withLock { if $0[processID]?.startTime == startTime { $0[processID] = nil } }
   }
 
-  func reading(at: Int64, of app: FrontApp?, read: (FrontApp) -> TakenReading) -> GuardedReading {
+  func reading(at: Int64, of app: FrontApp?, read: (FrontApp) async -> TakenReading) async -> GuardedReading {
     func skipped(failure: WindowReadFailure? = nil, showedOther: Bool = false) -> GuardedReading {
       GuardedReading(timed: TimedReading(at: at, content: .skipped), failure: failure, showedOther: showedOther)
     }
     guard let app, let entry = living(app.processID), !entry.hasShownOther else { return skipped() }
-    let taken = read(app)
+    let taken = await read(app)
     guard living(app.processID)?.startTime == entry.startTime else { return skipped() }
     switch entry.windows.judge(taken.reading) {
     case .nothing: return skipped(failure: taken.failure)

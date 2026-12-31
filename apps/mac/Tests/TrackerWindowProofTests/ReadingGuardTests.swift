@@ -36,15 +36,15 @@ import TrackerTestSupport
       tab: nil)
   }
 
-  private func kept(_ processID: Int32, _ reading: WindowReading = reading()) -> TimedReading {
-    guardian.reading(at: 5, of: Self.app(processID)) { app in
+  private func kept(_ processID: Int32, _ reading: WindowReading = reading()) async -> TimedReading {
+    await guardian.reading(at: 5, of: Self.app(processID)) { app in
       #expect(app.processID == processID)
       return TakenReading(reading: reading, failure: nil)
     }.timed
   }
 
-  private func expectSkippedAndNotRead(_ app: FrontApp?) {
-    let kept = guardian.reading(at: 5, of: app) { _ in
+  private func expectSkippedAndNotRead(_ app: FrontApp?) async {
+    let kept = await guardian.reading(at: 5, of: app) { _ in
       Issue.record("It was read")
       return TakenReading(reading: Self.reading(), failure: nil)
     }
@@ -54,20 +54,20 @@ import TrackerTestSupport
   }
 
   @Test(arguments: [nil, "/sample/invented/a.txt"])
-  func aProcessTheProofStartedIsKeptWhole(document: String?) {
+  func aProcessTheProofStartedIsKeptWhole(document: String?) async {
     let given = Self.reading(document: document, webAddressApps: ["com.google.Chrome"])
     guardian.enter(42, startedAt: 100, showing: Self.windows)
-    #expect(kept(42, given) == TimedReading(at: 5, content: .reading(given)))
+    #expect(await kept(42, given) == TimedReading(at: 5, content: .reading(given)))
   }
 
   @Test(arguments: [0, 1, 41, 43, -42] as [Int32])
-  func anyOtherProcessIsSkippedAndNotRead(processID: Int32) {
+  func anyOtherProcessIsSkippedAndNotRead(processID: Int32) async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
-    expectSkippedAndNotRead(Self.app(processID))
+    await expectSkippedAndNotRead(Self.app(processID))
   }
 
-  @Test func withNoAppInFrontNothingIsRead() {
-    expectSkippedAndNotRead(nil)
+  @Test func withNoAppInFrontNothingIsRead() async {
+    await expectSkippedAndNotRead(nil)
   }
 
   @Test func onlyAProcessThatStartedAfterTheProofAskedForItIsOfTheProof() {
@@ -77,37 +77,37 @@ import TrackerTestSupport
   }
 
   @Test(arguments: [42, 7] as [Int32])
-  func aProcessThatDidNotStartAtTheGivenTimeIsNeverRead(processID: Int32) {
+  func aProcessThatDidNotStartAtTheGivenTimeIsNeverRead(processID: Int32) async {
     guardian.enter(processID, startedAt: 99, showing: Self.windows)
     #expect(!guardian.mayRead(processID))
     processes.start(processID, at: 200)
-    expectSkippedAndNotRead(Self.app(processID))
+    await expectSkippedAndNotRead(Self.app(processID))
   }
 
   @Test(arguments: [true, false])
-  func aProcessThatEndedLeavesAndItsIdentifierPassesForNoOther(isTold: Bool) {
+  func aProcessThatEndedLeavesAndItsIdentifierPassesForNoOther(isTold: Bool) async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
     processes.end(42)
     if isTold { processes.tellFirstEnd(of: 42) }
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
     processes.start(42, at: 200)
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
     #expect(!guardian.mayRead(42))
   }
 
-  @Test func anIdentifierThatWentToAnotherProcessUnseenIsSkipped() {
+  @Test func anIdentifierThatWentToAnotherProcessUnseenIsSkipped() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
     processes.start(42, at: 200)
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
   }
 
-  @Test func aLaterProcessOfTheProofWithTheSameIdentifierIsReadAgain() {
+  @Test func aLaterProcessOfTheProofWithTheSameIdentifierIsReadAgain() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
     processes.end(42)
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
     processes.start(42, at: 200)
     guardian.enter(42, startedAt: 200, showing: Self.windows)
-    #expect(kept(42).content == .reading(Self.reading()))
+    #expect(await kept(42).content == .reading(Self.reading()))
   }
 
   @Test func theLateNewsOfAnEndLeavesTheNextProcessOnTheList() {
@@ -118,9 +118,9 @@ import TrackerTestSupport
     #expect(guardian.mayRead(42))
   }
 
-  @Test func aProcessThatEndsWhileItIsReadLeavesNothing() {
+  @Test func aProcessThatEndsWhileItIsReadLeavesNothing() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
-    let kept = guardian.reading(at: 5, of: Self.app(42)) { _ in
+    let kept = await guardian.reading(at: 5, of: Self.app(42)) { _ in
       processes.start(42, at: 200)
       return TakenReading(reading: Self.reading(), failure: .noAnswer)
     }
@@ -133,36 +133,36 @@ import TrackerTestSupport
     reading(title: "Private diary", document: "/sample/invented/a.txt"),
     reading(title: nil, document: "/sample/invented-other/a.txt"),
   ])
-  func whatIsNotOfTheProofIsSkippedAndTheProcessIsReadNoMore(shown: WindowReading) {
+  func whatIsNotOfTheProofIsSkippedAndTheProcessIsReadNoMore(shown: WindowReading) async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
     #expect(guardian.mayRead(42))
-    let kept = guardian.reading(at: 5, of: Self.app(42)) { _ in TakenReading(reading: shown, failure: nil) }
+    let kept = await guardian.reading(at: 5, of: Self.app(42)) { _ in TakenReading(reading: shown, failure: nil) }
     #expect(kept.timed == Self.skipped)
     #expect(kept.showedOther)
     #expect(!guardian.mayRead(42))
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
   }
 
-  @Test func aWindowThatShowsNothingYetIsSkippedAndReadAgain() {
+  @Test func aWindowThatShowsNothingYetIsSkippedAndReadAgain() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
-    let kept = guardian.reading(at: 5, of: Self.app(42)) { _ in
+    let kept = await guardian.reading(at: 5, of: Self.app(42)) { _ in
       TakenReading(reading: Self.reading(title: nil), failure: nil)
     }
     #expect(kept.timed == Self.skipped)
     #expect(!kept.showedOther)
-    #expect(self.kept(42).content == .reading(Self.reading()))
+    #expect(await self.kept(42).content == .reading(Self.reading()))
   }
 
-  @Test func aProcessThatIsLetGoIsOnTheListNoMore() {
+  @Test func aProcessThatIsLetGoIsOnTheListNoMore() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
     guardian.letGo(42)
     #expect(!guardian.mayRead(42))
-    expectSkippedAndNotRead(Self.app(42))
+    await expectSkippedAndNotRead(Self.app(42))
   }
 
-  @Test func whyAWindowWasNotReadIsKept() {
+  @Test func whyAWindowWasNotReadIsKept() async {
     guardian.enter(42, startedAt: 100, showing: Self.windows)
-    let kept = guardian.reading(at: 5, of: Self.app(42)) { _ in
+    let kept = await guardian.reading(at: 5, of: Self.app(42)) { _ in
       TakenReading(reading: Self.reading(), failure: .noAnswer)
     }
     #expect(kept.failure == .noAnswer)
@@ -178,21 +178,22 @@ import TrackerTestSupport
     (["dev.example.browser", "dev.example.other"], ["proof.other-browser"]),
     ([], []),
   ])
-  func onlyTheAppsOfTheProofAreNamed(listed: [String], kept: [String]) {
+  func onlyTheAppsOfTheProofAreNamed(listed: [String], kept: [String]) async {
     guardian.enter(41, startedAt: 100, showing: Self.windows)
-    #expect(self.kept(41, Self.reading(webAddressApps: listed)).content == .reading(Self.reading(webAddressApps: kept)))
+    #expect(
+      await self.kept(41, Self.reading(webAddressApps: listed)).content == .reading(Self.reading(webAddressApps: kept)))
   }
 }
 
 @Suite struct CutListTests {
-  @Test func iTermBesideAnotherBrowserKeepsTheKindOfAnEditor() {
+  @Test func iTermBesideAnotherBrowserKeepsTheKindOfAnEditor() async {
     let guardian = ReadingGuard(processes: FakeProcesses([41: 100]).table)
     let windows = InventedWindows(folder: "/sample/invented", names: ["Tended proof"], form: .oneName)
     guardian.enter(41, startedAt: 100, showing: windows)
     let app = FrontApp(
       processID: 41, bundleID: "dev.example.editor", name: nil, declaresWebAddresses: false, manifestParent: nil,
       startAddress: nil)
-    let kept = guardian.reading(at: 5, of: app) { app in
+    let kept = await guardian.reading(at: 5, of: app) { app in
       let reading = WindowReading(
         app: app.bundleID, appName: nil, webAddressApps: ["com.googlecode.iterm2", "dev.example.browser"],
         declaresWebAddresses: false, manifestParent: nil, startAddress: nil, title: "Tended proof", document: nil,
@@ -231,5 +232,59 @@ import TrackerTestSupport
 
   @Test func aProcessThatIsNotThereHasNoStart() {
     #expect(ProcessTable.system.startTime(-1) == nil)
+  }
+}
+
+@Suite(.timeLimit(.minutes(1))) struct SlowReadingGuardTests {
+  private static let windows = InventedWindows(folder: "/sample/invented", names: ["Tended proof"], form: .oneName)
+
+  private static func app(_ processID: Int32) -> FrontApp {
+    FrontApp(
+      processID: processID, bundleID: "dev.example.editor", name: "Editor", declaresWebAddresses: false,
+      manifestParent: nil, startAddress: nil)
+  }
+
+  private let processes = FakeProcesses([42: 100])
+  private let guardian: ReadingGuard
+  private let slow = SlowReads()
+
+  init() {
+    guardian = ReadingGuard(processes: processes.table)
+    guardian.enter(42, startedAt: 100, showing: Self.windows)
+  }
+
+  @Test func aProcessThatEndsWhileItsReadingWaitsGivesSkipped() async {
+    let guardian = guardian
+    let slow = slow
+    let reading = Task { await guardian.reading(at: 5, of: Self.app(42)) { await slow.read($0) } }
+    await slow.untilStarted(1)
+    processes.start(42, at: 200)
+    await slow.letGoOfNext()
+    let kept = await reading.value
+    #expect(kept.timed == TimedReading(at: 5, content: .skipped))
+    #expect(!kept.showedOther)
+  }
+
+  @Test func aProcessThatAnotherReadingMarkedAsShowingOtherWindowsIsNotRead() async {
+    let guardian = guardian
+    let slow = slow
+    let waiting = Task { await guardian.reading(at: 5, of: Self.app(42)) { await slow.read($0) } }
+    await slow.untilStarted(1)
+    let other = await guardian.reading(at: 6, of: Self.app(42)) { app in
+      TakenReading(
+        reading: WindowReading(
+          app: app.bundleID, appName: nil, webAddressApps: [], declaresWebAddresses: false, manifestParent: nil,
+          startAddress: nil, title: "Private diary", document: nil, documentKind: nil, tab: nil),
+        failure: nil)
+    }
+    #expect(other.showedOther)
+    #expect(!guardian.mayRead(42))
+    let again = await guardian.reading(at: 7, of: Self.app(42)) { _ in
+      Issue.record("It was read")
+      return TakenReading(reading: SlowReads.reading(of: Self.app(42)), failure: nil)
+    }
+    #expect(again.timed == TimedReading(at: 7, content: .skipped))
+    await slow.letGoOfNext()
+    _ = await waiting.value
   }
 }

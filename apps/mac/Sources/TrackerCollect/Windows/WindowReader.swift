@@ -19,7 +19,7 @@ public struct WindowReader: Sendable {
     self.system = system
   }
 
-  public mutating func reading(of app: FrontApp, settings: CaptureSettings) -> TakenReading {
+  public mutating func reading(of app: FrontApp, settings: CaptureSettings) async -> TakenReading {
     let known = reading(of: app, window: nil)
     if WindowPrivacy.filter(known, settings: settings) == .withheld {
       return TakenReading(reading: known, failure: nil)
