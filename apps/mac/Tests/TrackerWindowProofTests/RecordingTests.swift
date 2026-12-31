@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrackerCollect
 import TrackerCore
 import TrackerTestSupport
 
@@ -37,18 +38,21 @@ import TrackerTestSupport
 
   @Test func aRecordingHoldsWhatTheGuardGaveOneReadingALineInItsOwnFile() throws {
     let folder = try TemporaryFolder(prefix: "window-proof")
-    let guardian = ReadingGuard(started: [41])
-    let kept = Self.readings.enumerated().map { index, reading in
-      guardian.reading(at: Int64(index), processID: index.isMultiple(of: 2) ? 41 : 7) {
-        guard case .reading(let window) = reading.content else { return Self.unnamed }
-        return window
-      }
+    let guardian = ReadingGuard(processes: FakeProcesses([41: 100]).table)
+    let windows = InventedWindows(folder: "/private/tmp", names: ["Tended proof\nof two lines"], form: .oneName)
+    guardian.enter(41, startedAt: 100, showing: windows)
+    guard case .reading(let window) = Self.reading(nil).content else { return }
+    let kept = ([41, 7, 41] as [Int32]).enumerated().map { index, processID in
+      let app = FrontApp(
+        processID: processID, bundleID: nil, name: nil, declaresWebAddresses: false, manifestParent: nil,
+        startAddress: nil)
+      return guardian.reading(at: Int64(index), of: app) { _ in TakenReading(reading: window, failure: nil) }
     }
     try ProofFolder(path: folder.path).record(kept, row: .terminal, app: "ghostty")
     let lines = try folder.text("recordings/4-ghostty.jsonl").split(separator: "\n")
     let read = try lines.map { try JSONDecoder().decode(TimedReading.self, from: Data($0.utf8)) }
     #expect(read == kept.map(\.timed))
-    #expect(read.filter { $0.content == .skipped }.count == Self.readings.count / 2)
+    #expect(read.map(\.content) == [.reading(window), .skipped, .reading(window)])
   }
 
   @Test func aSkippedReadingHoldsNothingElse() throws {
