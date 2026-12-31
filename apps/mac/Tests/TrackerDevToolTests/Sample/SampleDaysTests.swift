@@ -80,6 +80,15 @@ import TrackerCore
     #expect(open.count == 1)
   }
 
+  @Test func theSampleWithoutClientsHasTimeWithoutOneOnEachDayOfWork() throws {
+    #expect(bench.run(["--without-clients", "--then", "open-app"]).result.exitCode == 0)
+    let result = try bench.calculate()
+    #expect(result.lines.isEmpty && result.clock.isEmpty && result.agentRuns.contains { !$0.automation })
+    #expect(result.attention.allSatisfy { $0.target == .unassigned })
+    #expect(result.agentRuns.allSatisfy { $0.target == .unassigned })
+    #expect(Set(result.unassigned.map(\.day)).count == 6)
+  }
+
   @Test func theSameMomentGivesTheSameFacts() {
     let first = SampleDays(now: SampleBench.now, timeZone: SampleBench.timeZone)
     let second = SampleDays(now: SampleBench.now, timeZone: SampleBench.timeZone)

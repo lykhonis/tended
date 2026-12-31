@@ -5,7 +5,8 @@ import TrackerStore
 /// The command that fills the app's folders in the separate opencode with invented days and then starts another
 /// command, such as the app.
 enum SampleData {
-  static let usage = "--then <command…>"
+  static let usage = "[--without-clients] --then <command…>"
+  private static let withoutClientsOption = "--without-clients"
 
   /// Gives the exit status of a command that was run in an environment.
   typealias Launch = (_ command: [String], _ environment: [String: String]) throws -> Int32
@@ -18,11 +19,14 @@ enum SampleData {
   static func run(
     _ arguments: [String], environment: [String: String], now: Int64, timeZone: String, launch: Launch
   ) -> CommandResult {
-    let command = Array(arguments.dropFirst())
-    guard arguments.first == "--then", !command.isEmpty else { return .wrongUsage(of: [.sampleData]) }
+    let withoutClients = arguments.first == withoutClientsOption
+    let options = withoutClients ? Array(arguments.dropFirst()) : arguments
+    let command = Array(options.dropFirst())
+    guard options.first == "--then", !command.isEmpty else { return .wrongUsage(of: [.sampleData]) }
     guard let paths = paths(in: environment) else { return refusal }
     do {
-      try store(SampleDays(now: now, timeZone: timeZone), in: paths, now: now, timeZone: timeZone)
+      let sample = SampleDays(now: now, timeZone: timeZone, withoutClients: withoutClients)
+      try store(sample, in: paths, now: now, timeZone: timeZone)
     } catch {
       return CommandResult(exitCode: EXIT_FAILURE, errorOutput: "The sample could not be stored: \(error)\n")
     }
@@ -55,6 +59,7 @@ enum SampleData {
     let known = Set(try corrections.corrections().map(\.id))
     for correction in sample.corrections where !known.contains(correction.id) { try corrections.add(correction) }
 
+    guard sample.hasClients else { return }
     let configuration = try SampleConfiguration.read()
     let versions = ConfigStore(database: database)
     if try versions.configHistory().inForce == nil {
