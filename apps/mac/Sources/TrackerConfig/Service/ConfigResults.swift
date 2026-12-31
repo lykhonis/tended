@@ -4,6 +4,7 @@ import TrackerCore
 public enum SubmitResult: Sendable, Equatable {
   case accepted(version: Int)
   case invalid([ConfigIssue])
+  case textWouldLoseValues
   /// The file holds an edit that the service has not decided about yet.
   case fileChanged
   case fileInvalid

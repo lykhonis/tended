@@ -274,6 +274,21 @@ import TrackerCore
     #expect(bench.disk.writes.isEmpty)
   }
 
+  @Test func aDocumentWhoseTextWouldLoseAValueIsNeitherStoredNorWritten() async throws {
+    let bench = try ServiceBench(Self.versions, file: Self.second, kept: Self.second)
+    let service = bench.service()
+    try await service.look()
+    bench.forgetWrites()
+    let before = await service.overview
+    let recording = CaptureSettings.defaults.replacing(windows: true)
+    let lossy = sample(rate: 130).replacing(capture: recording)
+    #expect(try await service.submit(lossy, appliesFrom: nil) == .textWouldLoseValues)
+    #expect(bench.store.writes.isEmpty)
+    #expect(bench.disk.writes.isEmpty)
+    #expect(await service.overview == before)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
+  }
+
   /// Each name is allowed, but written as YAML every such character takes ten bytes.
   @Test func aDocumentWhoseTextCannotBeReadBackIsRefused() async throws {
     let bench = try ServiceBench(Self.versions, file: Self.second, kept: Self.second)

@@ -200,7 +200,6 @@ public actor ConfigService {
 
   // MARK: Changes made in the app
 
-  /// Throws the error of the store when nothing was stored.
   public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
     if let appliesFrom, !ZoneHistory.isDay(appliesFrom) { return .noSuchDay }
     let found = try situation()
@@ -208,16 +207,16 @@ public actor ConfigService {
     let current = found.history.current
     let issues = Config.validate(document, current: current)
     guard issues.isEmpty else { return .invalid(issues) }
-    // What is stored is what the text says, so that text and values can never differ.
     let text = ConfigText(of: document)
     switch text.read(current: current) {
     case .issues(let issues):
       // The lines are those of a text that nobody has seen.
       return .invalid(
         issues.map { ConfigIssue(code: $0.code, path: $0.path, mark: nil, detail: $0.detail) })
-    case .document(let document):
+    case .document(let written):
+      guard written == document else { return .textWouldLoseValues }
       try keepHashOfFile(found)
-      let version = try append(text, document, .app, appliesFrom: appliesFrom)
+      let version = try append(text, written, .app, appliesFrom: appliesFrom)
       finish(found)
       return .accepted(version: version)
     }
