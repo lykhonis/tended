@@ -29,7 +29,7 @@ struct CostRow {
       switch try await stage.start(launch, until: isOfApp) {
       case .failure(let failure): return .failed("\(launch.app.name): \(failure.words)")
       case .success(let app):
-        if case .missed = app.sighting { return .failed("\(launch.app.name): its window was not seen") }
+        if case .missed = app.seen { return .failed("\(launch.app.name): its window was not seen") }
         started.append(app.processID)
       }
     }

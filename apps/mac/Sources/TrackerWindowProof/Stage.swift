@@ -1,16 +1,33 @@
 import TrackerCore
 
-enum Sighting {
-  case told(ShownWindow, milliseconds: Int64)
-  case seen(ShownWindow)
-  case missed(last: ShownWindow?, failure: WindowReadFailure?)
+enum Seen {
+  static let toldWithin: Int64 = 1000
+
+  case told(Sight, milliseconds: Int64)
+  case seen(Sight)
+  case missed(last: Sight?)
+  case notTaken
 
   var window: ShownWindow? {
     switch self {
-    case .told(let window, _), .seen(let window): window
-    case .missed(let last, _): last
+    case .told(let sight, _), .seen(let sight): sight.window
+    case .missed(let last): last?.window
+    case .notTaken: nil
     }
   }
+
+  var words: String {
+    switch self {
+    case .told: "told within \(Self.toldWithin / 1000) s"
+    case .seen: "not told within \(Self.toldWithin / 1000) s, only seen by looking"
+    case .missed(let last): "not seen\(last?.failure.map { ", the last reading failed with \($0)" } ?? "")"
+    case .notTaken: "the app did not take the change"
+    }
+  }
+}
+
+extension Sight {
+  fileprivate var failure: String? { reading.failure.map { "\($0)" } }
 }
 
 struct Told {
@@ -24,7 +41,6 @@ enum Change {
 }
 
 struct Stage {
-  private static let toldWithin: Int64 = 1000
   private static let patience: Int64 = 30_000
   private static let turnsToQuit = 100
   private static let settling = Duration.seconds(1)
@@ -38,7 +54,7 @@ struct Stage {
   func isInstalled(_ app: ProofApp) -> Bool { system.apps.isInstalled(app) }
 
   private func start(_ launch: AppLaunch) async throws -> Result<Int32, StartFailure> {
-    if await watch.hasSeenOther { return .failure(.partEnded) }
+    if await watch.isPartOver { return .failure(.partEnded) }
     let askedAt = system.now()
     let started = await system.apps.start(launch)
     guard case .success(let processID) = started else { return started }
@@ -55,13 +71,13 @@ struct Stage {
 
   func start(
     _ launch: AppLaunch, until isExpected: (ShownWindow) -> Bool
-  ) async throws -> Result<(processID: Int32, sighting: Sighting), StartFailure> {
+  ) async throws -> Result<(processID: Int32, seen: Seen), StartFailure> {
     let mark = await watch.count
     switch try await start(launch) {
     case .failure(let failure): return .failure(failure)
     case .success(let processID):
-      let sighting = try await sighting(from: mark, since: system.now(), until: isExpected)
-      return .success((processID, sighting))
+      let seen = try await seen(from: mark, since: system.now(), until: { $0.window.map(isExpected) ?? false })
+      return .success((processID, seen))
     }
   }
 
@@ -74,8 +90,8 @@ struct Stage {
   }
 
   private func mayAct(on processID: Int32) async -> Bool {
-    let hasSeenOther = await watch.hasSeenOther
-    return !hasSeenOther && system.guardian.mayRead(processID)
+    let isPartOver = await watch.isPartOver
+    return !isPartOver && system.guardian.mayRead(processID)
   }
 
   func quitAll() async throws -> Bool {
@@ -91,46 +107,40 @@ struct Stage {
     return !started.contains(where: startedApps.isRunning)
   }
 
-  func sighting(
-    after act: () async throws -> Bool, until isExpected: (ShownWindow) -> Bool
-  ) async throws -> Sighting? {
+  func seen(after act: () async throws -> Bool, until isExpected: (Sight) -> Bool) async throws -> Seen {
     try await system.pause(Self.settling)
     let mark = await watch.count
-    guard try await act() else { return nil }
-    return try await sighting(from: mark, since: system.now(), until: isExpected)
+    guard try await act() else { return .notTaken }
+    return try await seen(from: mark, since: system.now(), until: isExpected)
   }
 
   func change(
     _ name: String, by act: () async throws -> Bool, until isExpected: (ShownWindow) -> Bool
   ) async throws -> Change {
-    switch try await sighting(after: act, until: isExpected) {
-    case nil: return .failed("\(name): the app did not take the change")
-    case .told(let window, let milliseconds): return .told(Told(window: window, milliseconds: milliseconds))
-    case .seen: return .failed("\(name): not told within 1 s, only seen by looking")
-    case .missed(_, let failure):
-      return .failed("\(name): not seen\(failure.map { ", the last reading failed with \($0)" } ?? "")")
+    let seen = try await seen(after: act, until: { $0.window.map(isExpected) ?? false })
+    if case .told(_, let milliseconds) = seen, let window = seen.window {
+      return .told(Told(window: window, milliseconds: milliseconds))
     }
+    return .failed("\(name): \(seen.words)")
   }
 
-  private func sighting(
-    from mark: Int, since start: Int64, until isExpected: (ShownWindow) -> Bool
-  ) async throws -> Sighting {
+  private func seen(from mark: Int, since start: Int64, until isExpected: (Sight) -> Bool) async throws -> Seen {
     var last: Sight?
     repeat {
-      if await watch.hasSeenOther { break }
-      let isLate = system.now() - start > Self.toldWithin
+      if await watch.isPartOver { break }
+      let isLate = system.now() - start > Seen.toldWithin
       try await system.pause(.milliseconds(isLate ? 500 : 100))
       for sight in await watch.sights(from: mark) where sight.isTold {
-        if let window = sight.window, isExpected(window), sight.reading.timed.at - start <= Self.toldWithin {
-          return .told(window, milliseconds: max(0, sight.reading.timed.at - start))
+        if isExpected(sight), sight.reading.timed.at - start <= Seen.toldWithin {
+          return .told(sight, milliseconds: max(0, sight.reading.timed.at - start))
         }
       }
-      if system.now() - start > Self.toldWithin {
+      if system.now() - start > Seen.toldWithin {
         let sight = await watch.look()
-        if let window = sight.window, isExpected(window) { return .seen(window) }
+        if isExpected(sight) { return .seen(sight) }
         last = sight
       }
     } while system.now() - start < Self.patience
-    return .missed(last: last?.window, failure: last?.reading.failure)
+    return .missed(last: last)
   }
 }

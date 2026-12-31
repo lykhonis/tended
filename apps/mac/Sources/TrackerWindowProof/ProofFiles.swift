@@ -59,7 +59,7 @@ struct ProofFiles {
   }
 
   func editor(_ opened: [String]) throws -> AppLaunch {
-    let place = nextEditorPlace()
+    let place = nextPlace("code-")
     let settings = "\(place)/user-data"
     try PrivateFile.write(JSONEncoder().encode(Self.editorSettings), to: "\(settings)/User/settings.json")
     let names = opened.map { $0 == workspace ? "\(Self.stem(Self.name($0))) (Workspace)" : Self.name($0) }
@@ -81,9 +81,9 @@ struct ProofFiles {
 
   private static func stem(_ name: String) -> String { URL(filePath: name).deletingPathExtension().lastPathComponent }
 
-  private func nextEditorPlace() -> String {
+  private func nextPlace(_ prefix: String) -> String {
     var number = 1
-    while FileManager.default.fileExists(atPath: "\(path)/code-\(number)") { number += 1 }
-    return "\(path)/code-\(number)"
+    while FileManager.default.fileExists(atPath: "\(path)/\(prefix)\(number)") { number += 1 }
+    return "\(path)/\(prefix)\(number)"
   }
 }

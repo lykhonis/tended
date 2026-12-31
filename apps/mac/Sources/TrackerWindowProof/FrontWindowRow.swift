@@ -79,7 +79,7 @@ struct FrontWindowRow {
     switch try await stage.start(files.text([files.otherText]), until: other.isNamed) {
     case .failure(let failure): return "\(ProofApp.textEdit.name), the app to change from: \(failure.words)"
     case .success(let started):
-      return other.problem(in: started.sighting.window).map {
+      return other.problem(in: started.seen.window).map {
         "\(ProofApp.textEdit.name), the app to change from: \($0)"
       }
     }

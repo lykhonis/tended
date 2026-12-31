@@ -73,7 +73,7 @@ actor FrontWatch {
     }
   }
 
-  var hasSeenOther: Bool {
+  var isPartOver: Bool {
     get async { await sightsOfPart.contains { $0.reading.showedOther } }
   }
 
