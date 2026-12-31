@@ -3,7 +3,7 @@ struct SessionTitles {
   private let sessions: [String: SessionInfo]
 
   init(_ sessions: [SessionInfo]) {
-    self.sessions = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+    self.sessions = sessions.byID
   }
 
   /// Those of the top-level sessions, because a subagent works for its session. First seen first, each once.

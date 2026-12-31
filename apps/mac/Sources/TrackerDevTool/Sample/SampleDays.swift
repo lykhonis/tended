@@ -23,7 +23,7 @@ struct SampleDays {
 
   /// The local days, the earliest first.
   static func days(endingAt now: Int64, timeZone: String) -> [LocalDay] {
-    let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: timeZone)])
+    let zones = ZoneHistory(identifier: timeZone)
     return (0..<6).reduce(into: [zones.day(at: now)]) { days, _ in
       guard let start = zones.range(of: days[0]).first?.start else { return }
       days.insert(zones.day(at: start - 1), at: 0)
@@ -31,7 +31,7 @@ struct SampleDays {
   }
 
   init(now: Int64, timeZone: String, withoutClients: Bool = false) {
-    let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: timeZone)])
+    let zones = ZoneHistory(identifier: timeZone)
     let starts = Self.days(endingAt: now, timeZone: timeZone).compactMap { zones.range(of: $0).first?.start }
     var recorder = SampleRecorder()
     var appRuns: [AppRun] = []

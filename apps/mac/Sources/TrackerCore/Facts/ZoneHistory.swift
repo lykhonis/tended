@@ -34,6 +34,11 @@ public struct ZoneHistory: Sendable {
     }
   }
 
+  /// One zone for all of time.
+  public init(identifier: String) {
+    self.init(changes: [ZoneChange(at: 0, identifier: identifier)])
+  }
+
   public func day(at moment: Int64) -> LocalDay {
     let zone = stretches.last(atOrBefore: moment, by: \.range.start)?.zone ?? .gmt
     return Self.day(at: moment, in: zone)
@@ -82,8 +87,7 @@ public struct ZoneHistory: Sendable {
     guard let midnight = try? Date(day, strategy: style(in: .gmt)) else { return nil }
     let noon = midnight.addingTimeInterval(12 * 3600)
     let localNoon = noon.addingTimeInterval(-Double(zone.secondsFromGMT(for: noon)))
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = zone
+    let calendar = Calendar(identifier: .gregorian).replacing(timeZone: zone)
     guard Self.day(at: localNoon, in: zone) == day, let whole = calendar.dateInterval(of: .day, for: localNoon) else {
       return nil
     }

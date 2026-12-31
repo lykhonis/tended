@@ -34,18 +34,10 @@ private struct Change {
     } else {
       input = loaded
     }
-    comparison = EffectComparison(before: input, after: input.adding(correction))
+    comparison = EffectComparison(before: input, after: input.replacing(corrections: input.corrections + [correction]))
   }
 }
 
 extension TimeRange {
   fileprivate func goesBeyond(_ other: TimeRange) -> Bool { start < other.start || end > other.end }
-}
-
-extension CalculationInput {
-  fileprivate func adding(_ correction: Correction) -> CalculationInput {
-    CalculationInput(
-      observations: observations, imports: imports, appRuns: appRuns, corrections: corrections + [correction],
-      config: config, range: range, now: now)
-  }
 }

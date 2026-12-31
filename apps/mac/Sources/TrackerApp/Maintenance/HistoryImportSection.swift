@@ -68,7 +68,7 @@ struct ImportDaysView: View {
         DatePicker("To", selection: binding(\.to), in: days.possibleTo, displayedComponents: .date)
       }
       .environment(\.timeZone, days.zone)
-      .environment(\.calendar, calendar)
+      .environment(\.calendar, viewersCalendar.replacing(timeZone: days.zone))
       .background { EditedFieldAnchor(field: field) }
       .task(id: days.corrections) { await model.waitUntilTheCorrectionIsSeen() }
     }
@@ -78,12 +78,6 @@ struct ImportDaysView: View {
   private func confirm() async {
     field.endEditing()
     await model.confirmDays()
-  }
-
-  private var calendar: Calendar {
-    var calendar = viewersCalendar
-    calendar.timeZone = days.zone
-    return calendar
   }
 
   private func binding(_ day: WritableKeyPath<ImportDays, Date>) -> Binding<Date> {

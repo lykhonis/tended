@@ -119,7 +119,7 @@ extension SharedValue<Int> {
     AppModel(
       name: "Tended Dev", paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
       build: BuildMode(isDebug: true, isInSandbox: true),
-      login: LoginItemModel(service: NoLogin(), isAvailable: false), preferences: MemoryPreferences(),
+      login: LoginItemModel(service: NoLoginItem(), isAvailable: false), preferences: MemoryPreferences(),
       menuBar: MenuBarFakes(reducesMotion: true).parts, wakes: AsyncStream { _ in }, now: { Self.lateOn15January2026 },
       open: { [services] in services })
   }
@@ -132,13 +132,6 @@ extension SharedValue<Int> {
     following.cancel()
     await following.value
   }
-}
-
-private struct NoLogin: LoginItemService {
-  func status() -> LoginItemStatus { .off }
-  func register() throws {}
-  func unregister() throws {}
-  func openSettings() {}
 }
 
 final class KeyWindow: NSWindow {

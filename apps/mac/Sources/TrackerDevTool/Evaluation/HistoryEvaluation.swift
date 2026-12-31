@@ -28,7 +28,7 @@ struct HistoryEvaluation {
 
   /// The moments of these local days, both included; nil when there are none.
   static func range(from first: LocalDay, to last: LocalDay, timeZone: String) -> TimeRange? {
-    let zones = ZoneHistory(changes: [ZoneChange(at: 0, identifier: timeZone)])
+    let zones = ZoneHistory(identifier: timeZone)
     guard let range = zones.range(from: first, to: last), range.start < range.end else { return nil }
     return range
   }

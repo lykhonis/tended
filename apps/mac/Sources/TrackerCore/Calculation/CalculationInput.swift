@@ -22,4 +22,14 @@ public struct CalculationInput: Sendable, Equatable, Codable {
     self.range = range
     self.now = now
   }
+
+  /// The same input with other values where one is given.
+  public func replacing(
+    observations: [Observation]? = nil, corrections: [Correction]? = nil, config: ConfigHistory? = nil,
+    now: Int64? = nil
+  ) -> CalculationInput {
+    CalculationInput(
+      observations: observations ?? self.observations, imports: imports, appRuns: appRuns,
+      corrections: corrections ?? self.corrections, config: config ?? self.config, range: range, now: now ?? self.now)
+  }
 }

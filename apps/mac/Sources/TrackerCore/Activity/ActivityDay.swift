@@ -21,8 +21,7 @@ public struct ActivityDay: Sendable {
 
   /// The day that `containing` is in, in milliseconds since 1970 in UTC.
   public init(containing: Int64, timeZone: TimeZone) {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = timeZone
+    let calendar = Calendar(identifier: .gregorian).replacing(timeZone: timeZone)
     let start = calendar.startOfDay(for: Date(milliseconds: containing))
     // Noon exists every day, so the day after it is never skipped or met twice.
     let nextNoon = start.addingTimeInterval(36 * 3600)

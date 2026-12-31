@@ -79,12 +79,11 @@ public enum Billing {
   public static func defaultPeriod(today: LocalDay) -> (start: LocalDay, end: LocalDay) {
     // Only days are compared, so any one time zone gives the same.
     let days = ZoneHistory(changes: [])
-    let day: Int64 = 86_400_000
-    let midnight = { (day: LocalDay) in days.range(of: day).first?.start }
+    let day = DayInGMT.milliseconds
     let firstOfMonth = { (moment: Int64) -> LocalDay in String(days.day(at: moment).prefix(7)) + "-01" }
     // Five days before one of the first five is in the month before, and 31 days after a first in the next one.
-    guard let start = midnight(today).map({ firstOfMonth($0 - 5 * day) }),
-      let next = midnight(start).flatMap({ midnight(firstOfMonth($0 + 31 * day)) })
+    guard let start = DayInGMT.start(of: today).map({ firstOfMonth($0 - 5 * day) }),
+      let next = DayInGMT.start(of: start).flatMap({ DayInGMT.start(of: firstOfMonth($0 + 31 * day)) })
     else { preconditionFailure("Not a day: \(today)") }
     return (start, days.day(at: next - 1))
   }

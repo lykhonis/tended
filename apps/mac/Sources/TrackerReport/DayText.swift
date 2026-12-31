@@ -10,8 +10,6 @@ public enum DayText {
   }
 
   public static func words(_ day: LocalDay, locale: Locale) -> String? {
-    ZoneHistory(changes: []).range(of: day).first.map {
-      words(Date(milliseconds: $0.start), locale: locale, timeZone: .gmt)
-    }
+    DayInGMT.start(of: day).map { words(Date(milliseconds: $0), locale: locale, timeZone: .gmt) }
   }
 }
