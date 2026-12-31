@@ -54,7 +54,7 @@ actor FrontWatch {
     self.guardian = guardian
     self.now = now
     self.read = read
-    reader = WindowReader(system: windows)
+    reader = WindowReader(system: windows, tabs: [])
   }
 
   var count: Int {
