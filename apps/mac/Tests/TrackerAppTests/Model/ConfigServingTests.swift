@@ -55,7 +55,7 @@ extension ConfigService {
       try await config.look()
       try await config.restoreFile()
       let document = ConfigDocument(
-        settings: Config.empty.settings, clients: [], ignoredFolders: ["/work/private"])
+        settings: Config.empty.settings, clients: [], ignoredFolders: ["/work/private"], sharedFolders: [])
       #expect(try await config.submit(document, appliesFrom: "2026-01-10") == .accepted(version: 2))
       #expect(try await config.applyFrom(version: 2, day: "2026-01-12") == .applied)
       #expect(await config.overview.notice?.appliesFrom == "2026-01-12")

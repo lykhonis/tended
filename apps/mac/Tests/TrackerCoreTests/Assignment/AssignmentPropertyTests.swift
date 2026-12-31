@@ -171,7 +171,8 @@ extension ConfigVersion {
         folders: client.folders.filter { $0.path == path })
     }
     let kept = ConfigDocument(
-      settings: document.settings, clients: clients, ignoredFolders: document.ignoredFolders.filter { $0 == path })
+      settings: document.settings, clients: clients, ignoredFolders: document.ignoredFolders.filter { $0 == path },
+      sharedFolders: [])
     return ConfigVersion(
       version: version, document: kept, origin: origin, acceptedAt: acceptedAt, appliesFrom: appliesFrom,
       undone: undone)

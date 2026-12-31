@@ -31,7 +31,8 @@ struct ConfigReader {
       reportValue(code, version)
     }
     let document = ConfigDocument(
-      settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root))
+      settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root),
+      sharedFolders: [])
     reportRepeated(folderPaths, as: .duplicatePath, by: FolderPath.key)
     return document
   }

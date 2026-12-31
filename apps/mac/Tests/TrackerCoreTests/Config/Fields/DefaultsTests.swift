@@ -26,6 +26,6 @@ import TrackerCore
   }
 
   @Test func theEmptyConfigurationHasTheDefaultsAndNothingElse() {
-    #expect(Config.empty == ConfigDocument(settings: .defaults, clients: [], ignoredFolders: []))
+    #expect(Config.empty == ConfigDocument(settings: .defaults, clients: [], ignoredFolders: [], sharedFolders: []))
   }
 }

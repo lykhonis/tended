@@ -142,7 +142,7 @@ import TrackerTestSupport
   private func reordered(_ document: ConfigDocument) -> ConfigDocument {
     ConfigDocument(
       settings: document.settings, clients: document.clients.reversed(),
-      ignoredFolders: document.ignoredFolders.reversed())
+      ignoredFolders: document.ignoredFolders.reversed(), sharedFolders: document.sharedFolders.reversed())
   }
 
   private func changed(_ version: ConfigVersion, day: LocalDay) -> ConfigVersion {

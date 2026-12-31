@@ -8,6 +8,7 @@ import TrackerTestSupport
     "settings": { $0.replacing(settings: .defaults) },
     "clients": { $0.replacing(clients: []) },
     "ignoredFolders": { $0.replacing(ignoredFolders: []) },
+    "sharedFolders": { $0.replacing(sharedFolders: []) },
   ]
   private let clientChanges: [String: (ConfigClient) -> ConfigClient] = [
     "name": { $0.replacing(name: "Renamed client") },
@@ -60,6 +61,8 @@ import TrackerTestSupport
     #expect(document.replacing(settings: .defaults).settings == .defaults)
     #expect(document.replacing(clients: []).clients.isEmpty)
     #expect(document.replacing(ignoredFolders: ["/Users/example/other"]).ignoredFolders == ["/Users/example/other"])
+    let shared = [ConfigSharedFolder(path: "/Users/example/other")]
+    #expect(document.replacing(sharedFolders: shared).sharedFolders == shared)
     #expect(client.replacing(name: "Renamed client").name == "Renamed client")
     #expect(!client.replacing(archived: false).archived)
     #expect(client.replacing(terms: .defaults).terms == .defaults)

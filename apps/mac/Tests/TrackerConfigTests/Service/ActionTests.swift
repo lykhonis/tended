@@ -283,7 +283,7 @@ import TrackerCore
         terms: .defaults, projects: [], folders: [])
     }
     let large = ConfigDocument(
-      settings: .defaults, clients: sample(rate: 110).clients + clients, ignoredFolders: [])
+      settings: .defaults, clients: sample(rate: 110).clients + clients, ignoredFolders: [], sharedFolders: [])
     try #require(Config.validate(large, current: sample(rate: 110)).isEmpty)
     guard case .invalid(let issues) = try await bench.service().submit(large, appliesFrom: nil) else {
       Issue.record("not refused")

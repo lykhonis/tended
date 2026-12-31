@@ -70,7 +70,8 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
         ConfigClient(
           id: id, name: name(id), archived: chance(20), terms: terms(), projects: projects, folders: folders))
     }
-    return ConfigDocument(settings: settings(), clients: clients, ignoredFolders: Array(free.prefix(integer(0...2))))
+    return ConfigDocument(
+      settings: settings(), clients: clients, ignoredFolders: Array(free.prefix(integer(0...2))), sharedFolders: [])
   }
 
   /// Versions of which each changes a few values of the one before, with start days in January and some undone.
@@ -96,7 +97,8 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
         projects: client.projects, folders: client.folders)
     }
     return ConfigDocument(
-      settings: chance(30) ? settings() : document.settings, clients: clients, ignoredFolders: document.ignoredFolders)
+      settings: chance(30) ? settings() : document.settings, clients: clients, ignoredFolders: document.ignoredFolders,
+      sharedFolders: document.sharedFolders)
   }
 
   private mutating func changed(_ terms: BillingTerms) -> BillingTerms {

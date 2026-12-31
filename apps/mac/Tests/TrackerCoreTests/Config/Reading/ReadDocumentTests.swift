@@ -68,7 +68,7 @@ import TrackerCore
           ]),
         client("client-b", name: "Client B", archived: true),
       ],
-      ignoredFolders: ["/Users/example/play"])
+      ignoredFolders: ["/Users/example/play"], sharedFolders: [])
     #expect(try readDocument(tree) == expected)
   }
 

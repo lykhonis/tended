@@ -40,7 +40,8 @@ import TrackerTestSupport
     + #""attendedWaitLimitSeconds":null,"rate":null,"roundingMode":"up","roundingStepMinutes":null}}],"#
     + #""ignoredFolders":["/play"],"#
     + #""settings":{"agentRunLimitSeconds":3600,"attendedWaitLimitSeconds":500,"idleAfterSeconds":240,"#
-    + #""readingLimitSeconds":400,"readingSecondsPer1000Tokens":100,"roundingMode":"none","roundingStepMinutes":10}}"#
+    + #""readingLimitSeconds":400,"readingSecondsPer1000Tokens":100,"roundingMode":"none","roundingStepMinutes":10},"#
+    + #""sharedFolders":[{"path":"/work/shared"}]}"#
 
   private static let everyOptionalValueNull =
     #"{"clients":[{"archived":false,"folders":[{"path":"/work/a","projectID":null}],"id":"client-a","#
@@ -49,7 +50,8 @@ import TrackerTestSupport
     + #""attendedWaitBilled":true,"attendedWaitLimitSeconds":null,"rate":null,"#
     + #""roundingMode":null,"roundingStepMinutes":null}}],"ignoredFolders":[],"#
     + #""settings":{"agentRunLimitSeconds":7200,"attendedWaitLimitSeconds":900,"idleAfterSeconds":180,"#
-    + #""readingLimitSeconds":600,"readingSecondsPer1000Tokens":180,"roundingMode":"up","roundingStepMinutes":15}}"#
+    + #""readingLimitSeconds":600,"readingSecondsPer1000Tokens":180,"roundingMode":"up","roundingStepMinutes":15},"#
+    + #""sharedFolders":[]}"#
 
   @Test func aStoredDocumentWithEveryKeyAndRawValueIsReadAndWrittenExactly() throws {
     let expected = ConfigDocument(
@@ -67,7 +69,7 @@ import TrackerTestSupport
           folders: [ConfigFolder(path: "/work/a", projectID: "website")]),
         client("client-b", name: "Client B", terms(roundingMode: .up)),
       ],
-      ignoredFolders: ["/play"])
+      ignoredFolders: ["/play"], sharedFolders: [ConfigSharedFolder(path: "/work/shared")])
     #expect(try Config.decode(Data(Self.everyKeyAndRawValue.utf8)) == expected)
     #expect(String(decoding: Config.encode(expected), as: UTF8.self) == Self.everyKeyAndRawValue)
   }
@@ -87,6 +89,33 @@ import TrackerTestSupport
   func aMissingOptionalKeyIsAnError(entry: String) throws {
     let text = Self.everyOptionalValueNull.replacing(entry, with: "")
     try #require(text != Self.everyOptionalValueNull)
+    #expect(throws: DecodingError.self) { try Config.decode(Data(text.utf8)) }
+  }
+
+  @Test func aDocumentStoredBeforeSharedFoldersHasNone() throws {
+    let text = Self.everyKeyAndRawValue.replacing(#","sharedFolders":[{"path":"/work/shared"}]"#, with: "")
+    try #require(text != Self.everyKeyAndRawValue)
+    let whole = try Config.decode(Data(Self.everyKeyAndRawValue.utf8))
+    #expect(try Config.decode(Data(text.utf8)) == whole.replacing(sharedFolders: []))
+  }
+
+  @Test(arguments: [
+    #""clients":[],"#, #""ignoredFolders":[],"#,
+    #""settings":{"agentRunLimitSeconds":7200,"attendedWaitLimitSeconds":900,"idleAfterSeconds":180,"#
+      + #""readingLimitSeconds":600,"readingSecondsPer1000Tokens":180,"roundingMode":"up","roundingStepMinutes":15},"#,
+  ])
+  func everyOtherKeyOfADocumentIsRequired(entry: String) throws {
+    let whole = String(decoding: Config.encode(Config.empty), as: UTF8.self)
+    let text = whole.replacing(entry, with: "")
+    try #require(text != whole)
+    #expect(throws: DecodingError.self) { try Config.decode(Data(text.utf8)) }
+  }
+
+  @Test(arguments: ["null", "{}", #""/work""#, #"["/work"]"#, "[{}]", #"[{"path":null}]"#])
+  func sharedFoldersThatAreNoEntriesWithAPathAreAnError(value: String) throws {
+    let whole = String(decoding: Config.encode(Config.empty), as: UTF8.self)
+    let text = whole.replacing(#""sharedFolders":[]"#, with: #""sharedFolders":"# + value)
+    try #require(text != whole)
     #expect(throws: DecodingError.self) { try Config.decode(Data(text.utf8)) }
   }
 

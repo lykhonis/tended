@@ -25,7 +25,7 @@ import TrackerTestSupport
         ConfigClient(
           id: "client-b", name: "Client B", archived: true, terms: .defaults, projects: [], folders: []),
       ],
-      ignoredFolders: ["/Users/example/play"])
+      ignoredFolders: ["/Users/example/play"], sharedFolders: [])
     #expect(try document(readFixture("valid.yaml")) == expected)
   }
 

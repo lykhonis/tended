@@ -20,7 +20,7 @@ enum SampleConfig {
         ConfigClient(
           id: "client-a", name: "Client A", archived: false, terms: terms, projects: [],
           folders: [ConfigFolder(path: "/work/a", projectID: nil)])
-      ], ignoredFolders: [])
+      ], ignoredFolders: [], sharedFolders: [])
   }
 }
 

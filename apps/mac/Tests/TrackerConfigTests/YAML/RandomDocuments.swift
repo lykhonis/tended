@@ -38,6 +38,7 @@ struct RandomDocuments<Generator: RandomNumberGenerator> {
       idleAfterSeconds: integer(120...3600), attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
       readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 15, roundingMode: .up)
     return ConfigDocument(
-      settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" })
+      settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" },
+      sharedFolders: [])
   }
 }

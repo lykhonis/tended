@@ -116,12 +116,14 @@ import Testing
         settings: GlobalSettings(
           idleAfterSeconds: 240, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 3600, roundingStepMinutes: 15, roundingMode: .up),
-        clients: [client("client-a", name: "Client A", terms(attendedWaitLimitSeconds: 300))], ignoredFolders: []),
+        clients: [client("client-a", name: "Client A", terms(attendedWaitLimitSeconds: 300))], ignoredFolders: [],
+        sharedFolders: []),
       ConfigDocument(
         settings: GlobalSettings(
           idleAfterSeconds: 180, attendedWaitLimitSeconds: 900, readingSecondsPer1000Tokens: 180,
           readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .nearest),
-        clients: [client("client-a", name: "Client A", terms(roundingMode: RoundingMode.none))], ignoredFolders: []),
+        clients: [client("client-a", name: "Client A", terms(roundingMode: RoundingMode.none))], ignoredFolders: [],
+        sharedFolders: []),
       document([client("client-a", name: "Client A", archived: true)], ignoredFolders: ["/Users/example/play"]),
     ]
     let examples = guide.components(separatedBy: "```yaml\n").dropFirst().map {

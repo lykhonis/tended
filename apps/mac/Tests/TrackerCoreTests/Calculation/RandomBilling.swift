@@ -99,7 +99,7 @@ struct RandomBilling {
         readingSecondsPer1000Tokens: random.integer(0...40) * 10, readingLimitSeconds: random.integer(0...90) * 10,
         agentRunLimitSeconds: 7200, roundingStepMinutes: settings.roundingStepMinutes,
         roundingMode: settings.roundingMode),
-      clients: clients, ignoredFolders: ["/work/a/play"])
+      clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [])
   }
 
   private mutating func terms(ownWaitLimit: Bool) -> BillingTerms {

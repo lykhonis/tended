@@ -27,7 +27,8 @@ import TrackerStore
       id: client, name: client, archived: false, terms: .defaults, projects: [],
       folders: [ConfigFolder(path: folder, projectID: nil)])
     return ConfigVersion(
-      version: number, document: ConfigDocument(settings: .defaults, clients: [owner], ignoredFolders: []),
+      version: number,
+      document: ConfigDocument(settings: .defaults, clients: [owner], ignoredFolders: [], sharedFolders: []),
       origin: .file, acceptedAt: 1, appliesFrom: day, undone: false)
   }
 
@@ -548,7 +549,8 @@ import TrackerStore
       agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .up)
     let preview = ConfigHistory(versions: [
       ConfigVersion(
-        version: 1, document: ConfigDocument(settings: long, clients: [], ignoredFolders: []), origin: .file,
+        version: 1, document: ConfigDocument(settings: long, clients: [], ignoredFolders: [], sharedFolders: []),
+        origin: .file,
         acceptedAt: 1, appliesFrom: "2026-01-01", undone: false)
     ])
     input("10:00", "10:55")

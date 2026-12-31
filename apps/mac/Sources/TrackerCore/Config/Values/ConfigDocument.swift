@@ -42,6 +42,14 @@ public struct ConfigFolder: Sendable, Equatable, Codable {
   }
 }
 
+public struct ConfigSharedFolder: Sendable, Equatable, Codable {
+  public let path: String
+
+  public init(path: String) {
+    self.path = path
+  }
+}
+
 public struct ConfigClient: Sendable, Equatable, Codable {
   private enum CodingKeys: String, CodingKey {
     case id, name, archived, terms, projects, folders
@@ -70,27 +78,42 @@ public struct ConfigClient: Sendable, Equatable, Codable {
 /// client, ever changes.
 public struct ConfigDocument: Sendable, Equatable, Codable {
   private enum CodingKeys: String, CodingKey {
-    case settings, clients, ignoredFolders
+    case settings, clients, ignoredFolders, sharedFolders
   }
 
   public let settings: GlobalSettings
   public let clients: [ConfigClient]
   public let ignoredFolders: [String]
+  public let sharedFolders: [ConfigSharedFolder]
 
-  public init(settings: GlobalSettings, clients: [ConfigClient], ignoredFolders: [String]) {
+  public init(
+    settings: GlobalSettings, clients: [ConfigClient], ignoredFolders: [String], sharedFolders: [ConfigSharedFolder]
+  ) {
     self.settings = settings
     self.clients = clients
     self.ignoredFolders = ignoredFolders
+    self.sharedFolders = sharedFolders
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    settings = try container.decode(GlobalSettings.self, forKey: .settings)
+    clients = try container.decode([ConfigClient].self, forKey: .clients)
+    ignoredFolders = try container.decode([String].self, forKey: .ignoredFolders)
+    sharedFolders =
+      container.contains(.sharedFolders)
+      ? try container.decode([ConfigSharedFolder].self, forKey: .sharedFolders) : []
   }
 }
 
 extension ConfigDocument {
   public func replacing(
-    settings: GlobalSettings? = nil, clients: [ConfigClient]? = nil, ignoredFolders: [String]? = nil
+    settings: GlobalSettings? = nil, clients: [ConfigClient]? = nil, ignoredFolders: [String]? = nil,
+    sharedFolders: [ConfigSharedFolder]? = nil
   ) -> ConfigDocument {
     ConfigDocument(
       settings: settings ?? self.settings, clients: clients ?? self.clients,
-      ignoredFolders: ignoredFolders ?? self.ignoredFolders)
+      ignoredFolders: ignoredFolders ?? self.ignoredFolders, sharedFolders: sharedFolders ?? self.sharedFolders)
   }
 }
 
