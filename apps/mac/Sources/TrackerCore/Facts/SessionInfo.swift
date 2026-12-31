@@ -36,3 +36,9 @@ public struct SessionInfo: Sendable, Equatable, Codable {
     (folders.last(atOrBefore: moment, by: \.at) ?? folders.first)?.directory
   }
 }
+
+extension [SessionInfo] {
+  var topLevelIDs: [String: String] {
+    Dictionary(map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
+  }
+}

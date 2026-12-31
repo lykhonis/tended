@@ -5,7 +5,7 @@ struct TurnCorrections {
   private let byTime: [Correction]
 
   init(_ corrections: [Correction], sessions: [SessionInfo]) {
-    let topLevelIDs = Dictionary(sessions.map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
+    let topLevelIDs = sessions.topLevelIDs
     let counted = corrections.counted
     bySession = counted.reduce(into: [:]) { bySession, correction in
       guard let sessionID = correction.sessionID else { return }

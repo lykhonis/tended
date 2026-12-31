@@ -61,7 +61,7 @@ extension Timeline {
     let past = observations.filter { $0.at <= now }.inOrder()
     let limits = AttentionLimits(settings: settings, terms: terms, zones: zones)
     let sessions = Facts.sessions(observations: observations)
-    let topLevelIDs = Dictionary(sessions.map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
+    let topLevelIDs = sessions.topLevelIDs
     let runs = CountedRuns(agentRuns, observations: observations, topLevelIDs: topLevelIDs)
     let evidence = front(past: past, topLevelIDs: topLevelIDs, runs: runs, targets: targets, limits: limits)
     let rules = AttentionRules(

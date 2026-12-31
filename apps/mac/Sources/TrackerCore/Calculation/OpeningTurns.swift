@@ -5,7 +5,7 @@ extension TurnTarget {
   static func opening(
     in range: TimeRange, observations: [Observation], sessions: [SessionInfo], targets: TargetMap
   ) -> [TurnTarget] {
-    let topLevelIDs = Dictionary(sessions.map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
+    let topLevelIDs = sessions.topLevelIDs
     let families = Dictionary(grouping: observations) { $0.sessionID.flatMap { topLevelIDs[$0] } }
     return sessions.compactMap { session in
       let family = families[session.id] ?? []
