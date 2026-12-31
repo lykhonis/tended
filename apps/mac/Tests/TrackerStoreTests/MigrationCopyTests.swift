@@ -5,12 +5,15 @@ import TrackerCore
 import TrackerStore
 
 @Suite struct MigrationCopyTests {
-  private static let newTables: Set<String> = [
-    "import_range", "import_session", "config_version", "config_action", "correction", "report_snapshot", "config_file",
+  private static let newTables = Set(FirstUsableDatabase.addedTables)
+
+  private static let databaseAndItsCopies = [
+    "tracker.sqlite", "tracker.sqlite.before-first-usable-version", "tracker.sqlite.before-windows-and-chrome",
   ]
 
   private let file: TemporaryDatabase
   private var copy: String { file.path + ".before-first-usable-version" }
+  private var secondCopy: String { file.path + ".before-windows-and-chrome" }
   private var partial: String { copy + ".partial" }
   private var folder: String { URL(filePath: file.path).deletingLastPathComponent().path(percentEncoded: false) }
 
@@ -58,7 +61,7 @@ import TrackerStore
     _ = try file.open()
     try expectCopy(of: rows)
     try expectMigrated(with: rows)
-    #expect(try names() == ["tracker.sqlite", "tracker.sqlite.before-first-usable-version"])
+    #expect(try names() == Self.databaseAndItsCopies)
   }
 
   @Test func onlyTheOwnerCanReadTheCopy() throws {
@@ -98,7 +101,7 @@ import TrackerStore
   @Test func aMigratedDatabaseIsNotCopiedAgain() throws {
     try EarlierDatabase.make(at: file.path)
     _ = try file.open()
-    try FileManager.default.removeItem(atPath: copy)
+    for copy in [copy, secondCopy] { try FileManager.default.removeItem(atPath: copy) }
     _ = try file.open()
     #expect(try names() == ["tracker.sqlite"])
   }
@@ -122,7 +125,7 @@ import TrackerStore
     _ = try file.open()
     try expectCopy(of: rows)
     try expectMigrated(with: rows)
-    #expect(try names() == ["tracker.sqlite", "tracker.sqlite.before-first-usable-version"])
+    #expect(try names() == Self.databaseAndItsCopies)
   }
 
   @Test func aMigrationThatFailsLeavesTheDatabaseAsItWasBesideItsCopy() throws {
@@ -162,6 +165,26 @@ import TrackerStore
     try expectMigrated(with: rows)
   }
 
+  @Test func whenTheSecondCopyFailsOnlyTheFirstMigrationHasRun() throws {
+    let rows = try EarlierDatabase.rows(try EarlierDatabase.make(at: file.path))
+    try FileManager.default.createDirectory(atPath: secondCopy + "/inside", withIntermediateDirectories: true)
+
+    let error = #expect(throws: MigrationCopyError.self) { try file.open() }
+    #expect(error?.path == secondCopy)
+    let plain = try PlainConnection(path: file.path)
+    #expect(
+      try plain.rows("SELECT identifier FROM grdb_migrations ORDER BY rowid")
+        == [["recording"], ["first-usable-version"]])
+    #expect(try !tables(plain).contains("capture_review"))
+    try expectCopy(of: rows)
+    try expectMigrated(with: rows)
+
+    try FileManager.default.removeItem(atPath: secondCopy)
+    _ = try file.open()
+    #expect(try tables(plain).contains("capture_review"))
+    try expectMigrated(with: rows)
+  }
+
   @Test func aFolderThatCannotBeWrittenStopsTheMigration() throws {
     let rows = try EarlierDatabase.rows(try EarlierDatabase.make(at: file.path))
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
@@ -183,7 +206,7 @@ import TrackerStore
     }
     try expectCopy(of: rows)
     try expectMigrated(with: rows)
-    #expect(try names() == ["tracker.sqlite", "tracker.sqlite.before-first-usable-version"])
+    #expect(try names() == Self.databaseAndItsCopies)
   }
 
   @Test(arguments: 0..<30)
@@ -193,9 +216,9 @@ import TrackerStore
       try await group.waitForAll()
     }
     let applied = try PlainConnection(path: file.path).rows("SELECT identifier FROM grdb_migrations ORDER BY rowid")
-    #expect(applied == [["recording"], ["first-usable-version"]])
-    // One that comes between the two migrations copies a file without rows.
-    if FileManager.default.fileExists(atPath: copy) {
+    #expect(applied == [["recording"], ["first-usable-version"], ["windows-and-chrome"]])
+    // One that comes between two migrations copies a file without rows.
+    for copy in [copy, secondCopy] where FileManager.default.fileExists(atPath: copy) {
       #expect(try PlainConnection(path: copy).dump("observation").isEmpty)
     }
   }
@@ -218,7 +241,7 @@ import TrackerStore
     }
     Thread.sleep(forTimeInterval: 0.2)
     for statement in added { try plain.execute(statement) }
-    try plain.execute("INSERT INTO grdb_migrations VALUES ('first-usable-version')")
+    try plain.execute("INSERT INTO grdb_migrations VALUES ('first-usable-version'), ('windows-and-chrome')")
     try plain.execute("COMMIT")
     opening.wait()
     try opened.withLock { $0 }?.get()

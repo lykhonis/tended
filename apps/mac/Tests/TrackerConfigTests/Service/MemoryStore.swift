@@ -38,6 +38,7 @@ final class MemoryStore: Sendable {
     var undone: Set<Int> = []
     var hash: String?
     var references = ConfigReferences(clientIDs: [], projectIDs: [:])
+    var captureReviews: Set<Int> = []
     var writes: [Write] = []
     var failing: Set<Call> = []
     var undoCalls: [[Int]] = []
@@ -170,6 +171,15 @@ final class MemoryStore: Sendable {
         }
       }
     }
+
+    func appendCaptureReview(version: Int, at: Int64) throws {
+      try refuse(unless: store.versions.indices.contains(version - 1))
+      try power.run("store capture review") {
+        try store.call(.appendAction) { state in _ = state.captureReviews.insert(version) }
+      }
+    }
+
+    func captureReviewedThrough() throws -> Int { try read { $0.captureReviews.max() ?? 0 } }
 
     private func refuse(unless isAccepted: Bool) throws {
       guard isAccepted else { throw RefusedByStore() }
