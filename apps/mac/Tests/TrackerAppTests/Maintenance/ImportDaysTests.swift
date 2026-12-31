@@ -69,18 +69,42 @@ import TrackerCore
     }
   }
 
-  private func type(_ digits: [(String, UInt16)], into picker: Int, of window: KeyWindow) throws {
-    let pickers = window.descendants(NSDatePicker.self).sorted {
+  private func datePickers(_ window: KeyWindow) -> [NSDatePicker] {
+    window.descendants(NSDatePicker.self).sorted {
       $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX
     }
+  }
+
+  private func datePicker(at index: Int, in window: KeyWindow) -> NSDatePicker? {
+    datePickers(window).dropFirst(index).first
+  }
+
+  private func isEditing(_ window: KeyWindow) -> Bool {
+    datePickers(window).contains { $0.currentEditor() != nil }
+  }
+
+  private func focus(_ index: Int, in window: KeyWindow) throws {
+    let target = datePicker(at: index, in: window)
+    try #require(target != nil)
     window.makeFirstResponder(nil)
-    window.makeFirstResponder(pickers[picker])
+    window.makeFirstResponder(target)
+  }
+
+  private func reached(_ condition: @MainActor () -> Bool) async {
+    await until(condition)
+    #expect(condition())
+  }
+
+  private func type(_ digits: [(String, UInt16)], into picker: Int, of window: KeyWindow) throws {
+    try focus(picker, in: window)
     for (digit, code) in digits { window.sendEvent(try key(digit, code, in: window)) }
   }
 
-  private func pressReturn(in window: KeyWindow) async throws {
+  private func pressReturn(in window: KeyWindow, at picker: Int) async throws {
+    if !isEditing(window) { try focus(picker, in: window) }
+    let focused = window.firstResponder
     #expect(window.performKeyEquivalent(with: try key("\r", 36, in: window)))
-    try await Task.sleep(for: .milliseconds(100))
+    await reached { window.firstResponder !== focused }
   }
 
   private func january(_ first: Int64, _ last: Int64) -> TimeRange {
@@ -99,14 +123,15 @@ import TrackerCore
     let bench = MaintenanceBench()
     try await whileSheetIsOpen(bench) { window in
       bench.history.days?.to = Date(milliseconds: january(12, 12).start + 43_200_000)
-      try await Task.sleep(for: .milliseconds(100))
+      await reached { datePicker(at: 1, in: window)?.dateValue == bench.history.days?.to }
       try type(digits, into: picker, of: window)
-      for _ in 0..<2 { try await pressReturn(in: window) }
+      for _ in 0..<2 { try await pressReturn(in: window, at: picker) }
       #expect(bench.importer.calls.isEmpty)
       #expect(bench.history.days?.range == january(first, last))
       bench.seconds.over.value = [1]
-      try await Task.sleep(for: .milliseconds(100))
-      try await pressReturn(in: window)
+      await reached { bench.history.days?.hasUnseenCorrection == false }
+      try await pressReturn(in: window, at: picker)
+      await reached { !bench.importer.calls.isEmpty }
       #expect(bench.importer.calls == [.start(january(first, last))])
     }
   }
@@ -119,15 +144,15 @@ import TrackerCore
       try type(twenty, into: 1, of: window)
       await until { bench.seconds.started.value == 1 }
       try type(twenty, into: 0, of: window)
-      try await Task.sleep(for: .milliseconds(100))
+      await reached { bench.history.days?.corrections == 2 }
       bench.seconds.over.value = [1]
-      try await Task.sleep(for: .milliseconds(100))
-      try await pressReturn(in: window)
+      try await pressReturn(in: window, at: 0)
       #expect(bench.importer.calls.isEmpty)
       #expect(bench.history.days?.range == january(15, 15))
       bench.seconds.over.value = [1, 2]
-      try await Task.sleep(for: .milliseconds(100))
-      try await pressReturn(in: window)
+      await reached { bench.history.days?.hasUnseenCorrection == false }
+      try await pressReturn(in: window, at: 0)
+      await reached { !bench.importer.calls.isEmpty }
       #expect(bench.importer.calls == [.start(january(15, 15))])
     }
   }
@@ -136,9 +161,10 @@ import TrackerCore
     let bench = MaintenanceBench()
     try await whileSheetIsOpen(bench) { window in
       try type(twenty, into: 1, of: window)
-      try await Task.sleep(for: .milliseconds(100))
+      await reached { bench.history.days?.corrections == 1 }
       try type([("1", 18), ("2", 19)], into: 1, of: window)
-      try await pressReturn(in: window)
+      try await pressReturn(in: window, at: 1)
+      await reached { !bench.importer.calls.isEmpty }
       #expect(bench.importer.calls == [.start(january(9, 12))])
     }
   }
@@ -147,9 +173,9 @@ import TrackerCore
     let bench = MaintenanceBench()
     try await whileSheetIsOpen(bench) { window in
       try type(twenty, into: 1, of: window)
-      try await Task.sleep(for: .milliseconds(100))
+      await reached { bench.history.days?.corrections == 1 }
       try type([("1", 18), ("2", 19)], into: 0, of: window)
-      try await pressReturn(in: window)
+      try await pressReturn(in: window, at: 0)
       #expect(bench.importer.calls.isEmpty)
       #expect(bench.history.days?.range == january(12, 15))
     }
@@ -159,7 +185,8 @@ import TrackerCore
     let bench = MaintenanceBench()
     try await whileSheetIsOpen(bench) { window in
       try type([("1", 18), ("5", 23)], into: 0, of: window)
-      try await pressReturn(in: window)
+      try await pressReturn(in: window, at: 0)
+      await reached { !bench.importer.calls.isEmpty }
       #expect(bench.importer.calls == [.start(january(15, 15))])
     }
   }
@@ -169,7 +196,7 @@ import TrackerCore
     await until { bench.history.canImport }
     bench.history.askForDays()
     let window = KeyWindow(NSHostingController(rootView: Sheet(model: bench.history)))
-    try await Task.sleep(for: .milliseconds(100))
+    await reached { datePickers(window).count == 2 }
     try await steps(window)
     bench.givesUp.value = true
     following.cancel()
