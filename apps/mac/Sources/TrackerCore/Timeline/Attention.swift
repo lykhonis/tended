@@ -100,9 +100,7 @@ extension Timeline {
     past: [Observation], topLevelIDs: [String: String], runs: CountedRuns, targets: TargetMap, limits: AttentionLimits
   ) -> FrontEvidence {
     let actions = past.enumerated().compactMap { order, observation -> OwnerAction? in
-      guard let sessionID = observation.sessionID,
-        observation.isOwnerAction(inTopLevelSession: topLevelIDs[sessionID] == sessionID)
-      else { return nil }
+      guard let sessionID = observation.ownerActionSessionID(topLevelIDs: topLevelIDs) else { return nil }
       return OwnerAction(
         observation, order: Int64(order), sessionID: sessionID, runs: runs, limits: limits,
         target: targets.decision(sessionID: sessionID, at: observation.at).target)

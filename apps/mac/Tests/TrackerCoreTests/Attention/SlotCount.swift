@@ -176,7 +176,11 @@ struct SlotCount {
 
   private func isAction(_ observation: Observation) -> Bool {
     let isTopLevel = day.sessions.contains { $0.id == observation.sessionID && $0.parentID == nil }
-    return observation.isOwnerAction(inTopLevelSession: isTopLevel)
+    return switch observation.data {
+    case .promptSent(_, let automation): isTopLevel && !automation
+    case .ownerAnswered, .resultViewed: observation.sessionID != nil
+    default: false
+    }
   }
 
   private func lastAction(at moment: Int64) -> Observation? {
