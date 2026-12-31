@@ -147,6 +147,35 @@ import TrackerCore
     #expect(model.isActing)
   }
 
+  @Test(arguments: [ConfigOverview.invalid(), .invalid(versionInForce: nil)], [true, false])
+  func aLineThatCameWhileThePopoverWasClosedIsReachedByTabAlone(line: ConfigOverview, isSeenFirst: Bool) async throws {
+    holdTheRestore()
+    let (model, window) = try await openWithKeyboard(.sample())
+    defer { window.close() }
+    let before = window.contentView?.fittingSize
+    window.goAway()
+    model.took(line)
+    await until { window.contentView?.fittingSize != before }
+    #expect(window.contentView?.fittingSize != before)
+    window.comeForward(isSeenFirst: isSeenFirst)
+    for key in [Key.space, .enter] { try await window.type(key) }
+    #expect(!model.isActing)
+    try await tabToTheRestore(model, window)
+    #expect(model.isActing)
+  }
+
+  @Test(arguments: 0..<5) func theFocusAndTheOrderOfTabStayWhenTheWindowIsSeenAgain(tabs: Int) async throws {
+    let (_, window) = try await openWithKeyboard(.sample(fileWriteFailed: true), hasSessions: true)
+    defer { window.close() }
+    for _ in 0..<tabs { await window.tab() }
+    let focused = try #require(window.firstResponder)
+    let order = await window.orderOfTab()
+    #expect(window.firstResponder === focused && Set(order).count == 4)
+    NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+    #expect(window.firstResponder === focused)
+    #expect(await window.orderOfTab() == order && window.firstResponder === focused)
+  }
+
   @Test func withoutWordsThePopoverIsAsHighAsBefore() {
     let before = height(popover(nil))
     #expect(before > 0 && height(popover(bench.model())) == before)

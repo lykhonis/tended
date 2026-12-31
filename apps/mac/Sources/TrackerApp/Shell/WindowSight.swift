@@ -57,7 +57,11 @@ final class SightView: NSView {
   }
 
   @objc private func sightChanged() {
-    if let window { changed(window.occlusionState.contains(.visible)) }
+    guard let window else { return }
+    let isVisible = window.occlusionState.contains(.visible)
+    // Tab does not find what SwiftUI added while the window was closed.
+    if isVisible { window.recalculateKeyViewLoop() }
+    changed(isVisible)
   }
 }
 

@@ -45,22 +45,36 @@ final class KeyboardWindow: NSPanel {
     try #require(hasFocus.value)
   }
 
-  func hide() async {
+  func goAway() {
     isSeen = false
     orderOut(nil)
+  }
+
+  func hide() async {
+    goAway()
     await until { !hasFocus.value }
   }
 
-  func comeForward() {
-    isSeen = true
+  func comeForward(isSeenFirst: Bool = true) {
+    if isSeenFirst { isSeen = true }
     Self.front = self
     orderFrontRegardless()
     becomeKey()
+    if !isSeenFirst { isSeen = true }
   }
 
   func tab() async {
     selectNextKeyView(nil)
     await Self.whatFollows()
+  }
+
+  func orderOfTab() async -> [ObjectIdentifier] {
+    var order: [ObjectIdentifier] = []
+    while let next = firstResponder.map(ObjectIdentifier.init), !order.contains(next) {
+      order.append(next)
+      await tab()
+    }
+    return order
   }
 
   func type(_ key: Key) async throws {
