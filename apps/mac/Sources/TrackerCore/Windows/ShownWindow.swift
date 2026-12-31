@@ -42,21 +42,41 @@ public enum WindowFront: Sendable, Equatable, Codable {
     case state, app, appName, title, document, documentKind, address, webApp
   }
 
+  private struct AnyKey: CodingKey {
+    let stringValue: String
+    let intValue: Int? = nil
+
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+  }
+
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: Key.self)
     switch try container.decode(State.self, forKey: .state) {
-    case .withheld: self = .withheld
-    case .none: self = .none
+    case .withheld:
+      try Self.checkStateIsAlone(in: decoder)
+      self = .withheld
+    case .none:
+      try Self.checkStateIsAlone(in: decoder)
+      self = .none
     case .shown:
       self = .shown(
         ShownWindow(
           app: try container.decode(String.self, forKey: .app),
-          appName: try container.decodeIfPresent(String.self, forKey: .appName),
-          title: try container.decodeIfPresent(String.self, forKey: .title),
-          document: try container.decodeIfPresent(String.self, forKey: .document),
-          documentKind: try container.decodeIfPresent(DocumentKind.self, forKey: .documentKind),
-          address: try container.decodeIfPresent(WebAddress.self, forKey: .address),
-          webApp: try container.decodeIfPresent(WebAppOrigin.self, forKey: .webApp)))
+          appName: try container.decodeWhenPresent(String.self, forKey: .appName),
+          title: try container.decodeWhenPresent(String.self, forKey: .title),
+          document: try container.decodeWhenPresent(String.self, forKey: .document),
+          documentKind: try container.decodeWhenPresent(DocumentKind.self, forKey: .documentKind),
+          address: try container.decodeWhenPresent(WebAddress.self, forKey: .address),
+          webApp: try container.decodeWhenPresent(WebAppOrigin.self, forKey: .webApp)))
+    }
+  }
+
+  private static func checkStateIsAlone(in decoder: any Decoder) throws {
+    let fields = try decoder.container(keyedBy: AnyKey.self).allKeys
+    guard fields.map(\.stringValue) == [Key.state.rawValue] else {
+      throw DecodingError.dataCorrupted(
+        .init(codingPath: decoder.codingPath, debugDescription: "A state that shows nothing carries another field"))
     }
   }
 

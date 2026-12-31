@@ -558,12 +558,12 @@ test("the shared valid lines hold every kind, source, focus and drop reason, as 
       ...["prompt.sent", "response.finished", "result.viewed", "run.alive", "run.ended", "run.started"],
       ...["screen.locked", "screen.unlocked", "session.removed", "session.seen"],
       ...["spool.closed", "spool.dropped", "spool.opened", "system.slept", "system.woke", "timezone.changed"],
-      ...["view.alive", "view.changed", "view.closed"],
+      ...["view.alive", "view.changed", "view.closed", "window.front"],
     ],
   );
   assert.deepEqual(
     values(({ source }) => source),
-    ["manual", "opencode.import", "opencode.server", "opencode.tui", "presence"],
+    ["manual", "opencode.import", "opencode.server", "opencode.tui", "presence", "window"],
   );
   assert.deepEqual(
     values(({ data }) => data.focus),

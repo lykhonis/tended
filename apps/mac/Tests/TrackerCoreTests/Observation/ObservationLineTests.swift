@@ -181,6 +181,58 @@ import TrackerCore
     #expect(ObservationLine.parse(line) == .skipped(.notJSON))
   }
 
+  @Test func aLineOfAWebAppParsesToItself() throws {
+    let line = window(
+      #"{"state":"shown","app":"com.example.browser.app.abc","webApp":{"parent":"com.example.browser","host":"a.example"}}"#
+    )
+    let front = WindowFront.shown(
+      ShownWindow(
+        app: "com.example.browser.app.abc", appName: nil, title: nil, document: nil, documentKind: nil, address: nil,
+        webApp: WebAppOrigin(parent: "com.example.browser", host: "a.example")))
+    #expect(data(of: line) == .windowFront(front))
+    let observation = Observation(id: "id-1", source: .window, at: 1, sessionID: nil, data: .windowFront(front))
+    #expect(try ObservationLine.parse(SpoolLines.encode(observation)) == .observation(observation))
+  }
+
+  @Test(arguments: [
+    "{}", #"{"state":"hidden"}"#, #"{"state":"shown"}"#, #"{"state":"shown","title":"A"}"#,
+    #"{"state":"shown","app":""}"#, #"{"state":"shown","app":"a","document":"a.txt"}"#,
+    #"{"state":"shown","app":"a","webApp":{"host":"a.example"}}"#,
+    #"{"state":"shown","app":"a","webApp":{"parent":"b"}}"#,
+  ])
+  func aWindowWithoutWhatItsStateNeedsIsWrongShape(json: String) {
+    #expect(ObservationLine.parse(window(json)) == .skipped(.wrongShape))
+  }
+
+  @Test(
+    arguments: ["withheld", "none"],
+    [
+      #""app":"a""#, #""appName":"A""#, #""title":"A""#, #""document":"/a""#, #""documentKind":"file""#,
+      #""address":{"scheme":"https"}"#, #""webApp":{"parent":"b","host":"a.example"}"#, #""app":null"#, #""other":1"#,
+    ])
+  func aStateThatShowsNothingCarriesNoOtherField(state: String, field: String) {
+    #expect(data(of: window(#"{"state":"\#(state)"}"#)) != nil)
+    #expect(ObservationLine.parse(window(#"{"state":"\#(state)",\#(field)}"#)) == .skipped(.wrongShape))
+  }
+
+  @Test(arguments: [
+    #""appName":null"#, #""title":null"#, #""document":null"#, #""documentKind":null"#, #""address":null"#,
+    #""webApp":null"#, #""address":{"scheme":"https","host":null}"#, #""address":{"scheme":"https","port":null}"#,
+    #""address":{"scheme":"https","path":null}"#,
+  ])
+  func aFieldOfAWindowIsLeftOutAndNeverNull(field: String) {
+    #expect(ObservationLine.parse(window(#"{"state":"shown","app":"a",\#(field)}"#)) == .skipped(.wrongShape))
+  }
+
+  @Test func aWindowWithASessionIsWrongShape() {
+    let line = SpoolLines.line(source: #""window""#, kind: "window.front", data: #"{"state":"none"}"#)
+    #expect(ObservationLine.parse(line) == .skipped(.wrongShape))
+  }
+
+  private func window(_ json: String) -> Data {
+    SpoolLines.line(source: #""window""#, kind: "window.front", sessionID: nil, data: json)
+  }
+
   private func view(_ json: String) -> Data {
     SpoolLines.line(source: #""opencode.tui""#, kind: "view.changed", data: json)
   }

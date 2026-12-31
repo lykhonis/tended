@@ -2,7 +2,12 @@ import Foundation
 
 public struct WebAddress: Sendable, Equatable, Codable {
   public static let hostLimit = 253
+  public static let schemeLimit = 64
   static let portRange = 1...65_535
+
+  private enum CodingKeys: String, CodingKey {
+    case scheme, host, port, path
+  }
 
   public let scheme: String
   public let host: String?
@@ -16,6 +21,14 @@ public struct WebAddress: Sendable, Equatable, Codable {
     self.path = path
   }
 
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    scheme = try container.decode(String.self, forKey: .scheme)
+    host = try container.decodeWhenPresent(String.self, forKey: .host)
+    port = try container.decodeWhenPresent(Int.self, forKey: .port)
+    path = try container.decodeWhenPresent(String.self, forKey: .path)
+  }
+
   public var effectivePort: Int? {
     if let port { return port }
     return WebAddress.defaultPorts[scheme]
@@ -24,6 +37,7 @@ public struct WebAddress: Sendable, Equatable, Codable {
   public static func stored(from text: String) -> WebAddress? {
     guard let components = URLComponents(string: text), let rawScheme = components.scheme else { return nil }
     let scheme = rawScheme.lowercased()
+    guard !scheme.isEmpty, scheme.count <= schemeLimit else { return nil }
     guard let defaultPort = defaultPorts[scheme] else {
       return WebAddress(scheme: scheme, host: nil, port: nil, path: nil)
     }
