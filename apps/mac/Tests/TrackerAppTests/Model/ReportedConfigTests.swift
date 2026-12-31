@@ -18,11 +18,14 @@ import TrackerConfig
     service.set { [locked] in
       $0.look = { throw locked }
       $0.restoreFile = { throw locked }
+      $0.undo = { throw locked }
     }
     await #expect(throws: locked) { try await config.look() }
     #expect(reported.value == [locked])
     await #expect(throws: locked) { try await config.restoreFile(replacing: .broken) }
     #expect(reported.value == [locked, locked])
+    await #expect(throws: locked) { try await config.undo(version: 2, versionInForce: 2) }
+    #expect(reported.value == [locked, locked, locked])
   }
 
   @Test func whatWorksIsNotReported() async throws {
@@ -31,7 +34,8 @@ import TrackerConfig
       service.set { $0.restoreFile = { result } }
       #expect(try await config.restoreFile(replacing: .broken) == result)
     }
-    #expect(
-      service.calls == [.look] + Array(repeating: .restoreFile(replacing: .broken), count: 3) && reported.value.isEmpty)
+    #expect(try await config.undo(version: 2, versionInForce: 3) == .undone(.holds(.version)))
+    let calls = [FakeConfigService.Call.look] + Array(repeating: .restoreFile(replacing: .broken), count: 3)
+    #expect(service.calls == calls + [.undo(version: 2, versionInForce: 3)] && reported.value.isEmpty)
   }
 }

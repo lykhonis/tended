@@ -161,7 +161,9 @@ import TrackerConfig
     config.set { $0.restoreFile = { .fileChanged } }
     let model = bench.model(isPopoverOpen: true, showing: .invalid())
     await model.act(.restore(.broken))
-    #expect(config.calls == [.restoreFile(replacing: .broken)] && model.banner == nil)
+    #expect(config.calls == [.restoreFile(replacing: .broken)])
+    #expect(
+      model.banner?.explanation.text == "The file changed before it was restored. Nothing was restored.")
     #expect(model.words?.issue == "Line 14: The rate is not an amount.")
   }
 

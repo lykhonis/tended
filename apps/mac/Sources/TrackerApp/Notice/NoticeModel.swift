@@ -4,13 +4,21 @@ import TrackerConfig
 @MainActor @Observable
 final class NoticeModel {
   private struct Failure {
+    enum End: Equatable {
+      case nextPress
+      case line(of: NoticeWords.Action?)
+    }
+
     let banner: Banner
-    let action: NoticeWords.Action?
+    let end: End
   }
 
   private var failure: Failure?
   private var actionsOfTheOpening: Set<NoticeWords.Action> = []
+  private var hasActed = false
   private(set) var isActing = false
+  private var undoing: NoticeWords?
+  private(set) var takenBack: TakenBack?
   private var overview: ConfigOverview?
   private var isPopoverOpen: Bool
   private let config: ReportedConfig
@@ -48,8 +56,12 @@ final class NoticeModel {
   var banner: Banner? { failure?.banner }
 
   var words: NoticeWords? {
-    guard var words = wordsWithAction else { return nil }
-    if let action = words.action, !isOffered(action) { words.action = nil }
+    if line == nil || line == .notice {
+      if let undoing { return undoing }
+      if takenBack != nil { return nil }
+    }
+    guard let words = wordsWithAction else { return nil }
+    if let action = words.action, !isOffered(action) { return words.holdingBackTheAction() }
     return words
   }
 
@@ -60,43 +72,65 @@ final class NoticeModel {
 
   // The second click of a double click lands on whatever took the place of the first button.
   private func isOffered(_ action: NoticeWords.Action) -> Bool {
-    action.takesReturn || actionsOfTheOpening.isSubset(of: [action])
+    if action.takesReturn { return true }
+    if case .undo = action, hasActed { return false }
+    return actionsOfTheOpening.isSubset(of: [action])
   }
 
+  var takenBackWords: NoticeWords? {
+    takenBack?.words(fileIsCurrent: overview?.state == .current && overview?.fileWriteFailed == false)
+  }
+
+  var isSilent: Bool { words == nil && takenBackWords == nil && banner == nil }
+
   func took(_ overview: ConfigOverview) {
+    if let version = overview.versionInForce { takenBack?.took(versionInForce: version) }
     self.overview = overview
     lineMayHaveChanged()
   }
 
   func popoverOpened() {
     isPopoverOpen = true
-    actionsOfTheOpening = []
+    forgetTheOpening()
     lineMayHaveChanged()
   }
 
   func popoverClosed() {
     guard isPopoverOpen else { return }
     isPopoverOpen = false
-    actionsOfTheOpening = []
+    forgetTheOpening()
     failure = nil
+    takenBack = nil
+  }
+
+  private func forgetTheOpening() {
+    actionsOfTheOpening = []
+    hasActed = false
+  }
+
+  private func acted(_ action: NoticeWords.Action) {
+    guard isPopoverOpen else { return }
+    actionsOfTheOpening.insert(action)
+    hasActed = true
   }
 
   func act(_ action: NoticeWords.Action) async {
-    guard !isActing, action == words?.action else { return }
+    guard !isActing, let shown = words, action == shown.action else { return }
     isActing = true
+    acted(action)
     defer {
       isActing = false
-      if isPopoverOpen { actionsOfTheOpening.insert(action) }
+      acted(action)
     }
     failure = nil
     do {
-      try await perform(action)
+      try await perform(action, shown)
     } catch {
-      show(.of(error), on: action)
+      show(.of(error), until: .line(of: action))
     }
   }
 
-  private func perform(_ action: NoticeWords.Action) async throws {
+  private func perform(_ action: NoticeWords.Action, _ shown: NoticeWords) async throws {
     switch action {
     case .tryStart: await start.start()
     case .tryLook: try await config.look()
@@ -104,28 +138,56 @@ final class NoticeModel {
     case .writeAgain: try await restoreFile(replacing: nil)
     case .restore(let file), .replaceWithStarter(let file):
       try await restoreFile(replacing: file)
+    case .undo(let version, let versionInForce):
+      try await undo(version: version, versionInForce: versionInForce, shown: shown)
     }
   }
 
   private func restoreFile(replacing file: ConfigFileID?) async throws {
     let result = try await config.restoreFile(replacing: file)
     took(await config.service.overview)
-    guard result == .writeFailed else { return }
-    show(
-      Explanation(text: "The file could not be written. Check that the folder can be written."),
-      on: wordsWithAction?.action)
+    if case .restored(let text) = result { takenBack?.holdsStarter = text == .starter }
+    switch result {
+    case .restored: break
+    case .fileChanged:
+      guard file != nil else { return }
+      show(
+        Explanation(text: "The file changed before it was restored. Nothing was restored."), until: .nextPress)
+    case .writeFailed:
+      show(
+        Explanation(text: "The file could not be written. Check that the folder can be written."),
+        until: .line(of: wordsWithAction?.action))
+    }
   }
 
-  private func show(_ explanation: Explanation, on action: NoticeWords.Action?) {
-    failure = Failure(banner: Banner(explanation: explanation, isError: true), action: action)
+  private func undo(version: Int, versionInForce: Int, shown: NoticeWords) async throws {
+    undoing = shown
+    defer {
+      undoing = nil
+      lineMayHaveChanged()
+    }
+    let result = try await config.undo(version: version, versionInForce: versionInForce)
+    took(await config.service.overview)
+    if case .undone(let file) = result {
+      takenBack = TakenBack(
+        changes: shown.changes, versionInForce: versionInForce, holdsStarter: file == .holds(.starter))
+    }
+    if let refusal = UndoWords.refusal(result) {
+      show(Explanation(text: refusal), until: .nextPress)
+    }
+  }
+
+  private func show(_ explanation: Explanation, until end: Failure.End) {
+    failure = Failure(banner: Banner(explanation: explanation, isError: true), end: end)
     lineMayHaveChanged()
   }
 
   private func lineMayHaveChanged() {
-    if let failure, failure.action != wordsWithAction?.action { self.failure = nil }
+    let present = wordsWithAction?.action
+    if case .line(let action) = failure?.end, action?.isOfTheSameLine(as: present) != true { failure = nil }
     guard isPopoverOpen else { return }
-    if let action = wordsWithAction?.action { actionsOfTheOpening.insert(action) }
-    guard line == .notice, let notice = overview?.notice else { return }
+    if let present { actionsOfTheOpening.insert(present) }
+    guard line == .notice, undoing == nil, takenBack == nil, let notice = overview?.notice else { return }
     mark.shown(version: notice.version)
   }
 

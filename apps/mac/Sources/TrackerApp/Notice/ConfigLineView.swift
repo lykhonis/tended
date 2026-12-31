@@ -1,51 +1,93 @@
 import SwiftUI
 
 struct ConfigLineView: View {
-  let words: NoticeWords
+  private enum Place { case first, second, action }
+
+  let words: NoticeWords?
+  var takenBack: NoticeWords?
   var banner: Banner?
   var isActing = false
   let leads: Bool
   let act: (NoticeWords.Action) -> Void
-  @FocusState private var isActionFocused: Bool
+  @FocusState private var focus: Place?
+  @State private var pressed: NoticeWords.Action?
   @Environment(\.isSeen) private var isSeen
 
   var body: some View {
     VStack(alignment: .leading, spacing: NoticeLook.spacing) {
-      VStack(alignment: .leading, spacing: Look.Popover.lineGap) {
-        Text(words.text)
-          .fontWeight(.medium)
-          .accessibilityAddTraits(.isHeader)
-        ForEach([words.issue, words.detail].compactMap(\.self), id: \.self) {
-          Text($0).foregroundStyle(.secondary)
-        }
-      }
-      .fixedSize(horizontal: false, vertical: true)
-      // At the opening macOS gives the focus to the first control, so the words come before a button that writes.
-      .focusable(words.action?.takesReturn == false, interactions: .activate)
-      if !words.changes.isEmpty { ChangeList(changes: words.changes) }
-      if let technical = words.technical { TechnicalDetails(text: technical) }
-      if let banner { BannerView(banner: banner) }
-      if let action = words.action {
-        button(action)
-          .controlSize(.large)
-          .disabled(isActing)
-          .focused($isActionFocused)
-          .id(action)
+      // One place for the notice and for what was taken back, because only words that already show can take the focus.
+      block(takenBack ?? words, .first, banner: takenBack == nil ? banner : nil)
+      if takenBack != nil {
+        if let words { block(words, .second, banner: banner) } else if let banner { BannerView(banner: banner) }
       }
     }
     .monospacedDigit()
     .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Configuration")
-    .onChange(of: isSeen) { if !isSeen { isActionFocused = false } }
+    .onChange(of: isSeen) { if !isSeen { focus = nil } }
+    .onChange(of: isActing) { if !isActing, pressed == words?.action { pressed = nil } }
+    // macOS would give the focus of the button that is gone to the next one, and a second press would leave the popover.
+    .onChange(of: words?.action) { gone, action in
+      let wasInUse = focus == .action || pressed != nil && pressed == gone
+      if wasInUse, takenBack != nil || action == nil { focus = .first }
+      pressed = nil
+    }
+  }
+
+  @ViewBuilder private func block(_ words: NoticeWords?, _ place: Place, banner: Banner?) -> some View {
+    VStack(alignment: .leading, spacing: Look.Popover.lineGap) {
+      if let words {
+        Text(words.text)
+          .fontWeight(.medium)
+          .accessibilityAddTraits(.isHeader)
+        ForEach([words.issue, words.detail].compactMap(\.self), id: \.self) {
+          Text($0).foregroundStyle(.secondary)
+        }
+      } else if let banner {
+        BannerView(banner: banner)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    // At the opening macOS gives the focus to the first control, so the words come before a button that writes.
+    .focusable(words?.action?.takesReturn != true, interactions: .activate)
+    .focused($focus, equals: place)
+    if let words { rest(of: words, banner: banner) }
+  }
+
+  @ViewBuilder private func rest(of words: NoticeWords, banner: Banner?) -> some View {
+    if !words.changes.isEmpty { ChangeList(changes: words.changes) }
+    if let technical = words.technical { TechnicalDetails(text: technical) }
+    if let caution = words.caution {
+      Text(caution)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    if let banner { BannerView(banner: banner) }
+    if let action = words.action {
+      button(action)
+        .controlSize(.large)
+        .disabled(isActing)
+        .focused($focus, equals: .action)
+        .id(action)
+    } else if let heldBack = words.heldBack {
+      Text(heldBack)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private func press(_ action: NoticeWords.Action) {
+    pressed = action
+    act(action)
   }
 
   @ViewBuilder private func button(_ action: NoticeWords.Action) -> some View {
     if leads && action.takesReturn {
-      PrimaryButton(title: action.title, fills: true) { act(action) }
+      PrimaryButton(title: action.title, fills: true) { press(action) }
     } else {
       Button {
-        act(action)
+        press(action)
       } label: {
         Text(action.title).frame(maxWidth: .infinity)
       }
@@ -97,25 +139,34 @@ private struct ChangeList: View {
       action: .showFile)
     static let previewInvalidFile = NoticeWords(
       text: "The configuration file has an error", issue: "Line 12: The rate is not an amount.",
-      detail: "Restoring loses the present text of the file.", action: .restore(.text(sha256: "")))
+      caution: "Restoring loses the present text of the file.", action: .restore(.text(sha256: "")))
     static let previewWriteFailed = NoticeWords(
       text: "The configuration file could not be written", action: .writeAgain)
     static let previewNotice = previewNotice(changes: 2)
     static let previewLongNotice = previewNotice(changes: 10)
 
-    private static func previewNotice(changes: Int) -> NoticeWords {
+    static let previewCaution = previewNotice(
+      changes: 1,
+      caution: "Undo also takes back the later edits of comments. Undo replaces the file with the starter file.")
+    static let previewTakenBack = NoticeWords(
+      text: "Change undone", detail: "The file now holds the starter file.",
+      changes: ["client-1, rate: 100 → 110"])
+
+    private static func previewNotice(changes: Int, caution: String? = nil) -> NoticeWords {
       NoticeWords(
         text: "Configuration changed", detail: "From 15 Jan 2026",
-        changes: (1...changes).map { "client-\($0), rate: \(90 + 10 * $0) → \(100 + 10 * $0)" })
+        changes: (1...changes).map { "client-\($0), rate: \(90 + 10 * $0) → \(100 + 10 * $0)" }, caution: caution,
+        action: .undo(version: 2, versionInForce: 2))
     }
   }
 
   private struct LinePreview: View {
-    let words: NoticeWords
+    var words: NoticeWords?
+    var takenBack: NoticeWords?
     let scheme: ColorScheme
 
     var body: some View {
-      ConfigLineView(words: words, leads: true) { _ in }
+      ConfigLineView(words: words, takenBack: takenBack, leads: true) { _ in }
         .padding(Look.Popover.padding)
         .frame(width: Look.Popover.width)
         .preferredColorScheme(scheme)
@@ -135,4 +186,11 @@ private struct ChangeList: View {
   #Preview("Notice, dark") { LinePreview(words: .previewNotice, scheme: .dark) }
   #Preview("Notice, light") { LinePreview(words: .previewNotice, scheme: .light) }
   #Preview("Notice of ten changes") { LinePreview(words: .previewLongNotice, scheme: .dark) }
+  #Preview("Notice with a caution, dark") { LinePreview(words: .previewCaution, scheme: .dark) }
+  #Preview("Notice with a caution, light") { LinePreview(words: .previewCaution, scheme: .light) }
+  #Preview("Taken back, dark") { LinePreview(takenBack: .previewTakenBack, scheme: .dark) }
+  #Preview("Taken back, light") { LinePreview(takenBack: .previewTakenBack, scheme: .light) }
+  #Preview("Taken back above a failed write") {
+    LinePreview(words: .previewWriteFailed, takenBack: .previewTakenBack, scheme: .dark)
+  }
 #endif

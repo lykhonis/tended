@@ -40,12 +40,14 @@ import TrackerCore
 
 extension ConfigOverview {
   static func noticed(
-    _ version: Int = 2, changes: [ConfigChange] = [.rate], state: ConfigFileState = .current,
-    fileWriteFailed: Bool = false, lookProblem: ConfigLookProblem? = nil
+    _ version: Int = 2, changes: [ConfigChange] = [.rate], versionInForce: Int? = nil,
+    undoLeavesStarter: Bool = false, state: ConfigFileState = .current, fileWriteFailed: Bool = false,
+    lookProblem: ConfigLookProblem? = nil
   ) -> ConfigOverview {
     .sample(
-      state: state,
-      notice: ConfigNotice(version: version, changes: changes, appliesFrom: "2026-01-15", undoLeavesStarter: false),
+      state: state, versionInForce: versionInForce ?? version,
+      notice: ConfigNotice(
+        version: version, changes: changes, appliesFrom: "2026-01-15", undoLeavesStarter: undoLeavesStarter),
       fileWriteFailed: fileWriteFailed, lookProblem: lookProblem)
   }
 
@@ -68,7 +70,11 @@ extension ConfigFileID {
 }
 
 extension ConfigChange {
-  static let rate = ConfigChange(path: "/clients/client-a/rate", before: "100", after: "110")
+  static let rate = rate("100", "110")
+
+  static func rate(_ before: String?, _ after: String?) -> ConfigChange {
+    ConfigChange(path: "/clients/client-a/rate", before: before, after: after)
+  }
 }
 
 extension ConfigIssue {
@@ -82,6 +88,8 @@ extension ConfigIssue {
 extension NoticeWords.Action {
   static let samples = Array(sequence(first: Self.tryStart) { $0.next })
 
+  static func undoing(_ version: Int) -> Self { .undo(version: version, versionInForce: version) }
+
   private var next: Self? {
     switch self {
     case .tryStart: .tryLook
@@ -89,7 +97,12 @@ extension NoticeWords.Action {
     case .showFile: .writeAgain
     case .writeAgain: .restore(.broken)
     case .restore: .replaceWithStarter(.broken)
-    case .replaceWithStarter: nil
+    case .replaceWithStarter: .undoing(2)
+    case .undo: nil
     }
   }
+}
+
+extension FakeConfigService.Call {
+  static func undoing(_ version: Int) -> Self { .undo(version: version, versionInForce: version) }
 }

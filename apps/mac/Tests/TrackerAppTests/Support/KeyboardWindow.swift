@@ -68,12 +68,13 @@ final class KeyboardWindow: NSPanel {
     await Self.whatFollows()
   }
 
+  var focusedFrame: CGRect? {
+    (firstResponder as? NSView).map { $0.convert($0.bounds, to: nil) }
+  }
+
   func place(where fits: (CGRect) -> Bool) async throws -> CGPoint {
     for _ in 0..<12 {
-      if let view = firstResponder as? NSView {
-        let frame = view.convert(view.bounds, to: nil)
-        if fits(frame) { return CGPoint(x: frame.midX, y: frame.midY) }
-      }
+      if let frame = focusedFrame, fits(frame) { return CGPoint(x: frame.midX, y: frame.midY) }
       await tab()
     }
     throw NoSuchPlace()

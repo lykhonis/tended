@@ -9,6 +9,10 @@ struct ReportedConfig: Sendable {
     try await reporting { try await service.restoreFile(replacing: file) }
   }
 
+  func undo(version: Int, versionInForce: Int) async throws -> UndoResult {
+    try await reporting { try await service.undo(version: version, versionInForce: versionInForce) }
+  }
+
   private func reporting<Result>(_ call: () async throws -> Result) async throws -> Result {
     do {
       return try await call()

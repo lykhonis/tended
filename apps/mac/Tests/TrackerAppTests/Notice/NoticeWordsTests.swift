@@ -63,7 +63,7 @@ import TrackerCore
       marked
         == NoticeWords(
           text: "The configuration file has an error", issue: "Line 12: The rate is not an amount.",
-          detail: textIsLost, action: action))
+          caution: textIsLost, action: action))
     #expect(action.title == title)
     #expect(words(.invalid(line: nil, versionInForce: versionInForce))?.issue == "The rate is not an amount.")
   }
@@ -84,7 +84,29 @@ import TrackerCore
       words
         == NoticeWords(
           text: "Configuration changed", detail: day,
-          changes: ["client-a, rate: 100 → 110", "client-b, rate: none → 90"]))
+          changes: ["client-a, rate: 100 → 110", "client-b, rate: none → 90"], action: .undoing(2)))
+    #expect(words?.action?.title == "Undo")
+  }
+
+  @Test(arguments: [
+    (2, false, String?.none), (3, false, "Undo also takes back the later edits of comments."),
+    (2, true, "Undo replaces the file with the starter file."),
+    (
+      3, true,
+      "Undo also takes back the later edits of comments. Undo replaces the file with the starter file."
+    ),
+  ])
+  func whatElseAnUndoTakesIsSaidBeforeThePress(versionInForce: Int, leavesStarter: Bool, caution: String?) {
+    let words = words(.noticed(versionInForce: versionInForce, undoLeavesStarter: leavesStarter))
+    #expect(words?.caution == caution)
+    #expect(words?.action == .undo(version: 2, versionInForce: versionInForce))
+  }
+
+  @Test func withoutAKnownVersionInForceNoUndoIsOfferedAndNothingIsSaidOfWhatItTakes() {
+    let overview = ConfigOverview.sample(
+      versionInForce: nil, notice: ConfigOverview.noticed(undoLeavesStarter: true).notice)
+    #expect(words(overview)?.changes.isEmpty == false)
+    #expect(words(overview)?.caution == nil && words(overview)?.action == nil)
   }
 
   @Test func twoNoticesOfOneDayAreToldApartByTheirChanges() {
@@ -103,6 +125,20 @@ import TrackerCore
     #expect(model.line == .writeFailed && model.words?.action == .writeAgain)
   }
 
+  @Test(arguments: [
+    (ConfigOverview.invalid(), "Open this again to restore the file."),
+    (.invalid(versionInForce: nil), "Open this again to replace the file."),
+    (
+      .noticed(versionInForce: 3, undoLeavesStarter: true), "Open this again to undo the change."
+    ),
+  ])
+  func anActionThatIsHeldBackSaysWhenItComesAndNothingOfWhatItLoses(overview: ConfigOverview, sentence: String) {
+    let model = bench.model(isPopoverOpen: true, showing: .invalid(file: .older))
+    model.took(overview)
+    #expect(model.words?.heldBack == sentence)
+    #expect(model.words?.action == nil && model.words?.caution == nil)
+  }
+
   @Test func onlyARestoreIsOfferedOnTheLineOfAnInvalidFile() {
     let overviews: [ConfigOverview] = [
       .sample(lookProblem: .storeFailed), .conflict(), .conflict(issues: [.sample(line: 1)]),
@@ -119,7 +155,7 @@ import TrackerCore
   @Test func anActionThatWritesOverTheFileNeverTakesReturn() {
     #expect(
       NoticeWords.Action.samples.filter { !$0.takesReturn } == [
-        .restore(.broken), .replaceWithStarter(.broken),
+        .restore(.broken), .replaceWithStarter(.broken), .undoing(2),
       ])
   }
 }

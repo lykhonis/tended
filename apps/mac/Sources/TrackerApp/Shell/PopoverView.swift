@@ -51,9 +51,10 @@ struct PopoverBody: View {
     VStack(alignment: .leading, spacing: Look.Popover.spacing) {
       OverviewView(overview: overview, solve: solve)
       if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
-      if let configNotice, let words = configNotice.words {
+      if let configNotice, !configNotice.isSilent {
         ConfigLineView(
-          words: words, banner: configNotice.banner, isActing: configNotice.isActing, leads: overview.problem == nil
+          words: configNotice.words, takenBack: configNotice.takenBackWords, banner: configNotice.banner,
+          isActing: configNotice.isActing, leads: overview.problem == nil
         ) { action in
           Task { await configNotice.act(action) }
         }

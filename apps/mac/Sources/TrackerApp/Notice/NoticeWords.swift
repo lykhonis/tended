@@ -6,6 +6,7 @@ struct NoticeWords: Equatable {
     case tryStart, tryLook, showFile, writeAgain
     case restore(ConfigFileID)
     case replaceWithStarter(ConfigFileID)
+    case undo(version: Int, versionInForce: Int)
 
     var title: String {
       switch self {
@@ -14,13 +15,28 @@ struct NoticeWords: Equatable {
       case .restore: "Restore last valid file"
       case .replaceWithStarter: "Replace with starter file"
       case .writeAgain: "Write file again"
+      case .undo: "Undo"
       }
+    }
+
+    var whenItIsOffered: String? {
+      switch self {
+      case .tryStart, .tryLook, .showFile, .writeAgain: nil
+      case .restore: "Open this again to restore the file."
+      case .replaceWithStarter: "Open this again to replace the file."
+      case .undo: "Open this again to undo the change."
+      }
+    }
+
+    func isOfTheSameLine(as other: Action?) -> Bool {
+      if case .undo(let version, _) = self, case .undo(let otherVersion, _) = other { return version == otherVersion }
+      return self == other
     }
 
     var takesReturn: Bool {
       switch self {
       case .tryStart, .tryLook, .showFile, .writeAgain: true
-      case .restore, .replaceWithStarter: false
+      case .restore, .replaceWithStarter, .undo: false
       }
     }
   }
@@ -30,7 +46,17 @@ struct NoticeWords: Equatable {
   var detail: String?
   var changes: [String] = []
   var technical: String?
+  var caution: String?
   var action: Action?
+  var heldBack: String?
+
+  func holdingBackTheAction() -> NoticeWords {
+    var words = self
+    words.heldBack = action?.whenItIsOffered
+    words.action = nil
+    words.caution = nil
+    return words
+  }
 
   static func of(
     _ line: ConfigLine, overview: ConfigOverview, startFailure: Explanation?, time: LocalTime
@@ -49,7 +75,7 @@ struct NoticeWords: Equatable {
     case .invalidFile(let restored):
       NoticeWords(
         text: "The configuration file has an error", issue: overview.issues.first.map(words),
-        detail: "Restoring loses the present text of the file.",
+        caution: "Restoring loses the present text of the file.",
         action: overview.invalidFile.map { action(restoring: restored, replacing: $0) })
     case .writeFailed:
       NoticeWords(text: "The configuration file could not be written", action: .writeAgain)
@@ -57,13 +83,23 @@ struct NoticeWords: Equatable {
       overview.notice.map {
         NoticeWords(
           text: "Configuration changed", detail: "From \(time.day($0.appliesFrom))",
-          changes: $0.changes.map(ChangeWords.of))
+          changes: $0.changes.map(ChangeWords.of),
+          caution: caution($0, versionInForce: overview.versionInForce),
+          action: undo($0, versionInForce: overview.versionInForce))
       }
     }
   }
 
   private static func words(_ issue: ConfigIssue) -> String {
     issue.mark.map { "Line \($0.line): \(issue.detail)" } ?? issue.detail
+  }
+
+  private static func caution(_ notice: ConfigNotice, versionInForce: Int?) -> String? {
+    versionInForce.flatMap { UndoWords.caution(notice, versionInForce: $0) }
+  }
+
+  private static func undo(_ notice: ConfigNotice, versionInForce: Int?) -> Action? {
+    versionInForce.map { .undo(version: notice.version, versionInForce: $0) }
   }
 
   private static func action(restoring text: ConfigLine.RestoredText, replacing file: ConfigFileID) -> Action {
