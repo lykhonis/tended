@@ -44,6 +44,29 @@ import TrackerCore
     #expect(bench.model.canRemovePlugin == canRemove)
   }
 
+  @Test(
+    arguments: [
+      (RecordingState.recording, false),
+      (.ready, false),
+      (.plugin(.notInstalled), false),
+      (.plugin(.foreignFolder), false),
+      (.plugin(.damaged), false),
+      (.plugin(.outdated), false),
+      (.plugin(.installed), true),
+      (.plugin(.notAsked), true),
+      (.plugin(.loading), true),
+      (.plugin(.notLoaded), true),
+      (.plugin(.loadFailed(message: "no such export")), true),
+      (.spoolFolder(.missing), false),
+      (.spoolFolder(.notWritable), false),
+      (.notWriting, true),
+    ] as [(RecordingState, Bool)])
+  func onlyAStateTheOwnerMayHaveSolvedInOpencodeIsCheckedAgain(state: RecordingState, canCheckAgain: Bool) {
+    let paths = AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample")
+    let summary = RecordingSummary.of(state, paths: paths, foreignFolder: nil)
+    #expect(summary.canCheckAgain == canCheckAgain)
+  }
+
   @Test(arguments: [
     (SpoolStatus(folder: .missing, liveServerWriters: 0), "Storage folder missing"),
     (SpoolStatus(folder: .notWritable, liveServerWriters: 1), "Storage folder not writable"),
@@ -61,6 +84,9 @@ import TrackerCore
     await bench.model.check()
     #expect(bench.model.summary?.detail?.technical == "no such export: tui")
     #expect(bench.model.summary?.detail?.text.contains("no such export") == false)
+    #expect(
+      bench.model.summary?.detail?.text
+        == "opencode could not start the plugin. Type /reload in opencode, then check again.")
   }
 
   @Test func aFolderIsOnlyNamedWhereTheOwnerHasToGoThere() async {

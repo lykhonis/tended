@@ -28,6 +28,8 @@ struct RecordingSummary: Equatable {
   /// Whether the owner may have solved it in opencode, which the app does not notice by itself.
   var canCheckAgain = false
 
+  private static let reloadStep = "Type /reload in opencode, then check again."
+
   static func of(_ state: RecordingState, paths: AppPaths, foreignFolder: String?) -> RecordingSummary {
     switch state {
     case .recording: RecordingSummary(title: "Recording", canRemove: true)
@@ -46,7 +48,8 @@ struct RecordingSummary: Equatable {
     case .notWriting:
       RecordingSummary(
         title: "Plugin not writing",
-        detail: Explanation(text: "opencode has loaded the plugin, but it records nothing."), canRemove: true)
+        detail: Explanation(text: "opencode has loaded the plugin, but it records nothing."),
+        canRemove: true, canCheckAgain: true)
     }
   }
 
@@ -83,12 +86,15 @@ struct RecordingSummary: Equatable {
     case .installed, .notAsked, .loading, .notLoaded:
       RecordingSummary(
         title: "Plugin not loaded",
-        detail: Explanation(text: "Type /reload in opencode, then check again."),
+        detail: Explanation(text: Self.reloadStep),
         canRemove: true, canCheckAgain: true)
     case .loadFailed(let message):
       RecordingSummary(
         title: "Plugin failed to load",
-        detail: Explanation(text: "opencode could not start the plugin.", technical: message), canRemove: true)
+        detail: Explanation(
+          text: "opencode could not start the plugin. \(Self.reloadStep)",
+          technical: message),
+        canRemove: true, canCheckAgain: true)
     }
   }
 }
