@@ -100,8 +100,23 @@ struct Launch: Sendable {
       readSpool: { try await reader.run() }, watchPresence: { try await monitor.run() },
       config: config, calculation: calculation, corrections: CorrectionStore(database: database), imports: imports,
       snapshots: snapshots,
-      importer: HistoryImporter(opencode: opencode, observations: store, imports: imports, now: Self.now),
+      importer: try inventedImporter()
+        ?? HistoryImporter(opencode: opencode, observations: store, imports: imports, now: Self.now),
       reports: ReportService(calculation: calculation, snapshots: snapshots), skills: installer,
       configPaths: configFiles.paths, productName: name)
+  }
+
+  private func inventedImporter() throws -> (any HistoryImporting)? {
+    #if DEBUG
+      let choice = ImporterChoice.choose(
+        isDebugBuild: SandboxRule.isDebugBuild, sandbox: try AppPaths.sandbox(in: environment),
+        invented: environment["TRACKER_INVENTED_IMPORT"])
+      if case .invented(let end) = choice {
+        let importer = InventedImport(end: end, now: Self.now)
+        importer.startSoon()
+        return importer
+      }
+    #endif
+    return nil
   }
 }

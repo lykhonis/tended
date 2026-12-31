@@ -30,9 +30,7 @@ struct FigureText {
     guard let date = try? Date(day, strategy: style), date.formatted(style) == day else {
       return MarkdownText.text(day)
     }
-    return date.formatted(
-      Date.FormatStyle(
-        date: .abbreviated, time: .omitted, locale: locale, calendar: Calendar(identifier: .gregorian), timeZone: .gmt))
+    return DayText.words(date, locale: locale, timeZone: .gmt)
   }
 
   /// At least the decimals of the currency, and every further one that the figure has.

@@ -1,5 +1,6 @@
 import Foundation
 import TrackerCore
+import TrackerReport
 
 /// Times in the words and on the clock of the viewer. They are given in milliseconds since 1970 in UTC.
 struct LocalTime: Sendable {
@@ -9,6 +10,11 @@ struct LocalTime: Sendable {
   /// With the day, which for today and yesterday is their name.
   func dayAndTime(_ milliseconds: Int64) -> String { text(milliseconds, .medium) }
   func time(_ milliseconds: Int64) -> String { text(milliseconds, .none) }
+
+  func day(_ milliseconds: Int64) -> String {
+    DayText.words(
+      Date(timeIntervalSince1970: Double(milliseconds) / 1000), locale: locale, timeZone: timeZone)
+  }
 
   func duration(_ milliseconds: Int64) -> String {
     let units: Set<Duration.UnitsFormatStyle.Unit> =

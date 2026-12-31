@@ -73,6 +73,7 @@ public final class AppModel {
   private(set) var phase = Phase.starting
   private(set) var running: RunningApp?
   private(set) var sessions: SessionsModel?
+  private(set) var importLine: ImportLineModel?
   let name: String
   let login: LoginItemModel
   let settings = SettingsModel()
@@ -204,6 +205,7 @@ public final class AppModel {
     following = Task { await health.follow { await refreshSessions() } }
     let running = RunningApp(services: services, now: now)
     self.running = running
+    importLine = ImportLineModel(importer: services.importer)
     phase = .running(health)
     Task { await health.check() }
     Task { await refreshSessions() }

@@ -271,10 +271,23 @@ import TrackerTestSupport
     #expect(importer.calls == [.stop])
   }
 
+  @Test func theLineOfAnImportIsOneValueForTheRunningApp() async throws {
+    let model = model()
+    #expect(model.importLine == nil)
+    await model.start()
+    let line = try #require(model.importLine)
+    for _ in 0..<2 {
+      await model.popoverOpened()
+      #expect(model.importLine === line)
+      model.popoverClosed()
+    }
+    await model.stop()
+  }
+
   @Test func withoutADatabaseThereIsNoRunningApp() async {
     let model = model { throw SampleError("the file is not a database") }
     await model.start()
-    #expect(model.running == nil)
+    #expect(model.running == nil && model.importLine == nil)
     #expect(config.calls.isEmpty && config.streamCount == 0)
     await model.stop()
   }

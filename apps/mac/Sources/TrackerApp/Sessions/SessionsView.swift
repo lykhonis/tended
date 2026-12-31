@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SessionsView: View {
   let model: SessionsModel
+  let importLine: ImportLineModel?
+  let showRecording: () -> Void
   @State private var hidden = HiddenParts(above: false, below: false)
   @State private var position = ScrollPosition()
   @FocusState private var isFocused: Bool
@@ -9,6 +11,13 @@ struct SessionsView: View {
   @Environment(\.isSeen) private var isSeen
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if let importLine { ImportBlock(model: importLine, showRecording: showRecording) }
+      content
+    }
+  }
+
+  @ViewBuilder private var content: some View {
     if let list = model.list {
       if list.rows.isEmpty {
         Text("No sessions yet today").foregroundStyle(.secondary)
@@ -62,6 +71,7 @@ struct SessionsView: View {
     .onKeyPress(keys: [.space, .return, .rightArrow, .leftArrow], phases: .down) { press($0.key, in: list) }
     .onKeyPress(.tab) { markOnTab() }
     .onChange(of: isFocused) { focusChanged() }
+    .onChange(of: isSeen, initial: true) { if isSeen { isFocused = true } }
     .onScrollPhaseChange { if $1 == .interacting { model.stopFollowingTheOpening() } }
     // At the closing, because scrolling back slows the opening.
     .onChange(of: isSeen) {
