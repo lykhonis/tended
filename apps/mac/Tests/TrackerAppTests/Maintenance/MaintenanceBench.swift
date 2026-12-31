@@ -45,12 +45,14 @@ final class FakeImports: ImportStoring {
 
   let reads = SharedValue(0)
   let firstReadIsHeld = SharedValue(false)
+  let secondReadIsHeld = SharedValue(false)
 
   func recordImport(range: TimeRange, sessionIDs: Set<String>, at: Int64) throws {}
   func imports() throws -> [ImportRecord] {
     let found = try records.value.get()
     reads.update { $0 += 1 }
     if reads.value == 1 { hold { firstReadIsHeld.value } }
+    if reads.value == 2 { hold { secondReadIsHeld.value } }
     return found
   }
 }
@@ -154,4 +156,8 @@ final class KeyWindow: NSWindow {
     func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
     return contentView.map(all)?.compactMap { $0 as? View } ?? []
   }
+}
+
+func shownShare(in window: KeyWindow) -> Double? {
+  window.descendants(NSProgressIndicator.self).first { !$0.isIndeterminate }.map { $0.doubleValue / $0.maxValue }
 }

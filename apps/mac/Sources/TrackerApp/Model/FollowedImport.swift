@@ -29,7 +29,7 @@ final class FollowedImport {
   var isStarting: Bool { start.isPending }
 
   func follow(_ took: @MainActor (ImportProgress?) async -> Void = { _ in }) async {
-    hasProgressSinceOpening = false
+    (hasProgressSinceOpening, isKnown) = (false, false)
     for await progress in await importer.updates where !Task.isCancelled {
       take(progress)
       await took(progress)

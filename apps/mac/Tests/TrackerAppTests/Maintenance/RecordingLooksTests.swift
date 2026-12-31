@@ -18,10 +18,6 @@ import Testing
       pluginChecked: bench.health.installer.calls.filter { $0 == .check }.count, streams: bench.importer.streamsGiven)
   }
 
-  private func shownShare(in window: KeyWindow) -> Double? {
-    window.descendants(NSProgressIndicator.self).first { !$0.isIndeterminate }.map { $0.doubleValue / $0.maxValue }
-  }
-
   private func settle() async throws { try await Task.sleep(for: .milliseconds(300)) }
 
   @Test func thePaneLooksOnceWhenShownAndFollowsOneImportWhileShown() async throws {
