@@ -79,15 +79,18 @@ public final class AppModel {
   let login: LoginItemModel
   let settings = SettingsModel()
   public let appearance: AppearanceModel
+  let menuBar: MenuBarSettings
   let build: BuildMode
 
   private let paths: AppPaths
   private let preferences: any Preferences
+  private let menuBarParts: MenuBarParts
   private let wakes: AsyncStream<Void>
   private let now: @Sendable () -> Int64
   private let open: @Sendable () throws -> AppServices
   private var opening: Task<Void, Never>?
   private var following: Task<Void, Never>?
+  private var moving: Task<Void, Never>?
   private var recording: [Task<Void, Never>] = []
   private var configuring: [Task<Void, Never>] = []
   private var isPopoverOpen = false
@@ -97,22 +100,25 @@ public final class AppModel {
     now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
   ) {
     self.init(
-      name: name, paths: paths, build: build, login: login, preferences: build.preferences, wakes: wakes, now: now,
-      open: open)
+      name: name, paths: paths, build: build, login: login, preferences: build.preferences, menuBar: .system,
+      wakes: wakes, now: now, open: open)
   }
 
   init(
     name: String, paths: AppPaths, build: BuildMode, login: LoginItemModel, preferences: any Preferences,
-    wakes: AsyncStream<Void>, now: @escaping @Sendable () -> Int64, open: @escaping @Sendable () throws -> AppServices
+    menuBar parts: MenuBarParts, wakes: AsyncStream<Void>, now: @escaping @Sendable () -> Int64,
+    open: @escaping @Sendable () throws -> AppServices
   ) {
     self.name = name
     self.paths = paths
     self.build = build
     self.login = login
     self.preferences = preferences
+    menuBarParts = parts
     self.wakes = wakes
     self.now = now
     self.open = open
+    menuBar = MenuBarSettings(preferences: preferences, reduceMotion: parts.reduceMotion)
     appearance = AppearanceModel(preferences: preferences) { NSApplication.shared.appearance = $0 }
   }
 
@@ -129,6 +135,12 @@ public final class AppModel {
 
   /// What the menu bar item shows.
   var menuBarIndicator: RecordingIndicator { health?.menuBarIndicator ?? overview.indicator }
+
+  var motionFacts: MenuBarMotion.Facts {
+    MenuBarMotion.Facts(
+      indicator: menuBarIndicator, agentWorks: sessions?.agentWorks ?? false, animates: menuBar.animates,
+      reducesMotion: menuBar.reducesMotion, isPopoverOpen: isPopoverOpen)
+  }
 
   func popoverOpened() async {
     guard !isPopoverOpen else { return }
@@ -180,6 +192,8 @@ public final class AppModel {
   public func stop() async {
     await opening?.value
     following?.cancel()
+    moving?.cancel()
+    await moving?.value
     for part in configuring + recording { part.cancel() }
     await running?.services.importer.stop()
     for part in recording { await part.value }
@@ -198,12 +212,22 @@ public final class AppModel {
       opencodeProcess: services.opencodeProcess, untilNextLook: { try await Task.sleep(for: .seconds(30)) },
       activity: services.activity, paths: paths, preferences: preferences,
       canChangePlugin: build.canChangePlugin, now: now)
-    sessions = SessionsModel(store: services.store, activity: services.activity, now: now)
+    let sessions = SessionsModel(store: services.store, activity: services.activity, now: now)
+    self.sessions = sessions
+    let follower = MenuBarFollower(
+      ticker: menuBarParts.ticker, facts: { [weak self] in self?.motionFacts ?? .atRest },
+      readSessions: { [weak sessions] in await sessions?.refresh() }, wait: menuBarParts.wait)
     recording = [
       Self.run(services.readSpool, .reader, services.activity),
       Self.run(services.watchPresence, .monitor, services.activity),
     ]
-    following = Task { await health.follow { await refreshSessions() } }
+    following = Task {
+      await health.follow {
+        await refreshSessions()
+        follower.stored()
+      }
+    }
+    moving = Task { await follower.follow() }
     let running = RunningApp(services: services, now: now)
     self.running = running
     importLine = ImportLineModel(importer: services.importer, ends: running.importEnds)
