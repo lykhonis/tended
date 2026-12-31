@@ -1,7 +1,7 @@
 import Foundation
 
 enum PreferenceKey: String {
-  case appearance, reviewedLosses
+  case appearance, menuBarAnimation, reviewedLosses
 }
 
 /// The few values the app remembers for its owner.

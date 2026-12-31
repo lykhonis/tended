@@ -30,7 +30,8 @@ import TrackerTestSupport
   }
 
   private func model(
-    reader: SampleError? = nil, config: (any ConfigServing)? = nil, open: @escaping @Sendable () throws -> Void = {}
+    reader: SampleError? = nil, config: (any ConfigServing)? = nil,
+    menuBar: MenuBarParts = MenuBarFakes(reducesMotion: true).parts, open: @escaping @Sendable () throws -> Void = {}
   ) -> AppModel {
     let services = AppServices.sample(
       bench, config: config ?? self.config, importer: importer, readSpool: part("reader", failing: reader),
@@ -40,7 +41,7 @@ import TrackerTestSupport
       name: "Tended Dev", paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
       build: BuildMode(isDebug: true, isInSandbox: false),
       login: LoginItemModel(service: NoLoginItem(), isAvailable: false), preferences: MemoryPreferences(),
-      wakes: wakes.stream, now: now
+      menuBar: menuBar, wakes: wakes.stream, now: now
     ) {
       try open()
       return services
@@ -484,6 +485,85 @@ import TrackerTestSupport
     try await Task.sleep(for: .milliseconds(50))
     #expect(!mark.isUnseen)
     #expect(config.calls == [.start])
+  }
+
+  private func recordRun(_ data: ObservationData, secondsAgo: Int64) {
+    let at = bench.now.value - secondsAgo * 1000
+    bench.store.recorded.withLock {
+      $0.append(Observation(id: "run-\($0.count)", source: .server, at: at, sessionID: "ses-a", data: data))
+    }
+  }
+
+  private func startedWithARunningSession(_ fakes: MenuBarFakes) async -> AppModel {
+    recordRun(.runStarted, secondsAgo: 60)
+    let model = model(menuBar: fakes.parts)
+    await model.start()
+    await until { fakes.ticker.isTicking }
+    #expect(fakes.ticker.isTicking)
+    return model
+  }
+
+  private func expectTicking(_ isTicking: Bool, _ fakes: MenuBarFakes) async {
+    await until { fakes.ticker.isTicking == isTicking }
+    #expect(fakes.ticker.isTicking == isTicking)
+  }
+
+  @Test func theSymbolTicksWithoutAnOpenedPopoverUntilTheRunHasEnded() async {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    #expect(sessionReads() == 1 && model.sessions?.agentWorks == true)
+    recordRun(.runEnded(outcome: .succeeded), secondsAgo: 0)
+    bench.activity.stored()
+    await fakes.wait.end(MenuBarMotion.readSpacing)
+    await expectTicking(false, fakes)
+    await model.stop()
+  }
+
+  @Test func theSymbolStandsWhileThePopoverIsOpen() async {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    await model.popoverOpened()
+    await expectTicking(false, fakes)
+    model.popoverClosed()
+    await expectTicking(true, fakes)
+    await model.stop()
+  }
+
+  @Test func theSwitchAndReduceMotionStopTheSymbol() async {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    model.menuBar.animates = false
+    await expectTicking(false, fakes)
+    model.menuBar.animates = true
+    await expectTicking(true, fakes)
+    fakes.reduceMotion.isOn = true
+    await expectTicking(false, fakes)
+    await model.stop()
+  }
+
+  @Test func theSymbolStandsAndNoSessionIsReadWhileNothingIsRecorded() async {
+    bench.spool.value = SpoolStatus(folder: .ok, liveServerWriters: 0)
+    recordRun(.runStarted, secondsAgo: 60)
+    let fakes = MenuBarFakes()
+    let model = model(menuBar: fakes.parts)
+    await model.start()
+    await until { model.menuBarIndicator != .checking }
+    #expect(model.menuBarIndicator != .checking && model.menuBarIndicator != .recording)
+    await storeAChangeAndWaitUntilItIsHandled()
+    #expect(!fakes.ticker.calls.contains(.start) && sessionReads() == 0)
+    await model.stop()
+  }
+
+  @Test func afterTheStopTheSymbolStandsAndNoSessionIsRead() async throws {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    await fakes.wait.end(MenuBarMotion.readSpacing)
+    await model.stop()
+    #expect(!fakes.ticker.isTicking)
+    let reads = sessionReads()
+    bench.activity.stored()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(sessionReads() == reads && !fakes.ticker.isTicking)
   }
 
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {

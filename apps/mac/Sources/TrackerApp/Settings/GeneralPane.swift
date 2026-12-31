@@ -6,6 +6,7 @@ struct GeneralPane: View {
   var body: some View {
     Form {
       Section("Appearance") { AppearanceView(model: model.appearance) }
+      MenuBarSettingsView(model: model.menuBar)
       LoginItemView(model: model.login)
     }
     .formStyle(.grouped)
