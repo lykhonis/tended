@@ -38,6 +38,7 @@ struct HistoryEvaluation {
     from first: LocalDay, to last: LocalDay, mapping: [String: Int], expected: ClientHours
   ) async throws -> Evaluation {
     guard let range = Self.range(from: first, to: last, timeZone: timeZone) else { throw NoSuchDays() }
+    guard let zone = TimeZone(identifier: timeZone) else { throw UnknownTimeZone() }
     let store = ObservationStore(database: database)
     let summary = try await HistoryImporter(
       opencode: opencode, observations: store, imports: ImportStore(database: database), now: now
@@ -59,7 +60,11 @@ struct HistoryEvaluation {
     let kinds: [ObservationKind] = [.promptSent, .runStarted, .runEnded]
     let facts = try store.observations(ObservationQuery(range: range, kinds: Set(kinds.map(\.rawValue))))
     let prompts = facts.filter { $0.isOwnerPrompt(inTopLevelSession: $0.sessionID.map(topLevel.contains) ?? false) }
-    let inOpenRuns = PromptInOpenRun.all(in: facts).filter { mapped.contains($0.sessionID) }
+    let allInOpenRuns = PromptInOpenRun.all(in: facts)
+    let inOpenRuns = allInOpenRuns.filter { mapped.contains($0.sessionID) }
+    let spread = ActivitySpread(
+      observations: input.observations, imports: input.imports, leavingOut: Set(allInOpenRuns.map(\.runStartID)),
+      range: range, timeZone: zone, now: input.now)
 
     let (silent, unreadable) = try await afterSilence(inOpenRuns)
 
@@ -68,7 +73,7 @@ struct HistoryEvaluation {
       mappedOwnerPrompts: prompts.count { $0.sessionID.map(mapped.contains) ?? false },
       openRuns: OpenRuns(inOpenRuns, agentRuns: result.agentRuns),
       silentRuns: OpenRuns(silent, agentRuns: result.agentRuns), sessionsWithoutSteps: unreadable,
-      time: Evaluation.Time(result.clock), calculated: ClientHours(cells: cells), expected: expected)
+      time: Evaluation.Time(result.clock), spread: spread, calculated: ClientHours(cells: cells), expected: expected)
   }
 
   /// With the number of sessions whose steps cannot be read. Their prompts are left out.
@@ -121,3 +126,5 @@ struct HistoryEvaluation {
 }
 
 struct NoSuchDays: Error {}
+
+struct UnknownTimeZone: Error {}

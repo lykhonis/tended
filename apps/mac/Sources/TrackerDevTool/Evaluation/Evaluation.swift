@@ -33,6 +33,7 @@ struct Evaluation {
   /// Left out of `silentRuns`, because the steps of the agent could not be read.
   let sessionsWithoutSteps: Int
   let time: Time
+  let spread: ActivitySpread
   let calculated: ClientHours
   let expected: ClientHours
 
@@ -52,6 +53,7 @@ struct Evaluation {
         "Sessions left out of that count, because their steps could not be read: \(sessionsWithoutSteps)",
         "Cells that differ by more than \(ClientHours.tolerance) h: \(differences.count)",
       ]
+      + spread.lines
       + differences.map { difference in
         "\(difference.cell.day)  client \(difference.cell.client)  calculated \(Self.hours(difference.calculated))  "
           + "expected \(Self.hours(difference.expected))"
@@ -63,7 +65,7 @@ struct Evaluation {
     "\(found.prompts), in \(found.runs) runs counted with \(hours(found.hours))"
   }
 
-  private static func hours(_ hours: Double) -> String { String(format: "%.2f h", hours) }
+  static func hours(_ hours: Double) -> String { String(format: "%.2f h", hours) }
 }
 
 extension TimeRange {
