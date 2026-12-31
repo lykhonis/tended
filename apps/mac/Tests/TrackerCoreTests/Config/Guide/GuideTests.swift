@@ -40,6 +40,8 @@ import Testing
       + "the app.",
     "a backslash is doubled, and a character that nobody sees is shown as its code, such as `\\u200B`.",
     "In a `path`, `~1` stands for `/` and `~0` for `~`.",
+    "`sharedFolders` lists the folders that more than one client uses: work in them has no client unless a pin or an "
+      + "assignment gives it one, so never give such a folder to one client to make its time count.",
   ])
   func itSays(sentence: String) {
     #expect(guide.contains(sentence))
@@ -124,7 +126,9 @@ import Testing
           readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 6, roundingMode: .nearest),
         clients: [client("client-a", name: "Client A", terms(roundingMode: RoundingMode.none))], ignoredFolders: [],
         sharedFolders: []),
-      document([client("client-a", name: "Client A", archived: true)], ignoredFolders: ["/Users/example/play"]),
+      document(
+        [client("client-a", name: "Client A", archived: true)], ignoredFolders: ["/Users/example/play"],
+        sharedFolders: ["/Users/example/work/shared"]),
     ]
     let examples = guide.components(separatedBy: "```yaml\n").dropFirst().map {
       $0.components(separatedBy: "\n```").first ?? ""

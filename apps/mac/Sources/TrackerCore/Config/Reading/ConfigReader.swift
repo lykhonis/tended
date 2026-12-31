@@ -32,7 +32,7 @@ struct ConfigReader {
     }
     let document = ConfigDocument(
       settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root),
-      sharedFolders: [])
+      sharedFolders: sharedFolders(in: root))
     reportRepeated(folderPaths, as: .duplicatePath, by: FolderPath.key)
     return document
   }
@@ -54,6 +54,16 @@ struct ConfigReader {
     let paths = nodes.compactMap { named($0) }
     folderPaths += paths
     return paths.map(\.text)
+  }
+
+  private mutating func sharedFolders(in root: ConfigNodeMap) -> [ConfigSharedFolder] {
+    let path = ConfigFields.SharedFolder.path.key
+    var folders: [ConfigSharedFolder] = []
+    for node in items(ConfigFields.sharedFolders, in: root, namedBy: path) {
+      guard let map = map(node) else { continue }
+      folders.append(ConfigSharedFolder(path: folderPath(path, in: map)))
+    }
+    return folders
   }
 
   private mutating func folderPath(_ key: ConfigKey, in map: ConfigNodeMap) -> String {

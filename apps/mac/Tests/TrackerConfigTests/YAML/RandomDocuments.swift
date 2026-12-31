@@ -39,6 +39,6 @@ struct RandomDocuments<Generator: RandomNumberGenerator> {
       readingLimitSeconds: 600, agentRunLimitSeconds: 7200, roundingStepMinutes: 15, roundingMode: .up)
     return ConfigDocument(
       settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" },
-      sharedFolders: [])
+      sharedFolders: (0..<integer(0...3)).map { ConfigSharedFolder(path: "/shared/\($0)/\(text())") })
   }
 }

@@ -24,3 +24,6 @@ clients:
 
 ignoredFolders:
   - /Users/example/play
+
+sharedFolders:
+  - path: /Users/example/work/shared

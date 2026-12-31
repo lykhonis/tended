@@ -27,7 +27,7 @@ import TrackerTestSupport
           projects: [ConfigProject(id: "website", name: "Website", archived: false)],
           folders: [ConfigFolder(path: "/work", projectID: "website"), ConfigFolder(path: "/a", projectID: nil)]),
         client("client-b", name: "B"),
-      ], ignoredFolders: ["/play"])
+      ], ignoredFolders: ["/play"], sharedFolders: ["/shared", "/both"])
     #expect(
       Config.write(written)
         == .map(
@@ -59,7 +59,18 @@ import TrackerTestSupport
                   .map([entry("id", quoted("client-b")), entry("name", quoted("B"))], nil),
                 ], nil)),
             entry("ignoredFolders", .list([quoted("/play")], nil)),
+            entry(
+              "sharedFolders",
+              .list(
+                [.map([entry("path", quoted("/shared"))], nil), .map([entry("path", quoted("/both"))], nil)], nil)),
           ], nil))
+  }
+
+  @Test func aFileWithSharedFoldersIsWrittenBackWithTheSamePaths() throws {
+    let tree = try SampleYAML.tree("version: 1\nsharedFolders:\n  - path: /work/shared\n  - path: /work/library")
+    let read = try readDocument(tree)
+    #expect(read.sharedFolders.map(\.path) == ["/work/shared", "/work/library"])
+    #expect(try readDocument(Config.write(read)) == read)
   }
 
   private func entry(_ key: String, _ value: ConfigTree) -> ConfigTreeEntry {

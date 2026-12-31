@@ -11,11 +11,13 @@ extension Config {
     }
     let settings = entries(ConfigFields.Settings.all, of: document.settings)
     let ignoredFolders = document.ignoredFolders.map { scalar($0, ConfigFields.folderPath) }
+    let sharedFolders = document.sharedFolders.map { map(entries(ConfigFields.SharedFolder.all, of: $0)) }
     return map(
       [entry(ConfigFields.version, String(ConfigFields.currentVersion))]
         + (settings.isEmpty ? [] : [entry(ConfigFields.settings, map(settings))])
         + list(ConfigFields.clients, clients)
-        + list(ConfigFields.ignoredFolders, ignoredFolders))
+        + list(ConfigFields.ignoredFolders, ignoredFolders)
+        + list(ConfigFields.sharedFolders, sharedFolders))
   }
 
   private static func tree(_ project: ConfigProject) -> ConfigTree {

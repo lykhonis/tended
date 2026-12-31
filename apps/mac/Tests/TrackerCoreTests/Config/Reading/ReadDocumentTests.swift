@@ -46,6 +46,10 @@ import TrackerCore
 
       ignoredFolders:
         - /Users/example/play
+
+      sharedFolders:
+        - path: /Users/example/work/shared
+        - path: "/Users/example/work/Library"
       """)
     let expected = ConfigDocument(
       settings: GlobalSettings(
@@ -68,7 +72,11 @@ import TrackerCore
           ]),
         client("client-b", name: "Client B", archived: true),
       ],
-      ignoredFolders: ["/Users/example/play"], sharedFolders: [])
+      ignoredFolders: ["/Users/example/play"],
+      sharedFolders: [
+        ConfigSharedFolder(path: "/Users/example/work/shared"),
+        ConfigSharedFolder(path: "/Users/example/work/Library"),
+      ])
     #expect(try readDocument(tree) == expected)
   }
 
