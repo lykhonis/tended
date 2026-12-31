@@ -5,12 +5,7 @@ import TrackerCore
 struct FigureText {
   let locale: Locale
 
-  /// Two decimals, halves up.
-  func hours(_ hours: Decimal) -> String {
-    hours.formatted(
-      Decimal.FormatStyle(locale: locale).precision(.fractionLength(2))
-        .rounded(rule: .toNearestOrAwayFromZero))
-  }
+  func hours(_ hours: Decimal) -> String { HoursText.words(hours, locale: locale) }
 
   /// Without the currency.
   func price(_ figure: Decimal, currency: String) -> String {
@@ -25,12 +20,7 @@ struct FigureText {
 
   /// A day that is none is shown as it is.
   func day(_ day: LocalDay) -> String {
-    let style = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
-    // 30 February is read as a day in March.
-    guard let date = try? Date(day, strategy: style), date.formatted(style) == day else {
-      return MarkdownText.text(day)
-    }
-    return DayText.words(date, locale: locale, timeZone: .gmt)
+    DayText.words(day, locale: locale) ?? MarkdownText.text(day)
   }
 
   /// At least the decimals of the currency, and every further one that the figure has.

@@ -4,8 +4,8 @@ import SwiftUI
 struct ExplanationView: View {
   let explanation: Explanation
 
-  static func show(folder: String) {
-    NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: folder)])
+  static func show(path: String) {
+    NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
   }
 
   var body: some View {
@@ -14,18 +14,24 @@ struct ExplanationView: View {
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
       if let folder = explanation.folder {
-        Button("Show in Finder") { Self.show(folder: folder) }
+        Button("Show in Finder") { Self.show(path: folder) }
       }
-      if let technical = explanation.technical {
-        DisclosureGroup("Details") {
-          Text(technical)
-            .font(.callout.monospaced())
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-      }
+      if let technical = explanation.technical { TechnicalDetails(text: technical) }
+    }
+  }
+}
+
+struct TechnicalDetails: View {
+  let text: String
+
+  var body: some View {
+    DisclosureGroup("Details") {
+      Text(text)
+        .font(.callout.monospaced())
+        .foregroundStyle(.secondary)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 }
