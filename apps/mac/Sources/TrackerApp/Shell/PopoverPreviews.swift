@@ -60,6 +60,9 @@
     }
 
     func add(_ correction: Correction) throws {}
+    func add(
+      _ correction: Correction, ifStoredAre known: [Correction], under config: ConfigHistory
+    ) throws -> CorrectionAddResult { .added }
     func revert(correctionID: String, at: Int64) throws {}
     func corrections() throws -> [Correction] { [] }
 

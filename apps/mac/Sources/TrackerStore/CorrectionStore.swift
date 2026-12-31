@@ -19,6 +19,22 @@ public struct CorrectionStore: CorrectionStoring {
     }
   }
 
+  public func add(
+    _ correction: Correction, ifStoredAre known: [Correction], under config: ConfigHistory
+  ) throws -> CorrectionAddResult {
+    // Reading the documents takes long, so the database is free meanwhile.
+    let versions = try queue.read(StoredVersion.all)
+    let isSameConfig = try versions.history() == config
+    return try queue.write { db in
+      let stored = try Self.all(in: db)
+      if stored.contains(correction) { return .added }
+      guard stored == known else { return .correctionsChanged }
+      guard isSameConfig, try StoredVersion.all(in: db) == versions else { return .configChanged }
+      try Self.insert(correction, in: db)
+      return .added
+    }
+  }
+
   private static func insert(_ correction: Correction, in db: Database) throws {
     try db.execute(
       sql: """

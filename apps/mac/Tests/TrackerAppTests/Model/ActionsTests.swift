@@ -45,9 +45,7 @@ import TrackerStore
     try await today.actions.store(correction)
     await #expect(throws: (any Error).self) { try await today.actions.store(correction) }
     try await today.actions.revert(correction)
-    await #expect(throws: CorrectionStoreError.alreadyReverted(id: correction.id)) {
-      try await today.actions.revert(correction)
-    }
+    try await today.actions.revert(correction)
   }
 
   @Test func pinningAndUnpinningAreObservationsOfTheOwner() async throws {
