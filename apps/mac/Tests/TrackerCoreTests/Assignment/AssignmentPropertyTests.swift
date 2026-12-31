@@ -56,6 +56,18 @@ import TrackerTestSupport
       }
     }
   }
+
+  @Test(arguments: 0..<60 as Range<UInt64>)
+  func thePinnedClientIsTheOneAPromptOfTheOwnerWouldGetFromThePin(seed: UInt64) {
+    var random = RandomDays(seed: seed)
+    let days = random.days()
+    let appRuns = days.coverage.map { AppRun(startedAt: $0.start, lastAliveAt: $0.end, stoppedAt: $0.end) }
+    for slot in RandomDays.slots {
+      let moment = RandomDays.moment(slot)
+      let pin = Assignment.pin(now: moment, observations: days.observations, appRuns: appRuns)
+      #expect(pin == days.pinOfAPrompt(at: moment), "slot \(slot)")
+    }
+  }
 }
 
 private struct Days {
@@ -90,6 +102,18 @@ private struct Days {
     targets = Assignment.resolve(
       observations: observations, sessions: sessions, config: config, corrections: corrections, coverage: coverage,
       zones: zones)
+  }
+
+  func pinOfAPrompt(at moment: Int64) -> Pin? {
+    let prompt = Observation(
+      id: "id-new", source: .server, at: moment, sessionID: "ses-new",
+      data: .promptSent(messageID: "msg-new", automation: false))
+    let decision = Assignment.resolve(
+      observations: observations + [prompt], sessions: Facts.sessions(observations: [prompt]), config: config,
+      corrections: [], coverage: coverage, zones: zones
+    ).decision(sessionID: "ses-new", at: moment)
+    guard case .pin = decision.source, case .client(let clientID, let projectID) = decision.target else { return nil }
+    return Pin(clientID: clientID, projectID: projectID)
   }
 
   func expected(_ sessionID: String, at moment: Int64) -> TargetDecision {
