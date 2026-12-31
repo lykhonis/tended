@@ -12,7 +12,8 @@ import TrackerSetup
     app.settings.pane = .recording
     let size = CGSize(width: Look.Settings.width, height: Look.Settings.height)
     let window = KeyWindow(
-      NSHostingController(rootView: RecordingPane(model: app).frame(width: size.width, height: size.height)),
+      NSHostingController(
+        rootView: RecordingPane(model: app, withoutMotion: true).frame(width: size.width, height: size.height)),
       size: size)
     try await Task.sleep(for: .milliseconds(300))
     try await steps(try #require(window.descendants(NSScrollView.self).first))
