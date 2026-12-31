@@ -28,11 +28,10 @@ let tenInTheMorningUTC: Int64 = 1_768_471_200_000
       ]
     }
     let zone = try #require(TimeZone(secondsFromGMT: 0))
+    let day = ActivityDay(containing: now, timeZone: zone)
     let session = try #require(
-      LiveSession.all(observations: recorded, eventLimit: SessionList.eventsToRead, now: now).first)
-    return SessionItem(
-      session, day: ActivityDay(containing: now, timeZone: zone),
-      time: LocalTime(locale: Locale(identifier: "en_GB"), timeZone: zone))
+      day.tracked(observations: recorded, imports: [], eventLimit: SessionList.eventsToRead, now: now).sessions.first)
+    return SessionItem(session, time: LocalTime(locale: Locale(identifier: "en_GB"), timeZone: zone))
   }
 
   private func items(_ ids: String..., live: Set<String> = []) throws -> [SessionItem] {

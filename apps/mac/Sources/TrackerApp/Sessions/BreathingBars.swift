@@ -30,10 +30,8 @@ final class BreathingBarsView: NSView {
     }
   }
 
-  private static let breath: CFTimeInterval = 2.4
-  private static let delayPerBar = 0.2 * breath
+  private static let delayPerBar = 0.2 * Breath.seconds
   private static let faintest = 0.3
-  private static let rates = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 20)
   private static let key = "breath"
 
   private let resting = (0..<3).map { _ in CALayer() }
@@ -77,17 +75,7 @@ final class BreathingBarsView: NSView {
   }
 
   private func breath(_ index: Int) -> CAAnimation {
-    let breath = CABasicAnimation(keyPath: "opacity")
-    breath.fromValue = shade.filled(Self.faintest)
-    breath.toValue = shade.filled(1)
-    breath.duration = Self.breath / 2
-    breath.autoreverses = true
-    breath.repeatCount = .infinity
-    breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    breath.preferredFrameRateRange = Self.rates
-    let offsetSharedByAllSigns = CACurrentMediaTime().truncatingRemainder(dividingBy: Self.breath)
-    breath.timeOffset = (offsetSharedByAllSigns - Double(index) * Self.delayPerBar + Self.breath)
-      .truncatingRemainder(dividingBy: Self.breath)
-    return breath
+    Breath.animation(
+      from: shade.filled(Self.faintest), to: shade.filled(1), delayedBy: Double(index) * Self.delayPerBar)
   }
 }
