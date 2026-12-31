@@ -26,7 +26,7 @@ struct FolderHistory: Sendable {
   init(versions: [FromDay<ConfigDocument>]) {
     let targets = versions.map { FromDay(startDay: $0.startDay, value: Self.targets(of: $0.value)) }
     let paths = Set(targets.flatMap(\.value.keys)).sorted()
-    folders = Dictionary(grouping: paths, by: Self.keys(of:)).map { keys, spellings in
+    folders = Dictionary(grouping: paths, by: FolderPath.comparedNames(of:)).map { keys, spellings in
       let rules = targets.map { version in
         FromDay(
           startDay: version.startDay,
@@ -45,12 +45,8 @@ struct FolderHistory: Sendable {
     guard case .path(let maximumLength) = ConfigFields.folderPath, !folder.isLonger(than: maximumLength) else {
       return nil
     }
-    let keys = Self.keys(of: folder)
+    let keys = FolderPath.comparedNames(of: folder)
     return folders.lazy.filter { keys.starts(with: $0.keys) }.compactMap { $0.rule.value(on: day) }.first
-  }
-
-  private static func keys(of path: String) -> [String] {
-    FolderPath.names(in: path).map(FolderPath.key)
   }
 
   private static func targets(of document: ConfigDocument) -> [String: Target] {
