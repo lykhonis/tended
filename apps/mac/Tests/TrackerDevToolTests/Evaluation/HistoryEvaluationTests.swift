@@ -1,9 +1,22 @@
 import Foundation
+import Synchronization
 import Testing
 import TrackerCore
 import TrackerTestSupport
 
 @testable import TrackerDevTool
+
+private final class CountingOpencode: OpencodeRunning, Sendable {
+  let calls = Mutex(0)
+
+  func run(_ arguments: [String]) async throws -> CommandOutput {
+    calls.withLock { $0 += 1 }
+    throw OpencodeError.notFound
+  }
+
+  func version() async throws -> String { throw OpencodeError.notFound }
+  func configDirectory() async throws -> String { throw OpencodeError.notFound }
+}
 
 @Suite struct HistoryEvaluationTests {
   private let folder: TemporaryFolder
@@ -158,6 +171,48 @@ import TrackerTestSupport
     for secret in [SampleHistory.title, SampleHistory.folder, "secret-client", "ses_a", folder.path, "/"] {
       #expect(!text.contains(secret))
     }
+  }
+
+  @Test func theSpreadOfTheAgentsIsPrintedBetweenTheCellsThatDifferAndTheCells() async throws {
+    let expected = ClientHours(["2026-01-05": [3: 1.5]])
+    let text = try await evaluate([Self.session], mapping: ["ses_a": 3], expected: expected).text
+    let spread = [
+      "Runs left out of the next lines, because a prompt came while they had no end: 0, with 0.00 h of agent time",
+      "Half hours with agent work: 1 on 1 days",
+      "Agent minutes in such a half hour: half are at most 20, nine in ten at most 20, the most 20",
+      "With the runs left out counted too: nine in ten at most 20, the most 20",
+      "Sessions at work in such a half hour: half are at most 1, nine in ten at most 1, the most 1",
+      "Half hours with more than 30, 60, 90 and 120 agent minutes: 0, 0, 0 and 0",
+      "Runs that go on over a local midnight: 0, with 0.00 h after it",
+    ].map { $0 + "\n" }.joined()
+    #expect(
+      text.contains(
+        "Cells that differ by more than 0.1 h: 1\n" + spread
+          + "2026-01-05  client 3  calculated 0.33 h  expected 1.50 h\n"))
+  }
+
+  @Test func aRunLeftOpenByAPromptIsCountedOnlyInTheFirstLine() async throws {
+    let session = SampleHistory.Session(
+      id: "ses_open",
+      messages: [
+        .init(type: "user", at: SampleHistory.at("10:00")), .init(type: "user", at: SampleHistory.at("15:00")),
+      ])
+    let text = try await evaluate([session], mapping: ["ses_open": 1]).text
+    #expect(
+      text.contains(
+        "Runs left out of the next lines, because a prompt came while they had no end: 1, with "))
+    #expect(text.contains("Half hours with agent work: 0 on 0 days\n"))
+  }
+
+  @Test func aTimeZoneThatDoesNotExistIsRefusedBeforeAnythingIsImported() async throws {
+    let opencode = CountingOpencode()
+    let evaluation = try HistoryEvaluation(
+      databasePath: "\(folder.path)/tracker.sqlite", opencode: opencode, timeZone: "Nowhere/Nowhere",
+      now: { SampleHistory.at("12:00", day: "2026-02-01") })
+    await #expect(throws: UnknownTimeZone.self) {
+      try await evaluation.run(from: "2026-01-05", to: "2026-01-06", mapping: ["ses_a": 1], expected: ClientHours([:]))
+    }
+    #expect(opencode.calls.withLock { $0 } == 0)
   }
 
   @Test(arguments: [
