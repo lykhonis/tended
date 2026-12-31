@@ -65,7 +65,9 @@ import TrackerTestSupport
       if isLucky(6) {
         let document = sample(rate: Decimal(Int.random(in: 100...103, using: &random)))
         steps.append("submit during a wait")
-        bench.clock.during(TestClock.second) { _ = try? await running.service.submit(document, appliesFrom: nil) }
+        bench.clock.during(TestClock.second) {
+          _ = try? await running.service.submit(document, appliesFrom: nil, versionInForce: journal.latest)
+        }
       }
       if isLucky(4) { bench.clock.pass(milliseconds: Int64.random(in: 0...100_000_000, using: &random)) }
       if isLucky(6) { bench.zone.move(to: Self.zones.randomElement(using: &random) ?? "GMT") }
@@ -80,7 +82,7 @@ import TrackerTestSupport
       case 0, 1:
         let document = sample(rate: Decimal(Int.random(in: 100...103, using: &random)), second: isLucky(3))
         let day = isLucky(3) ? day() : nil
-        let result = try? await service.submit(document, appliesFrom: day)
+        let result = try? await service.submit(document, appliesFrom: day, versionInForce: journal.latest)
         if case .accepted(let version) = result {
           #expect(journal.submitted == submitted + 1)
           #expect(bench.store.versions[version - 1].source == appText(document))

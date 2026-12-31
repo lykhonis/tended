@@ -33,7 +33,9 @@ import TrackerCore
     let bench = try ServiceBench(Self.versions, file: start.file, kept: start.kept)
     let service = bench.service()
     bench.disk.beforeReplacing { #expect(bench.store.versions.count == 3) }
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: "2026-04-01") == .accepted(version: 3))
+    #expect(
+      try await service.submit(sample(rate: 130), appliesFrom: "2026-04-01", versionInForce: 2) == .accepted(version: 3)
+    )
     let before: [MemoryStore.Write] = start.keepsFirst ? [.hash(sha(Self.second))] : []
     #expect(bench.store.writes == before + [.version(3), .hash(sha(Self.third))])
     #expect(
@@ -85,7 +87,7 @@ import TrackerCore
     let service = bench.service()
     let before = await service.overview
     bench.clock.keepLooksAway()
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == submit)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == submit)
     #expect(try await service.undo(version: 2, versionInForce: 2) == undo)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
@@ -98,11 +100,11 @@ import TrackerCore
     let service = bench.service()
     try await service.look()
     bench.forgetWrites()
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileInvalid)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .fileInvalid)
     #expect(try await service.undo(version: 2, versionInForce: 2) == .fileInvalid)
     bench.clock.keepLooksAway()
     bench.disk.save(brokenText + "x")
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileChanged)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .fileChanged)
     #expect(try await service.undo(version: 2, versionInForce: 2) == .fileChanged)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.configWrites().isEmpty)
@@ -112,10 +114,10 @@ import TrackerCore
   @Test func aRefusalForAnUnreadEditIsFollowedByALook() async throws {
     let bench = try ServiceBench(Self.versions, file: Self.edit, kept: Self.second)
     let service = bench.service()
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileChanged)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .fileChanged)
     await bench.settle(service)
     #expect(bench.store.versions.last?.source == Self.edit)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 4))
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 3) == .accepted(version: 4))
   }
 
   @Test func undoOfAnythingButTheLatestVersionIsRefused() async throws {
@@ -285,12 +287,13 @@ import TrackerCore
   @Test func aDocumentThatBreaksARuleIsRefused() async throws {
     let bench = try ServiceBench(Self.versions, file: Self.second, kept: Self.second)
     let service = bench.service()
-    guard case .invalid(let issues) = try await service.submit(sample(rate: -1), appliesFrom: nil) else {
+    guard case .invalid(let issues) = try await service.submit(sample(rate: -1), appliesFrom: nil, versionInForce: 2)
+    else {
       Issue.record("not refused")
       return
     }
     #expect(issues.map(\.code) == [.invalidAmount])
-    #expect(try await service.submit(Config.empty, appliesFrom: nil) != .accepted(version: 3))
+    #expect(try await service.submit(Config.empty, appliesFrom: nil, versionInForce: 2) != .accepted(version: 3))
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
   }
@@ -303,11 +306,11 @@ import TrackerCore
     let before = await service.overview
     let recording = CaptureSettings.defaults.replacing(windows: true)
     let lossy = sample(rate: 130).replacing(capture: recording)
-    #expect(try await service.submit(lossy, appliesFrom: nil) == .textWouldLoseValues)
+    #expect(try await service.submit(lossy, appliesFrom: nil, versionInForce: 2) == .textWouldLoseValues)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
     #expect(await service.overview == before)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
   }
 
   /// Each name is allowed, but written as YAML every such character takes ten bytes.
@@ -322,7 +325,8 @@ import TrackerCore
       settings: .defaults, clients: sample(rate: 110).clients + clients, ignoredFolders: [], sharedFolders: [],
       ignoredSites: [], ignoredApps: [], capture: .defaults)
     try #require(Config.validate(large, current: sample(rate: 110)).isEmpty)
-    guard case .invalid(let issues) = try await bench.service().submit(large, appliesFrom: nil) else {
+    guard case .invalid(let issues) = try await bench.service().submit(large, appliesFrom: nil, versionInForce: 2)
+    else {
       Issue.record("not refused")
       return
     }

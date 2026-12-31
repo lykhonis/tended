@@ -216,6 +216,21 @@ import TrackerStore
     #expect(try root.text("example/config.yaml") == handText(rate: "100"))
   }
 
+  @Test func aVersionThatWasAcceptedAfterTheDocumentWasMadeRefusesTheSubmit() async throws {
+    let service = service()
+    try await service.start()
+    let (edit, app) = (handText(rate: "110"), sample(rate: 130))
+    try await save([handText(rate: "100")], service)
+    let shown = await service.overview.versionInForce
+    try await save([edit], service)
+    #expect(try await service.submit(app, appliesFrom: nil, versionInForce: shown) == .notLatest)
+    #expect(try await service.submit(app, appliesFrom: nil, versionInForce: nil) == .notLatest)
+    #expect(try store.configHistory().inForce?.version == 3)
+    #expect(try root.text("example/config.yaml") == edit)
+    #expect(try await service.submit(app, appliesFrom: nil, versionInForce: 3) == .accepted(version: 4))
+    #expect(try store.configHistory().current == app)
+  }
+
   @Test func theChangeGoesWithTheCommentAboveIt() async throws {
     let service = service()
     try await service.start()

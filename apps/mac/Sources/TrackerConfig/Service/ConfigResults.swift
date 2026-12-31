@@ -3,6 +3,8 @@ import TrackerCore
 /// A version that is stored counts as accepted also when the file could not be written.
 public enum SubmitResult: Sendable, Equatable {
   case accepted(version: Int)
+  /// Another version is in force than the one that was shown.
+  case notLatest
   case invalid([ConfigIssue])
   case textWouldLoseValues
   /// The file holds an edit that the service has not decided about yet.

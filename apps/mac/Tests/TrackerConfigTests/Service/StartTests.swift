@@ -66,7 +66,7 @@ import TrackerCore
     let bench = try ServiceBench(file: emptyText)
     let service = try await start(bench)
     #expect(bench.store.writes == [.hash(sha(emptyText))])
-    #expect(try await service.submit(sample(rate: 100), appliesFrom: nil) == .accepted(version: 1))
+    #expect(try await service.submit(sample(rate: 100), appliesFrom: nil, versionInForce: nil) == .accepted(version: 1))
     #expect(bench.disk.text() == appText(sample(rate: 100)))
   }
 

@@ -24,10 +24,11 @@ import TrackerCore
     let (first, second) = (handText(rate: "100"), appText(sample(rate: 110)))
     let bench = try ServiceBench([(sample(rate: 100), first)], file: first, kept: first)
     let service = bench.service()
-    if open == .undo { _ = try await service.submit(sample(rate: 110), appliesFrom: nil) }
+    if open == .undo { _ = try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) }
     bench.disk.fail([.config])
     switch open {
-    case .submit: #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    case .submit:
+      #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     case .undo: #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     }
     bench.disk.fail([])
@@ -61,7 +62,7 @@ import TrackerCore
     let setup = try await conflict(open)
     let (bench, service) = (setup.bench, setup.service)
     try await expectConflict(setup, service)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileConflict)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .fileConflict)
     #expect(try await service.undo(version: setup.version, versionInForce: setup.version) == .fileConflict)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)

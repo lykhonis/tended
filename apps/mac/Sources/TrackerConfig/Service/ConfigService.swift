@@ -211,10 +211,14 @@ public actor ConfigService {
 
   // MARK: Changes made in the app
 
-  public func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
+  /// `versionInForce` is the one the document was made from, so that it replaces nothing that came after it.
+  public func submit(
+    _ document: ConfigDocument, appliesFrom: LocalDay?, versionInForce: Int?
+  ) async throws -> SubmitResult {
     if let appliesFrom, !ZoneHistory.isDay(appliesFrom) { return .noSuchDay }
     let found = try situation()
     if let refusal = refusal(of: found) { return refusal.submitResult }
+    guard versionInForce == found.history.inForce?.version else { return .notLatest }
     let current = found.history.current
     let issues = Config.validate(document, current: current)
     guard issues.isEmpty else { return .invalid(issues) }

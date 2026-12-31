@@ -43,7 +43,7 @@ import TrackerCore
     try await expect { store.versions.last?.source == edit }
     try await expect { try root.text("example/status.yaml").contains(sha(edit)) }
 
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
     #expect(file == appText(sample(rate: 130)))
     #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
     #expect(file == edit)
