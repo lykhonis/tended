@@ -38,6 +38,7 @@ private struct RunningPane: View {
   let scroll: ScrollViewProxy
   let look: () -> Void
   @State private var history: HistoryImportModel
+  @Environment(\.appearsActive) private var appearsActive
 
   init(
     app: AppModel, health: HealthModel, skill: SkillModel, running: RunningApp, withoutMotion: Bool,
@@ -54,10 +55,14 @@ private struct RunningPane: View {
   }
 
   var body: some View {
-    HealthView(model: health, skill: skill.state, look: lookAtAll, remove: skill.remove)
+    HealthView(model: health, skill: skill.state, remove: skill.remove)
+      .onAppear { lookAtAll() }
+      // The owner may come back from solving it elsewhere.
+      .onChange(of: appearsActive) { if appearsActive { lookAtAll() } }
       .onChange(of: isShown) { lookAtSkillAndHistory() }
+      .task(id: isShown) { if isShown { await history.follow() } }
     SkillSection(model: skill)
-    HistoryImportSection(model: history, isShown: isShown, withoutMotion: withoutMotion, scroll: scroll)
+    HistoryImportSection(model: history, withoutMotion: withoutMotion, scroll: scroll)
   }
 
   private var isShown: Bool { app.settings.pane == .recording }
