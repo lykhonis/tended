@@ -36,9 +36,26 @@ struct Actions: Sendable {
     try await Blocking.run { [corrections] in try corrections.add(correction) }
   }
 
+  func store(_ correction: Correction, shownFor input: CalculationInput) async throws -> CorrectionAddResult {
+    try await Blocking.run { [corrections] in
+      do {
+        return try corrections.add(correction, ifStoredAre: input.corrections, under: input.config)
+      } catch {
+        guard Self.holds(corrections, where: { $0 == correction }) else { throw error }
+        return .added
+      }
+    }
+  }
+
   func revert(_ correction: Correction) async throws {
     let moment = now()
-    try await Blocking.run { [corrections] in try corrections.revert(correctionID: correction.id, at: moment) }
+    try await Blocking.run { [corrections] in
+      do {
+        try corrections.revert(correctionID: correction.id, at: moment)
+      } catch {
+        guard Self.holds(corrections, where: { $0.id == correction.id && $0.revertedAt != nil }) else { throw error }
+      }
+    }
   }
 
   func pin(_ pin: Pin) async throws {
@@ -46,6 +63,13 @@ struct Actions: Sendable {
   }
 
   func unpin() async throws { try await insert(.pinEnded) }
+
+  // A write can be done although it threw. When this read fails too, the error of the write is the one to tell.
+  private static func holds(
+    _ corrections: any CorrectionStoring, where matches: (Correction) -> Bool
+  ) -> Bool {
+    (try? corrections.corrections())?.contains(where: matches) ?? false
+  }
 
   private func insert(_ data: ObservationData) async throws {
     let moment = now()

@@ -1,6 +1,16 @@
+public enum CorrectionAddResult: Sendable, Equatable {
+  case added, correctionsChanged, configChanged
+}
+
 /// Keeps the owner's corrections. None is ever deleted.
 public protocol CorrectionStoring: Sendable {
   func add(_ correction: Correction) throws
+
+  /// Stores it only while the stored corrections, reverted ones included, and the stored history of the configuration
+  /// are those given. The same correction stored before, and not reverted since, is `added`, whatever else changed.
+  func add(
+    _ correction: Correction, ifStoredAre known: [Correction], under config: ConfigHistory
+  ) throws -> CorrectionAddResult
 
   /// Fails for a correction that is already reverted.
   func revert(correctionID: String, at: Int64) throws
