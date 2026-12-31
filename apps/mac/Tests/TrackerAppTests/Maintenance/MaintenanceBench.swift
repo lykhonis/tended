@@ -144,7 +144,9 @@ final class KeyWindow: NSWindow {
     if size != .zero { setContentSize(size) }
     layoutIfNeeded()
   }
+}
 
+extension NSWindow {
   func descendants<View: NSView>(_ type: View.Type) -> [View] {
     func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
     return contentView.map(all)?.compactMap { $0 as? View } ?? []

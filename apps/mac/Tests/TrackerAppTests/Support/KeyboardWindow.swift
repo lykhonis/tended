@@ -16,18 +16,21 @@ final class KeyboardWindow: NSPanel {
     return true
   }()
 
+  private let scale: CGFloat?
   private let hasFocus = SharedValue(false)
   private var isSeen = true {
     didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
   }
 
   override var isKeyWindow: Bool { true }
+  override var backingScaleFactor: CGFloat { scale ?? super.backingScaleFactor }
   override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
 
   // AppKit and SwiftUI ask the window this for the setting "Keyboard navigation" of macOS.
   @objc(_allowsAnyValidResponder) private func hasKeyboardNavigation() -> Bool { true }
 
-  init() {
+  init(scale: CGFloat? = nil) {
+    self.scale = scale
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     isReleasedWhenClosed = false
   }
@@ -83,14 +86,26 @@ final class KeyboardWindow: NSPanel {
   }
 
   func click(_ place: CGPoint) async throws {
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-      let event = try #require(
-        NSEvent.mouseEvent(
-          with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-          windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-      sendEvent(event)
-    }
+    try await pressMouse(at: place)
+    try await releaseMouse(at: place)
+  }
+
+  func pressMouse(at place: CGPoint) async throws {
+    try send(.leftMouseDown, at: place)
     await Self.whatFollows()
+  }
+
+  func releaseMouse(at place: CGPoint) async throws {
+    try send(.leftMouseUp, at: place)
+    await Self.whatFollows()
+  }
+
+  private func send(_ type: NSEvent.EventType, at place: CGPoint) throws {
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    sendEvent(event)
   }
 
   func orderOfTab() async -> [ObjectIdentifier] {

@@ -125,7 +125,7 @@ extension EffectSummary {
       day: "1 Jan 2026", figures: EffectFigure.both(own: ("1m", "0m"), agents: ("1m", "0m"))),
     changesNothing: false)
 
-  fileprivate init(_ effect: AssignEffect.Effect, locale: Locale) {
+  init(_ effect: AssignEffect.Effect, locale: Locale = .autoupdatingCurrent) {
     self.init(
       rows: effect.lines.map { EffectRow($0, locale: locale) },
       withoutClient: EffectWithoutClient(effect.unassigned, locale: locale),
