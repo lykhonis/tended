@@ -31,6 +31,8 @@ final class AssignEffect {
     let lines: [Line]
     let unassignedBefore: UnassignedTime
     let unassignedAfter: UnassignedTime
+
+    var changesNothing: Bool { lines.isEmpty && unassignedBefore == unassignedAfter }
   }
 
   struct Line: Equatable, Sendable {
