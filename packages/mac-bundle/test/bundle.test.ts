@@ -59,7 +59,7 @@ const findIdentity = "security find-identity -v -p codesigning";
 test("with an identity it looks into the keychain first and signs with the certificate of that name, and changes no other step", () => {
   const plain = fakes();
   const bundle = createBundle("release", "/app", plain.dependencies);
-  assert.equal(plain.steps.at(-1), `codesign --force --sign - ${bundle}`);
+  assert.equal(plain.steps.at(-1), `codesign --force --sign - --options runtime ${bundle}`);
   for (const [identity, letter] of [
     ["Sample Signing", "A"],
     ["In two keychains", "E"],
@@ -69,9 +69,59 @@ test("with an identity it looks into the keychain first and signs with the certi
     assert.deepEqual(steps, [
       findIdentity,
       ...plain.steps.slice(0, -1),
-      `codesign --force --sign ${letter.repeat(40)} ${bundle}`,
+      `codesign --force --sign ${letter.repeat(40)} --options runtime ${bundle}`,
     ]);
   }
+});
+
+test("the release bundle is signed with the hardened runtime, ad hoc or with the certificate", () => {
+  const bundle = "/app/.build/bundle/Sample.app";
+  const adHoc = fakes();
+  assert.equal(createBundle("release", "/app", adHoc.dependencies), bundle);
+  assert.equal(adHoc.steps.at(-1), `codesign --force --sign - --options runtime ${bundle}`);
+  const signed = fakes({ identity: "Sample Signing", keychain });
+  createBundle("release", "/app", signed.dependencies);
+  assert.equal(signed.steps.at(-1), `codesign --force --sign ${"A".repeat(40)} --options runtime ${bundle}`);
+});
+
+test("the debug bundle is signed as before, without the hardened runtime, ad hoc or with the certificate", () => {
+  const bundle = "/app/.build/bundle/Sample Dev.app";
+  const adHoc = fakes();
+  createBundle("debug", "/app", adHoc.dependencies);
+  assert.equal(adHoc.steps.at(-1), `codesign --force --sign - ${bundle}`);
+  const signed = fakes({ identity: "Sample Signing", keychain });
+  createBundle("debug", "/app", signed.dependencies);
+  assert.equal(signed.steps.at(-1), `codesign --force --sign ${"A".repeat(40)} ${bundle}`);
+});
+
+const appleEventsTemplate =
+  "<key>NSAppleEventsUsageDescription</key>@BUNDLE_NAME@|@BUNDLE_ID@|@EXECUTABLE@|@MINIMUM_SYSTEM_VERSION@|@ICON_NAME@";
+const appleEventsPresent = { "/app/Info.plist.template": appleEventsTemplate };
+const entitlementsFile = "/app/.build/bundle/Sample.entitlements";
+
+test("a hardened bundle whose template sends Apple Events writes its entitlements file before it is signed with them", () => {
+  const { steps, dependencies } = fakes({ present: appleEventsPresent });
+  createBundle("release", "/app", dependencies);
+  const written = steps.findIndex((step) => step.startsWith(`write ${entitlementsFile} `));
+  assert.equal(written, steps.length - 2);
+  assert.equal(
+    steps.at(-1),
+    `codesign --force --sign - --options runtime --entitlements ${entitlementsFile} /app/.build/bundle/Sample.app`,
+  );
+});
+
+test("the debug bundle writes no entitlements file and gets no entitlements, though its template sends Apple Events", () => {
+  const { steps, dependencies } = fakes({ present: appleEventsPresent });
+  createBundle("debug", "/app", dependencies);
+  assert.ok(!steps.some((step) => step.includes("entitlements")));
+  assert.equal(steps.at(-1), "codesign --force --sign - /app/.build/bundle/Sample Dev.app");
+});
+
+test("a hardened bundle whose template does not send Apple Events gets no entitlements", () => {
+  const { steps, dependencies } = fakes();
+  createBundle("release", "/app", dependencies);
+  assert.ok(!steps.some((step) => step.includes("entitlements")));
+  assert.equal(steps.at(-1), "codesign --force --sign - --options runtime /app/.build/bundle/Sample.app");
 });
 
 test("takes the identity from local.env when the variable is not set", () => {

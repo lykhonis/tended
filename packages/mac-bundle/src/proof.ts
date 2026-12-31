@@ -33,7 +33,13 @@ export function prove(
 ): ProofOutcome {
   const { run, files } = dependencies;
   const name = `${productName(readRequired(files, appFolder, "product.env"))} Proof`;
-  const parts = { name, executable, plugin: false, resources: { "build.txt": `${buildTime}\n` } };
+  const parts = {
+    name,
+    executable,
+    plugin: false,
+    hardenedRuntime: true,
+    resources: { "build.txt": `${buildTime}\n` },
+  };
   const { path, identifier, certificate } = assemble(parts, "debug", appFolder, dependencies);
 
   const output = join(appFolder, ".build", "proof");

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { entitlementsOfTemplate, entitlementsText } from "./entitlements.ts";
 import {
   bundleIdentifier,
   bundleName,
@@ -41,6 +42,7 @@ export interface BundleParts {
   readonly name: string;
   readonly executable: string | undefined;
   readonly plugin: boolean;
+  readonly hardenedRuntime: boolean;
   readonly resources: Readonly<Record<string, string>>;
 }
 
@@ -56,7 +58,14 @@ export function readRequired(files: Files, appFolder: string, name: string): str
 
 export function assembleBundle(configuration: Configuration, appFolder: string, dependencies: Dependencies): Bundle {
   const name = bundleName(productName(readRequired(dependencies.files, appFolder, "product.env")), configuration);
-  return assemble({ name, executable: undefined, plugin: true, resources: {} }, configuration, appFolder, dependencies);
+  const parts = {
+    name,
+    executable: undefined,
+    plugin: true,
+    hardenedRuntime: configuration === "release",
+    resources: {},
+  };
+  return assemble(parts, configuration, appFolder, dependencies);
 }
 
 export function assemble(
@@ -80,16 +89,18 @@ export function assemble(
   run("swift", build);
   const binaries = capture("swift", [...build, "--show-bin-path"]).trim();
 
-  const bundle = join(appFolder, ".build", "bundle", `${parts.name}.app`);
+  const bundleFolder = join(appFolder, ".build", "bundle");
+  const bundle = join(bundleFolder, `${parts.name}.app`);
   const contents = join(bundle, "Contents");
   const infoFile = join(contents, "Info.plist");
   files.remove(bundle);
   files.createFolder(join(contents, "MacOS"));
   const executablePath = join(contents, "MacOS", executable);
   files.copy(join(binaries, executable), executablePath);
+  const template = readRequired(files, appFolder, "Info.plist.template");
   files.write(
     infoFile,
-    fillTemplate(readRequired(files, appFolder, "Info.plist.template"), {
+    fillTemplate(template, {
       BUNDLE_NAME: parts.name,
       BUNDLE_ID: identifier,
       EXECUTABLE: executable,
@@ -101,7 +112,7 @@ export function assemble(
   if (parts.plugin) copyPlugin(join(contents, "Resources", "plugin"));
   const resources = join(contents, "Resources");
   files.createFolder(resources);
-  const iconInfo = join(appFolder, ".build", "bundle", `${parts.name}.assets.plist`);
+  const iconInfo = join(bundleFolder, `${parts.name}.assets.plist`);
   run("xcrun", [
     "actool",
     join(appFolder, "Assets", `${iconName}.icon`),
@@ -124,6 +135,11 @@ export function assemble(
   if (capture("plutil", ["-extract", "CFBundleIconName", "raw", "-o", "-", iconInfo]).trim() !== iconName)
     throw new Error(`actool compiled no icon named ${iconName}`);
   for (const [name, text] of Object.entries(parts.resources)) files.write(join(resources, name), text);
-  run("codesign", ["--force", "--sign", certificate?.hash ?? "-", bundle]);
+  const entitlements = parts.hardenedRuntime ? entitlementsOfTemplate(template) : [];
+  const entitlementsFile = join(bundleFolder, `${parts.name}.entitlements`);
+  if (entitlements.length > 0) files.write(entitlementsFile, entitlementsText(entitlements));
+  const hardening = parts.hardenedRuntime ? ["--options", "runtime"] : [];
+  const entitled = entitlements.length > 0 ? ["--entitlements", entitlementsFile] : [];
+  run("codesign", ["--force", "--sign", certificate?.hash ?? "-", ...hardening, ...entitled, bundle]);
   return { path: bundle, executablePath, identifier, certificate };
 }
