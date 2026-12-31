@@ -24,4 +24,17 @@ import Testing
       #expect(abs((earlier - later + 2.4).truncatingRemainder(dividingBy: 2.4) - 0.48) < 0.01)
     }
   }
+
+  @Test func theSharedBreathGivesTheValuesOfABarForTheSameArguments() throws {
+    let view = BreathingBarsView()
+    let animations = try breathingAnimations(view)
+    let second = try #require(animations.dropFirst().first)
+    let shared = Breath.animation(from: view.shade.filled(0.3), to: view.shade.filled(1), delayedBy: 0.48)
+    #expect(shared.keyPath == second.keyPath && shared.duration == second.duration)
+    #expect(shared.autoreverses == second.autoreverses && shared.repeatCount == second.repeatCount)
+    #expect(shared.fromValue as? Double == second.fromValue as? Double)
+    #expect(shared.toValue as? Double == second.toValue as? Double)
+    let gap = (shared.timeOffset - second.timeOffset + 2.4).truncatingRemainder(dividingBy: 2.4)
+    #expect(min(gap, 2.4 - gap) < 0.01)
+  }
 }
