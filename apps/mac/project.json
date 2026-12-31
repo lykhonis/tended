@@ -121,6 +121,11 @@
         "command": "node ../../packages/opencode-sandbox/src/main.ts --serve swift run TrackerDevTool sample-data --then node ../../packages/mac-bundle/src/run.ts debug",
         "cwd": "{projectRoot}"
       },
+      "configurations": {
+        "without-clients": {
+          "command": "node ../../packages/opencode-sandbox/src/main.ts --serve swift run TrackerDevTool sample-data --without-clients --then node ../../packages/mac-bundle/src/run.ts debug"
+        }
+      },
       "cache": false
     },
     "run-sandbox": {
