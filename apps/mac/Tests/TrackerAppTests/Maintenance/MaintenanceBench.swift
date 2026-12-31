@@ -50,7 +50,7 @@ final class FakeImports: ImportStoring {
   func imports() throws -> [ImportRecord] {
     let found = try records.value.get()
     reads.update { $0 += 1 }
-    if reads.value == 1 { while firstReadIsHeld.value { Thread.sleep(forTimeInterval: 0.005) } }
+    if reads.value == 1 { hold { firstReadIsHeld.value } }
     return found
   }
 }

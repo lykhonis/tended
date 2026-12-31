@@ -111,7 +111,7 @@ final class FakeStore: ObservationStoring {
   func observations(_ query: ObservationQuery) throws -> [Observation] {
     queries.withLock { $0.append(query) }
     if query.kinds?.contains(ObservationKind.runStarted.rawValue) ?? true {
-      while runReadsAreHeld.value { Thread.sleep(forTimeInterval: 0.005) }
+      hold { runReadsAreHeld.value }
     }
     let minutes = inputMinutes.withLock { $0 }.map {
       Observation(id: "input-\($0)", source: .presence, at: $0, sessionID: nil, data: .inputMinute(lastInputAt: $0))

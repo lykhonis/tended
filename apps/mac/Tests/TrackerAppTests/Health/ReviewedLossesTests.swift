@@ -59,11 +59,11 @@ import TrackerCore
     await bench.model.check()
     await lose(1, bench)
     let isReading = SharedValue(false)
-    let gate = DispatchSemaphore(value: 0)
+    let isHeld = SharedValue(true)
     bench.store.slowRead.withLock {
       $0 = {
         isReading.value = true
-        gate.wait()
+        hold { isHeld.value }
       }
     }
     let slow = Task { await bench.model.refresh() }
@@ -71,7 +71,7 @@ import TrackerCore
     bench.store.health.withLock { $0 = .success(.sample(issues: [.damaged: 1], dropped: [.writeFailed: 3])) }
     let review = Task { await bench.model.review() }
     try? await Task.sleep(for: .milliseconds(200))
-    gate.signal()
+    isHeld.value = false
     _ = await (slow.value, review.value)
     #expect(bench.model.missingEvents?.total == 4)
     #expect(bench.model.overview.problem == nil)
