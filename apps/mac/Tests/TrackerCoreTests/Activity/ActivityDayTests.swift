@@ -108,4 +108,42 @@ import TrackerCore
   @Test func aMomentOfAnotherDayHasNone() throws {
     #expect(try day("2026-03-10T12:00:00Z", "UTC").halfHour(at: try instant("2026-03-11T00:00:00Z")) == nil)
   }
+
+  @Test(arguments: ["2026-03-10T10:15:00Z", "2026-03-10T10:15:59Z"])
+  func aPlaceIsThatOfItsWholeMinute(moment: String) throws {
+    #expect(try day("2026-03-10T12:00:00Z", "UTC").place(at: try instant(moment)) == 20.5)
+  }
+
+  @Test func aMomentOfAnotherDayHasNoPlace() throws {
+    let day = try day("2026-03-10T12:00:00Z", "UTC")
+    #expect(day.place(at: try instant("2026-03-11T00:00:00Z")) == nil)
+    #expect(day.place(at: try instant("2026-03-09T23:59:59Z")) == nil)
+  }
+
+  @Test(arguments: [
+    ("2026-03-10T12:00:00Z", "UTC"), ("2026-03-29T12:00:00Z", "Europe/Berlin"),
+    ("2026-10-25T12:00:00Z", "Europe/Berlin"), ("2026-03-08T12:00:00Z", "America/New_York"),
+    ("2026-11-01T12:00:00Z", "America/New_York"),
+  ])
+  func theWholeMinuteDecidesThePlaceOnEveryClock(moment: String, zone: String) throws {
+    let day = try day(moment, zone)
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: zone))
+    for start in stride(from: day.range.start, to: day.range.end, by: 60_000) {
+      let clock = calendar.dateComponents([.hour, .minute], from: Date(milliseconds: start))
+      let hour = try #require(clock.hour)
+      let minute = try #require(clock.minute)
+      let place = try #require(day.place(at: start))
+      #expect(place == Double(hour * 2) + Double(minute) / 30, "\(hour):\(minute)")
+      #expect(Int(place) == day.halfHour(at: start), "\(hour):\(minute)")
+      #expect(day.place(at: start + 59_999) == place, "\(hour):\(minute)")
+    }
+  }
+
+  @Test(arguments: [(2, 3), (4, 5), (8, 10)])
+  func theMinutesWhereAFractionTimesThirtyFallsBelowTheWholeHaveTheirPlace(hour: Int, minute: Int) throws {
+    let day = try day("2026-03-10T12:00:00Z", "UTC")
+    let start = day.range.start + Int64(hour * 60 + minute) * 60_000
+    #expect(try #require(day.place(at: start)) == Double(hour * 2) + Double(minute) / 30)
+  }
 }

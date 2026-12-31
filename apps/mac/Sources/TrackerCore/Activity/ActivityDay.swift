@@ -32,10 +32,14 @@ public struct ActivityDay: Sendable {
 
   /// `nil` for a moment of another day.
   public func halfHour(at: Int64) -> Int? {
+    place(at: at).map { Int($0) }
+  }
+
+  public func place(at: Int64) -> Double? {
     guard range.start <= at, at < range.end else { return nil }
     let clock = calendar.dateComponents([.hour, .minute], from: Date(milliseconds: at))
     guard let hour = clock.hour, let minute = clock.minute else { return nil }
-    return hour * 2 + minute / 30
+    return Double(hour * 2) + Double(minute) / 30
   }
 
   public func activity(during ranges: [TimeRange]) -> DayActivity {
