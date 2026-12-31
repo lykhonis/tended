@@ -16,7 +16,7 @@ struct PlanLine: Equatable, Identifiable {
       let parent = (path as NSString).deletingLastPathComponent
       let depth = depths[parent].map { $0 + 1 } ?? 0
       depths[path] = depth
-      let name = depth == 0 ? (path as NSString).abbreviatingWithTildeInPath : (path as NSString).lastPathComponent
+      let name = depth == 0 ? (path as NSString).abbreviatingWithTildeInPath : FolderName.last(of: path)
       return PlanLine(path: path, name: name, depth: depth)
     }
   }

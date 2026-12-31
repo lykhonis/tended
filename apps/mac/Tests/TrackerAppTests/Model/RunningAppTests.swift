@@ -3,6 +3,7 @@ import Testing
 import TrackerCore
 import TrackerReport
 import TrackerSetup
+import TrackerStore
 import TrackerTestSupport
 
 @testable import TrackerApp
@@ -20,6 +21,7 @@ extension AppServices {
   @MainActor static func sample(
     _ bench: HealthBench, config: any ConfigServing = FakeConfigService(),
     importer: FakeHistoryImporter = FakeHistoryImporter(),
+    calculation: any CalculationLoading = PreviewRecords(), corrections: any CorrectionStoring = PreviewRecords(),
     readSpool: @escaping @Sendable () async throws -> Void = {},
     watchPresence: @escaping @Sendable () async throws -> Void = {}
   ) -> AppServices {
@@ -27,7 +29,7 @@ extension AppServices {
     return AppServices(
       store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
       opencodeProcess: { 100 }, activity: bench.activity, readSpool: readSpool, watchPresence: watchPresence,
-      config: config, calculation: records, corrections: records, imports: records, snapshots: records,
+      config: config, calculation: calculation, corrections: corrections, imports: records, snapshots: records,
       importer: importer, reports: ReportService(calculation: records, snapshots: records),
       skills: FakeSkillInstaller(), configPaths: samplePaths, productName: "Tended Dev")
   }
@@ -40,6 +42,22 @@ extension AppServices {
     #expect(config.calls.isEmpty && !running.notice.isUnseen && running.configStart.failure == nil)
     await running.configStart.start()
     #expect(config.calls == [.start])
+  }
+
+  @Test func itsModelsOfTodayAreMadeFromTheServicesItHolds() async throws {
+    let database = try TrackerDatabase(path: ":memory:")
+    let store = CorrectionStore(database: database)
+    let running = RunningApp(
+      services: .sample(HealthBench(), calculation: CalculationLoader(database: database), corrections: store),
+      now: { InventedDay.at("12:00") })
+    running.today.appeared()
+    await until { running.today.input != nil }
+    #expect(running.today.input?.now == InventedDay.at("12:00") && running.today.input?.corrections == [])
+    let correction = running.actions.exclusion(of: .session("ses-a"))
+    #expect(correction.createdAt == InventedDay.at("12:00"))
+    try await running.actions.store(correction)
+    #expect(try store.corrections() == [correction])
+    running.today.disappeared()
   }
 
   @Test func theSkillIsTheGuideForTheFilesOfTheApp() {
