@@ -1,8 +1,10 @@
 import AppKit
 import Synchronization
 import Testing
+import TrackerConfig
 import TrackerCore
 import TrackerStore
+import TrackerTestSupport
 
 @testable import TrackerApp
 
@@ -11,6 +13,9 @@ import TrackerStore
   private let steps = SharedValue<[String]>([])
   /// The part that ends by itself, without an error.
   private let ending = SharedValue<String?>(nil)
+  private let config = FakeConfigService()
+  private let importer = FakeHistoryImporter()
+  private let wakes = AsyncStream.makeStream(of: Void.self)
 
   private func part(_ name: String, failing error: SampleError? = nil) -> @Sendable () async throws -> Void {
     { [steps, ending] in
@@ -25,18 +30,17 @@ import TrackerStore
   }
 
   private func model(
-    reader: SampleError? = nil, open: @escaping @Sendable () throws -> Void = {}
+    reader: SampleError? = nil, config: (any ConfigServing)? = nil, open: @escaping @Sendable () throws -> Void = {}
   ) -> AppModel {
-    let services = AppServices(
-      store: bench.store, installer: bench.installer, spoolStatus: { [spool = bench.spool] in spool.value },
-      opencodeProcess: { 100 },
-      activity: bench.activity, readSpool: part("reader", failing: reader), watchPresence: part("monitor"))
+    let services = AppServices.sample(
+      bench, config: config ?? self.config, importer: importer, readSpool: part("reader", failing: reader),
+      watchPresence: part("monitor"))
     let now: @Sendable () -> Int64 = { [now = bench.now] in now.value }
     return AppModel(
       name: "Tended Dev", paths: AppPaths(bundleName: "Tended Dev", homeDirectory: "/Users/sample"),
       build: BuildMode(isDebug: true, isInSandbox: false),
       login: LoginItemModel(service: NoLoginItem(), isAvailable: false), preferences: MemoryPreferences(),
-      now: now
+      wakes: wakes.stream, now: now
     ) {
       try open()
       return services
@@ -170,15 +174,234 @@ import TrackerStore
     await model.stop()
   }
 
+  @Test func theRunningAppIsThereOnceTheServicesAreOpen() async throws {
+    let model = model()
+    #expect(model.running == nil)
+    await model.start()
+    guard case .running = model.phase else {
+      Issue.record("the app does not run")
+      return
+    }
+    let running = try #require(model.running)
+    #expect(running.services.config as? FakeConfigService === config)
+    await until { config.calls == [.start] }
+    #expect(config.calls == [.start] && config.streamCount == 1)
+    #expect(running.configStart.failure == nil)
+    await model.stop()
+    #expect(importer.calls == [.stop])
+  }
+
+  @Test func withoutADatabaseThereIsNoRunningApp() async {
+    let model = model { throw SampleError("the file is not a database") }
+    await model.start()
+    #expect(model.running == nil)
+    #expect(config.calls.isEmpty && config.streamCount == 0)
+    await model.stop()
+  }
+
+  @Test func aConfigurationThatIsStillLoadingHoldsNothingUp() async {
+    let isHeld = SharedValue(true)
+    config.set { $0.start = { while isHeld.value { try await Task.sleep(for: .milliseconds(5)) } } }
+    let model = model()
+    let starting = Task { await model.start() }
+    await until { steps.value.count == 2 && config.calls == [.start] }
+    #expect(Set(steps.value) == ["reader runs", "monitor runs"])
+    #expect(config.calls == [.start])
+    isHeld.value = false
+    await starting.value
+    await model.stop()
+  }
+
+  @Test func aConfigurationThatCannotBeLoadedLeavesTheRecordingRunning() async throws {
+    config.set { $0.start = { throw SampleError("the folder cannot be written") } }
+    let model = model()
+    await model.start()
+    let start = try #require(model.running).configStart
+    await until { start.failure != nil && steps.value.count == 2 }
+    #expect(
+      start.failure
+        == Explanation(text: "The configuration could not be loaded.", technical: "the folder cannot be written"))
+    #expect(Set(steps.value) == ["reader runs", "monitor runs"])
+    guard case .running = model.phase else {
+      Issue.record("the app does not run")
+      return
+    }
+    config.set { $0.start = {} }
+    await start.start()
+    #expect(start.failure == nil)
+    await model.stop()
+  }
+
+  @Test func afterAWakeTheConfigurationIsLookedAt() async {
+    let model = model()
+    await model.start()
+    await until { config.calls == [.start] }
+    config.set { $0.look = { throw SampleError("the store cannot be read") } }
+    wakes.continuation.yield()
+    await until { config.calls.count == 2 }
+    #expect(config.calls == [.start, .look])
+    config.set { $0.look = {} }
+    wakes.continuation.yield()
+    await until { config.calls.count == 3 }
+    #expect(config.calls == [.start, .look, .look])
+    #expect(steps.value.count == 2 && bench.activity.failures.isEmpty)
+    await model.stop()
+    #expect(Set(steps.value.suffix(2)) == ["reader stopped", "monitor stopped"])
+  }
+
+  @Test func afterAStartThatFailedAWakeStartsAgain() async throws {
+    config.set { $0.start = { throw SampleError("the folder cannot be written") } }
+    let model = model()
+    await model.start()
+    let start = try #require(model.running).configStart
+    await until { start.failure != nil }
+    wakes.continuation.yield()
+    await until { config.calls.count == 2 }
+    #expect(config.calls == [.start, .start])
+    config.set { $0.start = {} }
+    wakes.continuation.yield()
+    await until { start.failure == nil }
+    wakes.continuation.yield()
+    await until { config.calls.count == 4 }
+    #expect(config.calls == [.start, .start, .start, .look])
+    await model.stop()
+  }
+
+  @Test func aWakeDuringTheStartWaitsForItsEnd() async throws {
+    let isHeld = SharedValue(true)
+    config.set { $0.start = { while isHeld.value { try await Task.sleep(for: .milliseconds(5)) } } }
+    let model = model()
+    let starting = Task { await model.start() }
+    await until { config.calls == [.start] }
+    wakes.continuation.yield()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(config.calls == [.start])
+    isHeld.value = false
+    await starting.value
+    await until { config.calls.count == 2 }
+    #expect(config.calls == [.start, .look])
+    await model.stop()
+  }
+
+  @Test func aFolderThatCanBeMadeLaterIsLoadedAfterAWake() async throws {
+    try await withTemporaryFolder { folder in
+      let obstacle = "\(folder)/home"
+      try Data().write(to: URL(filePath: obstacle))
+      let service = try ConfigService.real(in: folder)
+      let model = model(config: service)
+      await model.start()
+      let start = try #require(model.running).configStart
+      await until { start.failure != nil }
+      #expect(start.failure != nil)
+      #expect(await service.overview.versionInForce == nil)
+      try FileManager.default.removeItem(atPath: obstacle)
+      wakes.continuation.yield()
+      await until { start.failure == nil }
+      #expect(start.failure == nil)
+      #expect(await service.overview.versionInForce == 1)
+      let store = ConfigStore(database: try TrackerDatabase(path: "\(folder)/tracker.sqlite"))
+      #expect(try store.configHistory().inForce?.version == 1)
+      #expect(FileManager.default.fileExists(atPath: "\(obstacle)/config/config.yaml"))
+      await model.stop()
+    }
+  }
+
+  private func overview(notice version: Int?) -> ConfigOverview {
+    .sample(notice: version.map { ConfigNotice(version: $0, changes: [], appliesFrom: "2026-01-15") })
+  }
+
+  private func started(_ model: AppModel) async throws -> NoticeMark {
+    await model.start()
+    await until { config.calls == [.start] }
+    return try #require(model.running).notice
+  }
+
+  private func show(notice version: Int, to mark: NoticeMark) async {
+    config.overview = overview(notice: nil)
+    await until { mark.version == nil }
+    config.overview = overview(notice: version)
+    await until { mark.version == version }
+    #expect(mark.version == version)
+  }
+
+  @Test func aNoticeAfterTheStartIsUnseenUntilItIsShownOrGoes() async throws {
+    let model = model()
+    let mark = try await started(model)
+    #expect(!mark.isUnseen)
+    config.overview = overview(notice: 2)
+    await until { mark.isUnseen }
+    #expect(mark.isUnseen)
+    mark.shown(version: 2)
+    #expect(!mark.isUnseen)
+    config.overview = overview(notice: 3)
+    await until { mark.isUnseen }
+    #expect(mark.isUnseen)
+    config.overview = overview(notice: nil)
+    await until { !mark.isUnseen }
+    #expect(!mark.isUnseen)
+    await model.stop()
+  }
+
+  @Test(arguments: [false, true])
+  func aNoticeOfTheStartIsUnseen(fromTheFirstLook: Bool) async throws {
+    let first = overview(notice: 2)
+    if fromTheFirstLook {
+      config.set { [config] in $0.start = { config.overview = first } }
+    } else {
+      config.overview = first
+    }
+    let model = model()
+    let mark = try await started(model)
+    await until { mark.isUnseen }
+    #expect(mark.isUnseen)
+    await model.stop()
+  }
+
+  @Test func theSameNoticeAgainStaysSeen() async throws {
+    let model = model()
+    let mark = try await started(model)
+    await show(notice: 2, to: mark)
+    mark.shown(version: 2)
+    await show(notice: 2, to: mark)
+    #expect(!mark.isUnseen)
+    await model.stop()
+  }
+
+  @Test(arguments: [false, true])
+  func theNoticeAfterAnUndoStaysSeen(wasShown: Bool) async throws {
+    let model = model()
+    let mark = try await started(model)
+    await show(notice: 3, to: mark)
+    if wasShown { mark.shown(version: 3) }
+    await show(notice: 5, to: mark)
+    mark.shown(version: 3)
+    #expect(mark.isUnseen)
+    mark.shown(version: 5)
+    await show(notice: 3, to: mark)
+    #expect(!mark.isUnseen)
+    await model.stop()
+  }
+
+  @Test func afterTheStopNothingFollowsTheConfiguration() async throws {
+    let model = model()
+    let mark = try await started(model)
+    await model.stop()
+    config.overview = overview(notice: 2)
+    wakes.continuation.yield()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(!mark.isUnseen)
+    #expect(config.calls == [.start])
+  }
+
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {
     let all: [RecordingIndicator] = [.checking, .recording, .ready, .notRecording]
     #expect(Set(all.map(\.symbol)).count == all.count)
     #expect(Set(all.map(\.label)).count == all.count)
     #expect(Set(all.map(RecordingSign.bars)).count == all.count)
     #expect(all.map(\.label) == ["Checking", "Recording", "Ready", "Not recording"])
-    let app = (0..<4).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent() }
     for indicator in all {
-      let contents = app.appending(path: "Assets/Symbols.xcassets/\(indicator.symbol).imageset/Contents.json")
+      let contents = Repository.macApp.appending(
+        path: "Assets/Symbols.xcassets/\(indicator.symbol).imageset/Contents.json")
       #expect(FileManager.default.fileExists(atPath: contents.path))
     }
   }
