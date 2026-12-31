@@ -5,9 +5,11 @@ enum MenuBarMotion {
     let animates: Bool
     let reducesMotion: Bool
     let isPopoverOpen: Bool
+    let showsDot: Bool
 
     static let atRest = Facts(
-      indicator: .checking, agentWorks: false, animates: false, reducesMotion: false, isPopoverOpen: false)
+      indicator: .checking, agentWorks: false, animates: false, reducesMotion: false, isPopoverOpen: false,
+      showsDot: false)
   }
 
   struct KeyFrame: Equatable {
@@ -30,6 +32,7 @@ enum MenuBarMotion {
 
   static func waitsForAgent(_ facts: Facts) -> Bool {
     facts.indicator == .recording && facts.animates && !facts.reducesMotion && !facts.isPopoverOpen
+      && !facts.showsDot
   }
 
   static func moves(_ facts: Facts) -> Bool { waitsForAgent(facts) && facts.agentWorks }

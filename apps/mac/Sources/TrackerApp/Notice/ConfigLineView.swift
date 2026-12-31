@@ -60,9 +60,12 @@ private struct ChangeList: View {
 
   var body: some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: NoticeLook.changeGap) {
-        ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
-          Text(change).fixedSize(horizontal: false, vertical: true)
+      Group {
+        // A lazy stack guesses its height, so it stands only where any entries fill the largest height.
+        if changes.count < NoticeLook.entriesThatFillTheList {
+          VStack(alignment: .leading, spacing: NoticeLook.changeGap) { entries }
+        } else {
+          LazyVStack(alignment: .leading, spacing: NoticeLook.changeGap) { entries }
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,6 +74,12 @@ private struct ChangeList: View {
     .scrollIndicatorsFlash(onAppear: true)
     .frame(maxHeight: NoticeLook.listHeight)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private var entries: some View {
+    ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
+      Text(change).fixedSize(horizontal: false, vertical: true)
+    }
   }
 }
 

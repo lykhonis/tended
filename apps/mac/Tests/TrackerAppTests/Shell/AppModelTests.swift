@@ -288,7 +288,7 @@ import TrackerTestSupport
   @Test func withoutADatabaseThereIsNoRunningApp() async {
     let model = model { throw SampleError("the file is not a database") }
     await model.start()
-    #expect(model.running == nil && model.importLine == nil)
+    #expect(model.running == nil && model.importLine == nil && model.configNotice == nil)
     #expect(config.calls.isEmpty && config.streamCount == 0)
     await model.stop()
   }
@@ -483,7 +483,7 @@ import TrackerTestSupport
     config.overview = overview(notice: 2)
     wakes.continuation.yield()
     try await Task.sleep(for: .milliseconds(50))
-    #expect(!mark.isUnseen)
+    #expect(!mark.isUnseen && !showsDot(model))
     #expect(config.calls == [.start])
   }
 
@@ -564,6 +564,139 @@ import TrackerTestSupport
     bench.activity.stored()
     try await Task.sleep(for: .milliseconds(50))
     #expect(sessionReads() == reads && !fakes.ticker.isTicking)
+  }
+
+  private func showsDot(_ model: AppModel) -> Bool { model.configNotice?.showsDot ?? false }
+
+  @Test(arguments: [
+    ConfigOverview.sample(lookProblem: .storeFailed), .sample(lookProblem: .fileKeepsChanging),
+    .sample(state: .conflict), .sample(state: .invalid), .sample(state: .invalid, versionInForce: nil),
+    .sample(fileWriteFailed: true),
+  ])
+  func theDotShowsWhileTheConfigurationNeedsTheOwner(overview: ConfigOverview) async throws {
+    let model = model()
+    let mark = try await started(model)
+    #expect(!showsDot(model))
+    config.overview = overview
+    await until { showsDot(model) }
+    #expect(showsDot(model) && !mark.isUnseen)
+    config.overview = .sample()
+    await until { !showsDot(model) }
+    #expect(!showsDot(model))
+    await model.stop()
+  }
+
+  @Test func theDotShowsWhileTheStartHasFailed() async throws {
+    config.set { $0.start = { throw SampleError("the folder cannot be written") } }
+    let model = model()
+    await model.start()
+    await until { showsDot(model) }
+    #expect(showsDot(model))
+    config.set { $0.start = {} }
+    try await #require(model.running).configStart.start()
+    #expect(!showsDot(model))
+    await model.stop()
+  }
+
+  @Test func theDotShowsUntilTheNoticeIsShown() async throws {
+    let model = model()
+    let mark = try await started(model)
+    await show(notice: 2, to: mark)
+    #expect(showsDot(model))
+    mark.shown(version: 2)
+    #expect(!showsDot(model))
+    await show(notice: 3, to: mark)
+    #expect(showsDot(model))
+    await model.stop()
+  }
+
+  @Test func theDotGoesByTheLineAndTheMarkAlone() async throws {
+    let model = model()
+    let mark = try await started(model)
+    let notice = overview(notice: 2)
+    for shown in [
+      notice, .sample(state: .conflict), .sample(), .sample(notice: notice.notice, fileWriteFailed: true),
+      .sample(state: .missing), .sample(state: .invalid), .sample(), .sample(lookProblem: .storeFailed),
+      overview(notice: nil),
+    ] {
+      config.overview = shown
+      let line = ConfigLine.first(overview: shown, startFailed: false)
+      let expected = line?.needsOwner == true || line == .notice
+      await until { showsDot(model) == expected && mark.isUnseen == (shown.notice != nil) }
+      #expect(showsDot(model) == expected, "\(shown)")
+      #expect(mark.isUnseen == (shown.notice != nil))
+    }
+    await model.stop()
+  }
+
+  @Test func theLineOfTheConfigurationIsOneValueForTheRunningApp() async throws {
+    let model = model()
+    #expect(model.configNotice == nil)
+    await model.start()
+    let notice = try #require(model.configNotice)
+    for _ in 0..<2 {
+      await model.popoverOpened()
+      #expect(model.configNotice === notice)
+      model.popoverClosed()
+    }
+    await model.stop()
+  }
+
+  @Test func openingThePopoverShowsTheNoticeAndTakesTheDotAway() async throws {
+    let model = model()
+    let mark = try await started(model)
+    await show(notice: 2, to: mark)
+    #expect(showsDot(model))
+    await model.popoverOpened()
+    #expect(!showsDot(model) && model.configNotice?.line == .notice)
+    model.popoverClosed()
+    await show(notice: 3, to: mark)
+    #expect(showsDot(model))
+    await model.stop()
+  }
+
+  @Test func aPopoverThatOpenedBeforeTheStartShowsTheFirstNotice() async throws {
+    let model = model()
+    await model.popoverOpened()
+    let mark = try await started(model)
+    await show(notice: 2, to: mark)
+    #expect(!showsDot(model) && model.configNotice?.line == .notice)
+    await model.stop()
+  }
+
+  @Test func aBrokenFileKeepsTheDotAfterThePopoverWasOpened() async throws {
+    let model = model()
+    _ = try await started(model)
+    config.overview = .sample(state: .invalid)
+    await until { showsDot(model) }
+    await model.popoverOpened()
+    model.popoverClosed()
+    #expect(showsDot(model))
+    config.overview = .sample()
+    await until { !showsDot(model) }
+    #expect(!showsDot(model))
+    await model.stop()
+  }
+
+  @Test func theSymbolStandsWhileABrokenFileShowsTheDot() async {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    config.overview = .sample(state: .invalid)
+    await expectTicking(false, fakes)
+    config.overview = .sample()
+    await expectTicking(true, fakes)
+    await model.stop()
+  }
+
+  @Test func theSymbolStandsUntilTheNoticeWasShown() async {
+    let fakes = MenuBarFakes()
+    let model = await startedWithARunningSession(fakes)
+    config.overview = overview(notice: 2)
+    await expectTicking(false, fakes)
+    await model.popoverOpened()
+    model.popoverClosed()
+    await expectTicking(true, fakes)
+    await model.stop()
   }
 
   @Test func everyStateOfTheMenuBarItemHasItsOwnSymbolAndName() {
