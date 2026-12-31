@@ -35,6 +35,8 @@ final class SessionsModel {
     self.time = time
   }
 
+  var agentWorks: Bool { list?.rows.contains { $0.signal == .running } ?? false }
+
   func popoverOpened() {
     (marked, lastMarked, offset) = (nil, nil, 0)
     (wasReadSinceOpening, isSettled) = (false, false)

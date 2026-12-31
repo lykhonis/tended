@@ -173,4 +173,28 @@ private final class ThreadLoggingStore: ObservationStoring {
     await model.refresh()
     #expect(rows == ["ses-b", "ses-a"])
   }
+
+  private func expectAgentWorks(_ works: Bool) {
+    #expect(model.agentWorks == works)
+    #expect(model.agentWorks == model.list?.rows.contains { $0.state == "Running" })
+  }
+
+  @Test func anAgentWorksWhileASessionShowsAsRunning() async {
+    recordRun("ses-ended", from: 2, to: 1)
+    record("ses-a", .runStarted, hoursAgo: 0)
+    #expect(!model.agentWorks)
+    await model.refresh()
+    expectAgentWorks(true)
+    record("ses-a", .runEnded(outcome: .succeeded), hoursAgo: 0)
+    await model.refresh()
+    expectAgentWorks(false)
+  }
+
+  @Test func noAgentWorksWhileASessionWaitsForTheOwner() async {
+    record("ses-a", .runStarted, hoursAgo: 0)
+    record("ses-a", .ownerAsked(requestID: "request", type: .permission), hoursAgo: 0)
+    await model.refresh()
+    #expect(model.list?.rows.map(\.state) == ["Needs you"])
+    expectAgentWorks(false)
+  }
 }
