@@ -197,4 +197,87 @@ private final class ThreadLoggingStore: ObservationStoring {
     #expect(model.list?.rows.map(\.state) == ["Needs you"])
     expectAgentWorks(false)
   }
+
+  @Test func theRowsOfAFixedDayReadAsBefore() async {
+    let minute: Int64 = 60_000
+    func at(_ minutesFromTen: Int64) -> Int64 { tenInTheMorningUTC + minutesFromTen * minute }
+    store.recorded.update {
+      $0 += [
+        Observation(
+          id: "a-1", source: .server, at: at(-120), sessionID: "ses-a",
+          data: .sessionSeen(SessionFacts(directory: "/work/shop", title: "Fix the total"))),
+        Observation(id: "a-2", source: .server, at: at(-20), sessionID: "ses-a", data: .runStarted),
+        Observation(id: "a-3", source: .server, at: at(-2), sessionID: "ses-a", data: .runAlive),
+        Observation(
+          id: "a-sub-1", source: .server, at: at(-20), sessionID: "ses-a-sub",
+          data: .sessionSeen(SessionFacts(parentID: "ses-a"))),
+        Observation(id: "a-sub-2", source: .server, at: at(-18), sessionID: "ses-a-sub", data: .runStarted),
+        Observation(
+          id: "a-sub-3", source: .server, at: at(-2), sessionID: "ses-a-sub", data: .runEnded(outcome: .succeeded)),
+        Observation(
+          id: "b-1", source: .server, at: at(-90), sessionID: "ses-b",
+          data: .sessionSeen(SessionFacts(directory: "/work/blog", title: "Write the post"))),
+        Observation(id: "b-2", source: .server, at: at(-40), sessionID: "ses-b", data: .runStarted),
+        Observation(id: "b-3", source: .server, at: at(-1), sessionID: "ses-b", data: .runAlive),
+        Observation(
+          id: "b-4", source: .server, at: at(-1), sessionID: "ses-b",
+          data: .ownerAsked(requestID: "request-1", type: .permission)),
+        Observation(
+          id: "c-1", source: .server, at: at(-110), sessionID: "ses-c",
+          data: .sessionSeen(SessionFacts(directory: "/work/tools", title: "Tidy the imports"))),
+        Observation(id: "c-2", source: .server, at: at(-100), sessionID: "ses-c", data: .runStarted),
+        Observation(
+          id: "c-3", source: .server, at: at(-50), sessionID: "ses-c", data: .runEnded(outcome: .succeeded)),
+        Observation(
+          id: "d-1", source: .server, at: at(-80), sessionID: "ses-d",
+          data: .sessionSeen(SessionFacts(directory: "/work/app", title: "Rename the module"))),
+        Observation(id: "d-2", source: .server, at: at(-70), sessionID: "ses-d", data: .runStarted),
+        Observation(
+          id: "d-3", source: .server, at: at(-60), sessionID: "ses-d", data: .runEnded(outcome: .failed)),
+      ]
+    }
+    await model.refresh()
+    #expect(
+      String(describing: model.list?.rows)
+        == """
+        Optional([TrackerApp.SessionItem(id: "ses-b", title: "Write the post", folder: \
+        Optional("blog"), path: Optional("/work/blog"), signal: TrackerApp.SessionSignal.needsOwner, \
+        state: "Needs you", work: TrackerApp.WorkTime.total("39m"), isLive: true, bars: [0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5333333333333333, \
+        0.9766666666666666, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], subagents: [], events: \
+        [TrackerApp.EventItem(id: "b-4", time: "09:59", words: "Asks for your permission", subagentID: \
+        nil, subject: nil), TrackerApp.EventItem(id: "b-2", time: "09:20", words: "Agent started", \
+        subagentID: nil, subject: nil)]), TrackerApp.SessionItem(id: "ses-a", title: "Fix the total", \
+        folder: Optional("shop"), path: Optional("/work/shop"), signal: \
+        TrackerApp.SessionSignal.running, state: "Running", work: \
+        TrackerApp.WorkTime.counting(fromStartWithoutBreaks: 2026-01-15 09:40:00 +0000), isLive: true, \
+        bars: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.7666666666666666, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], subagents: \
+        [TrackerApp.SubagentItem(id: "ses-a-sub", title: "Subagent", signal: \
+        TrackerApp.SessionSignal.done, state: "Finished 09:58", work: \
+        TrackerApp.WorkTime.total("16m"))], events: [TrackerApp.EventItem(id: "a-sub-2", time: "09:42", \
+        words: "Subagent started", subagentID: Optional("ses-a-sub"), subject: nil), \
+        TrackerApp.EventItem(id: "a-2", time: "09:40", words: "Agent started", subagentID: nil, \
+        subject: nil)]), TrackerApp.SessionItem(id: "ses-c", title: "Tidy the imports", folder: \
+        Optional("tools"), path: Optional("/work/tools"), signal: TrackerApp.SessionSignal.done, state: \
+        "Finished 09:10", work: TrackerApp.WorkTime.total("50m"), isLive: false, bars: [0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5333333333333333, 1.0, \
+        0.5333333333333333, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], subagents: [], events: \
+        [TrackerApp.EventItem(id: "c-3", time: "09:10", words: "Finished", subagentID: nil, subject: \
+        nil), TrackerApp.EventItem(id: "c-2", time: "08:20", words: "Agent started", subagentID: nil, \
+        subject: nil)]), TrackerApp.SessionItem(id: "ses-d", title: "Rename the module", folder: \
+        Optional("app"), path: Optional("/work/app"), signal: TrackerApp.SessionSignal.done, state: \
+        "Failed 09:00", work: TrackerApp.WorkTime.total("10m"), isLive: false, bars: [0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5333333333333333, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, \
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], subagents: [], events: \
+        [TrackerApp.EventItem(id: "d-3", time: "09:00", words: "Failed", subagentID: nil, subject: \
+        nil), TrackerApp.EventItem(id: "d-2", time: "08:50", words: "Agent started", subagentID: nil, \
+        subject: nil)])])
+        """
+    )
+  }
 }
