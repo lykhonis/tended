@@ -172,6 +172,9 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
         path, "version: 1\nclients:\n  - id: client-a\n    name: Client A\n    folders:\n      - path: \(path)",
         .invalidPath,
         6, 15, "/clients/client-a/folders/0/path"))
+    try expectOneIssue(
+      WrongFile(
+        path, "version: 1\nsharedFolders:\n  - path: \(path)", .invalidPath, 3, 11, "/sharedFolders/0/path"))
   }
 
   @Test(arguments: [
@@ -229,6 +232,33 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     try expectOneIssue(file)
   }
 
+  @Test(arguments: [
+    WrongFile("shared folders as text", "version: 1\nsharedFolders: /work", .wrongType, 2, 16, "/sharedFolders"),
+    WrongFile(
+      "a shared folder as text", "version: 1\nsharedFolders:\n  - /work", .wrongType, 3, 5, "/sharedFolders/0"),
+    WrongFile(
+      "a shared folder with a project", "version: 1\nsharedFolders:\n  - path: /work\n    project: p", .unknownKey, 4,
+      5, "/sharedFolders/~1work/project"),
+    WrongFile(
+      "a folder of a client that is shared",
+      "version: 1\nclients:\n  - id: a\n    name: A\n    folders:\n      - path: /work\nsharedFolders:\n"
+        + "  - path: /work", .duplicatePath, 8, 11, "/sharedFolders/~1work/path"),
+    WrongFile(
+      "a shared folder that is a client's further down",
+      "version: 1\nsharedFolders:\n  - path: /work\nclients:\n  - id: a\n    name: A\n    folders:\n"
+        + "      - path: /work", .duplicatePath, 8, 15, "/clients/a/folders/~1work/path"),
+    WrongFile(
+      "an ignored folder that is shared",
+      "version: 1\nignoredFolders:\n  - /work\nsharedFolders:\n  - path: /work", .duplicatePath, 5, 11,
+      "/sharedFolders/~1work/path"),
+    WrongFile(
+      "a shared folder twice", "version: 1\nsharedFolders:\n  - path: /work\n  - path: /Work", .duplicatePath, 4, 11,
+      "/sharedFolders/~1Work/path"),
+  ])
+  func aWrongSharedFolderIsAnIssue(file: WrongFile) throws {
+    try expectOneIssue(file)
+  }
+
   @Test(arguments: [("/Users/example/Work", "/users/example/work"), ("/straße", "/STRASSE"), ("/É", "/e\u{301}")])
   func pathsThatDifferOnlyInLetterCaseAreOneFolder(first: String, second: String) throws {
     try expectOneIssue(
@@ -267,7 +297,9 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     #expect(readIssues(range).map(\.detail) == ["Must be a whole number from 120 to 3600, without quotes."])
     let key = try SampleYAML.tree("version: 1\nsetting: 1")
     #expect(
-      readIssues(key).map(\.detail) == ["Not a key of this map. Allowed: version, settings, clients, ignoredFolders."])
+      readIssues(key).map(\.detail) == [
+        "Not a key of this map. Allowed: version, settings, clients, ignoredFolders, sharedFolders."
+      ])
   }
 
   private func expectOneIssue(_ file: WrongFile, sourceLocation: SourceLocation = #_sourceLocation) throws {

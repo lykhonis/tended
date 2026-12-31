@@ -128,7 +128,9 @@ import TrackerReport
         folders: id == "client-a" ? [ConfigFolder(path: "/work/a", projectID: nil)] : [])
     }
     let version = ConfigVersion(
-      version: 1, document: ConfigDocument(settings: .defaults, clients: clients, ignoredFolders: []), origin: .file,
+      version: 1,
+      document: ConfigDocument(settings: .defaults, clients: clients, ignoredFolders: [], sharedFolders: []),
+      origin: .file,
       acceptedAt: 1, appliesFrom: "2026-01-01", undone: false)
     let now = nine + 600 * minute
     let calculation = MemoryCalculation(

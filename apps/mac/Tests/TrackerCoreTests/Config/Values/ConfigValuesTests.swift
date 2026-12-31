@@ -24,7 +24,7 @@ import TrackerCore
           ]
         )
       ],
-      ignoredFolders: ["/work/ignored"])
+      ignoredFolders: ["/work/ignored"], sharedFolders: [])
   }
 
   private func roundTrip<Value: Codable & Equatable>(_ value: Value) throws -> Value {

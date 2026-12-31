@@ -35,9 +35,12 @@ func client(
 }
 
 func document(
-  settings: GlobalSettings = .defaults, _ clients: [ConfigClient] = [], ignoredFolders: [String] = []
+  settings: GlobalSettings = .defaults, _ clients: [ConfigClient] = [], ignoredFolders: [String] = [],
+  sharedFolders: [String] = []
 ) -> ConfigDocument {
-  ConfigDocument(settings: settings, clients: clients, ignoredFolders: ignoredFolders)
+  ConfigDocument(
+    settings: settings, clients: clients, ignoredFolders: ignoredFolders,
+    sharedFolders: sharedFolders.map { ConfigSharedFolder(path: $0) })
 }
 
 func version(

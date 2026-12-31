@@ -51,8 +51,8 @@ import TrackerTestSupport
 @Suite struct GoldenLinesTests {
   private static let days = [
     "across-midnight", "app-not-running", "currency-change", "cut-runs", "left-during-run",
-    "other-client-during-run", "presence-example", "seven-projects", "shared-agent-time", "shared-repository-pinned",
-    "shared-repository-session-range", "shared-repository-time-range", "three-lines",
+    "other-client-during-run", "presence-example", "seven-projects", "shared-agent-time", "shared-folder",
+    "shared-repository-pinned", "shared-repository-session-range", "shared-repository-time-range", "three-lines",
   ]
 
   private func read<Value: Decodable>(_ type: Value.Type, _ path: String) throws -> Value {

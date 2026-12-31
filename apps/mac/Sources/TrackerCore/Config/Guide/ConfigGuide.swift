@@ -79,6 +79,8 @@ extension Config {
     - A folder is an absolute path, without `~`. It counts for everything below it, and the longest path that \
     contains a session's folder decides. Each folder appears once in the whole file; two paths that differ only in \
     letter case are the same folder.
+    - `sharedFolders` lists the folders that more than one client uses: work in them has no client unless a pin \
+    or an assignment gives it one, so never give such a folder to one client to make its time count.
     - Names and folder paths hold no line breaks and no other \(RefusedCharacters.description). The \
     joiners that some scripts and emoji need are allowed.
     - `rate` and `currency` come together. `agentRate` needs both.
@@ -92,6 +94,7 @@ extension Config {
       Row(ConfigFields.settings, "The values for all clients"),
       Row(ConfigFields.clients, "The clients"),
       Row(ConfigFields.ignoredFolders, "Folders whose work is ignored, each \(ConfigFields.folderPath.allowed)"),
+      Row(ConfigFields.sharedFolders, "Folders that more than one client uses, each an item with its `path` alone"),
     ]))
 
     ### Under `settings`
@@ -199,7 +202,7 @@ extension Config {
         roundingMode: "none"
     ```
 
-    A retired client, and an ignored folder:
+    A retired client, an ignored folder, and a folder that clients share:
 
     ```yaml
     version: 1
@@ -209,6 +212,8 @@ extension Config {
         archived: true
     ignoredFolders:
       - "/Users/example/play"
+    sharedFolders:
+      - path: "/Users/example/work/shared"
     ```
 
     """

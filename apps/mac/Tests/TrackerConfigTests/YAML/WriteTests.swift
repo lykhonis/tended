@@ -34,6 +34,8 @@ import TrackerTestSupport
           archived: true
         ignoredFolders:
         - "/Users/example/play"
+        sharedFolders:
+        - path: "/Users/example/work/shared"
 
         """)
   }

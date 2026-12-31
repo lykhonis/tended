@@ -27,6 +27,7 @@ import TrackerTestSupport
     let folder = ConfigFolder(path: path, projectID: nil)
     #expect(found(document([client("a", folders: [folder])])) == [Found(.invalidPath, "/clients/a/folders/0/path")])
     #expect(found(document(ignoredFolders: [path])) == [Found(.invalidPath, "/ignoredFolders/0")])
+    #expect(found(document(sharedFolders: [path])) == [Found(.invalidPath, "/sharedFolders/0/path")])
   }
 
   @Test func theRatesOfAClientHaveOneCurrency() {
@@ -63,6 +64,7 @@ import TrackerTestSupport
     #expect(
       found(document([client("a", name: "A"), client("b", name: "A")])) == [Found(.duplicateName, "/clients/b/name")])
     #expect(found(document(ignoredFolders: ["/a", "/a"])) == [Found(.duplicatePath, "/ignoredFolders/~1a")])
+    #expect(found(document(sharedFolders: ["/a", "/a"])) == [Found(.duplicatePath, "/sharedFolders/~1a/path")])
     let folder = ConfigFolder(path: "/a", projectID: "p")
     #expect(
       found(document([client("a", folders: [folder])])) == [Found(.unknownProject, "/clients/a/folders/~1a/project")])

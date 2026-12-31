@@ -1,0 +1,326 @@
+{
+  "observations": [
+    {
+      "id": "seen-1",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767601800000,
+      "sessionID": "ses-waiting",
+      "data": {
+        "directory": "/work/a/shared/library"
+      }
+    },
+    {
+      "id": "seen-2",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767601800000,
+      "sessionID": "ses-pinned",
+      "data": {
+        "directory": "/work/a/shared"
+      }
+    },
+    {
+      "id": "seen-3",
+      "source": "opencode.server",
+      "kind": "session.seen",
+      "at": 1767601800000,
+      "sessionID": "ses-split",
+      "data": {
+        "directory": "/work/a/shared"
+      }
+    },
+    {
+      "id": "input-1",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603600000,
+      "data": {
+        "lastInputAt": 1767603600000
+      }
+    },
+    {
+      "id": "input-2",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767603720000,
+      "data": {
+        "lastInputAt": 1767603720000
+      }
+    },
+    {
+      "id": "prompt-1",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767603600000,
+      "sessionID": "ses-waiting",
+      "data": {
+        "messageID": "msg-prompt-1",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-1-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767603600000,
+      "sessionID": "ses-waiting",
+      "data": {}
+    },
+    {
+      "id": "run-1-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767605400000,
+      "sessionID": "ses-waiting",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "pin-1",
+      "source": "manual",
+      "kind": "pin.started",
+      "at": 1767607200000,
+      "data": {
+        "clientID": "client-b"
+      }
+    },
+    {
+      "id": "prompt-2",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767607200000,
+      "sessionID": "ses-pinned",
+      "data": {
+        "messageID": "msg-prompt-2",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-2-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767607200000,
+      "sessionID": "ses-pinned",
+      "data": {}
+    },
+    {
+      "id": "run-2-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767609600000,
+      "sessionID": "ses-pinned",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "unpin-1",
+      "source": "manual",
+      "kind": "pin.ended",
+      "at": 1767609000000,
+      "data": {}
+    },
+    {
+      "id": "input-3",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767610800000,
+      "data": {
+        "lastInputAt": 1767610800000
+      }
+    },
+    {
+      "id": "input-4",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767610920000,
+      "data": {
+        "lastInputAt": 1767610920000
+      }
+    },
+    {
+      "id": "prompt-3",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767610800000,
+      "sessionID": "ses-split",
+      "data": {
+        "messageID": "msg-prompt-3",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-3-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767610800000,
+      "sessionID": "ses-split",
+      "data": {}
+    },
+    {
+      "id": "run-3-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767612000000,
+      "sessionID": "ses-split",
+      "data": {
+        "outcome": "succeeded"
+      }
+    },
+    {
+      "id": "input-5",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767614400000,
+      "data": {
+        "lastInputAt": 1767614400000
+      }
+    },
+    {
+      "id": "input-6",
+      "source": "presence",
+      "kind": "input.minute",
+      "at": 1767614520000,
+      "data": {
+        "lastInputAt": 1767614520000
+      }
+    },
+    {
+      "id": "prompt-4",
+      "source": "opencode.server",
+      "kind": "prompt.sent",
+      "at": 1767614400000,
+      "sessionID": "ses-split",
+      "data": {
+        "messageID": "msg-prompt-4",
+        "automation": false
+      }
+    },
+    {
+      "id": "run-4-start",
+      "source": "opencode.server",
+      "kind": "run.started",
+      "at": 1767614400000,
+      "sessionID": "ses-split",
+      "data": {}
+    },
+    {
+      "id": "run-4-end",
+      "source": "opencode.server",
+      "kind": "run.ended",
+      "at": 1767615600000,
+      "sessionID": "ses-split",
+      "data": {
+        "outcome": "succeeded"
+      }
+    }
+  ],
+  "imports": [],
+  "appRuns": [
+    {
+      "startedAt": 1767600000000,
+      "lastAliveAt": 1767636000000,
+      "stoppedAt": 1767636000000
+    }
+  ],
+  "corrections": [
+    {
+      "id": "correction-1",
+      "kind": "assign",
+      "clientID": "client-a",
+      "createdAt": 1767636000000,
+      "sessionID": "ses-split"
+    },
+    {
+      "id": "correction-2",
+      "kind": "assign",
+      "clientID": "client-b",
+      "createdAt": 1767637800000,
+      "sessionID": "ses-split",
+      "startAt": 1767614400000,
+      "endAt": 1767618000000
+    }
+  ],
+  "config": {
+    "versions": [
+      {
+        "version": 1,
+        "document": {
+          "settings": {
+            "idleAfterSeconds": 180,
+            "attendedWaitLimitSeconds": 600,
+            "readingSecondsPer1000Tokens": 180,
+            "readingLimitSeconds": 600,
+            "agentRunLimitSeconds": 7200,
+            "roundingStepMinutes": 15,
+            "roundingMode": "up"
+          },
+          "clients": [
+            {
+              "id": "client-a",
+              "name": "Client A",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 90,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": null,
+                "roundingMode": null
+              },
+              "projects": [],
+              "folders": [
+                {
+                  "path": "/work/a",
+                  "projectID": null
+                }
+              ]
+            },
+            {
+              "id": "client-b",
+              "name": "Client B",
+              "archived": false,
+              "terms": {
+                "rate": {
+                  "perHour": 80,
+                  "currency": "EUR"
+                },
+                "agentBilled": true,
+                "agentRate": null,
+                "agentGrouping": "separate",
+                "attendedWaitBilled": true,
+                "attendedWaitLimitSeconds": null,
+                "roundingStepMinutes": 6,
+                "roundingMode": "nearest"
+              },
+              "projects": [],
+              "folders": []
+            }
+          ],
+          "ignoredFolders": [],
+          "sharedFolders": [
+            {
+              "path": "/work/a/shared"
+            }
+          ]
+        },
+        "origin": "file",
+        "acceptedAt": 1767254400001,
+        "appliesFrom": "2026-01-01",
+        "undone": false
+      }
+    ]
+  },
+  "range": {
+    "start": 1767571200000,
+    "end": 1767657600000
+  },
+  "now": 1767643200000
+}

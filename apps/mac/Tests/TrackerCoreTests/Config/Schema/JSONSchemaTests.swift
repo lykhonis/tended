@@ -46,6 +46,7 @@ private indirect enum JSON: Decodable, Equatable {
   private let client: JSON
   private let project: JSON
   private let folder: JSON
+  private let sharedFolder: JSON
 
   init() throws {
     schema = try JSONDecoder().decode(JSON.self, from: Config.jsonSchema())
@@ -53,6 +54,7 @@ private indirect enum JSON: Decodable, Equatable {
     client = try #require(schema.properties["clients"]?["items"])
     project = try #require(client.properties["projects"]?["items"])
     folder = try #require(client.properties["folders"]?["items"])
+    sharedFolder = try #require(schema.properties["sharedFolders"]?["items"])
   }
 
   private static let settingKeys: Set = [
@@ -68,15 +70,16 @@ private indirect enum JSON: Decodable, Equatable {
     #"\u0000-\u001F\u007F-\u009F\u00AD-\u00AD\u061C-\u061C\u200B-\u200B\u200E-\u200F\u2028-\u202E\u2066-\u2069\uFEFF-\uFEFF"#
 
   @Test func itNamesTheKeysOfTheFile() {
-    #expect(Set(schema.properties.keys) == ["version", "settings", "clients", "ignoredFolders"])
+    #expect(Set(schema.properties.keys) == ["version", "settings", "clients", "ignoredFolders", "sharedFolders"])
     #expect(Set(settings.properties.keys) == Self.settingKeys)
     #expect(Set(client.properties.keys) == Self.clientKeys)
     #expect(Set(project.properties.keys) == ["id", "name", "archived"])
     #expect(Set(folder.properties.keys) == ["path", "project"])
+    #expect(Set(sharedFolder.properties.keys) == ["path"])
   }
 
   @Test func noMapTakesAnotherKey() {
-    for map in [schema, settings, client, project, folder] {
+    for map in [schema, settings, client, project, folder, sharedFolder] {
       #expect(map["type"] == .text("object"))
       #expect(map["additionalProperties"] == .boolean(false))
     }
@@ -88,11 +91,12 @@ private indirect enum JSON: Decodable, Equatable {
     #expect(client["required"] == .list([.text("id"), .text("name")]))
     #expect(project["required"] == .list([.text("id"), .text("name")]))
     #expect(folder["required"] == .list([.text("path")]))
+    #expect(sharedFolder["required"] == .list([.text("path")]))
   }
 
   /// Each map is read with every key that any map has, so a key only one of the two knows is found.
   @Test func theReaderTakesExactlyTheKeysOfEachMap() {
-    let everyKey = [schema, settings, client, project, folder].reduce(into: Set(["other"])) {
+    let everyKey = [schema, settings, client, project, folder, sharedFolder].reduce(into: Set(["other"])) {
       $0.formUnion($1.properties.keys)
     }
     let places: [(JSON, (ConfigTreeEntry) -> ConfigTree)] = [
@@ -101,6 +105,7 @@ private indirect enum JSON: Decodable, Equatable {
       (client, { map("clients", .list([.map([$0], nil)], nil)) }),
       (project, { map("clients", .list([map("projects", .list([.map([$0], nil)], nil))], nil)) }),
       (folder, { map("clients", .list([map("folders", .list([.map([$0], nil)], nil))], nil)) }),
+      (sharedFolder, { map("sharedFolders", .list([.map([$0], nil)], nil)) }),
     ]
     for (schema, tree) in places {
       let taken = everyKey.filter { key in
@@ -162,6 +167,8 @@ private indirect enum JSON: Decodable, Equatable {
     #expect(client.properties["currency"] == .object(["type": .text("string"), "pattern": .text("^[A-Z]{3}$")]))
     #expect(schema.properties["ignoredFolders"]?["type"] == .text("array"))
     #expect(schema.properties["ignoredFolders"]?["items"] == folder.properties["path"])
+    #expect(schema.properties["sharedFolders"]?["type"] == .text("array"))
+    #expect(sharedFolder.properties["path"] == folder.properties["path"])
   }
 
   @Test func itIsAlwaysTheSameBytes() {

@@ -8,7 +8,12 @@ extension Config {
     let ignored = pairs(old.ignoredFolders, new.ignoredFolders, by: \.self)
       .filter { $0.old != $0.new }
       .map { ConfigChange(path: path([ConfigFields.ignoredFolders.name, $0.id]), before: $0.old, after: $0.new) }
-    return settings + clients + ignored
+    let shared = pairs(old.sharedFolders, new.sharedFolders, by: \.path).flatMap { folder in
+      changes(
+        ConfigFields.SharedFolder.all, at: [ConfigFields.sharedFolders.name, folder.id], from: folder.old,
+        to: folder.new)
+    }
+    return settings + clients + ignored + shared
   }
 
   /// A place in the file as a JSON Pointer, in which an item of a list is named by its identifier or its path.

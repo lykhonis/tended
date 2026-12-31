@@ -2,11 +2,12 @@ import Foundation
 
 /// The one description of the configuration file: every key with its type, range and default.
 enum ConfigFields {
-  static let file = ConfigType.map([version, settings, clients, ignoredFolders])
+  static let file = ConfigType.map([version, settings, clients, ignoredFolders, sharedFolders])
   static let version = ConfigKey("version", .integer(currentVersion...currentVersion), isRequired: true)
   static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)))
   static let clients = ConfigKey("clients", .list(.map(Client.keys)))
   static let ignoredFolders = ConfigKey("ignoredFolders", .list(folderPath))
+  static let sharedFolders = ConfigKey("sharedFolders", .list(.map(SharedFolder.all.map(\.key))))
 
   static let folderPath = ConfigType.path(maximumLength: 1024)
   static let currentVersion = 1
@@ -105,5 +106,11 @@ enum ConfigFields {
       "project", identifier, defaultValue: nil, value: { $0.projectID })
 
     static let all: [ConfigField<ConfigFolder>] = [path, project.field]
+  }
+
+  enum SharedFolder {
+    static let path = ConfigField<ConfigSharedFolder>(key: Folder.path.key, text: { $0.path })
+
+    static let all: [ConfigField<ConfigSharedFolder>] = [path]
   }
 }

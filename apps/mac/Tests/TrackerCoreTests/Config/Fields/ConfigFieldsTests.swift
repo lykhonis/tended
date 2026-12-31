@@ -55,6 +55,8 @@ import Testing
           ConfigKey("settings", .map(ConfigFields.Settings.all.map(\.key))),
           ConfigKey("clients", .list(client)),
           ConfigKey("ignoredFolders", .list(.path(maximumLength: 1024))),
+          ConfigKey(
+            "sharedFolders", .list(.map([ConfigKey("path", .path(maximumLength: 1024), isRequired: true)]))),
         ]))
   }
 

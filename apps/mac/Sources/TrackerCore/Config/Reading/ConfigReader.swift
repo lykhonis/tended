@@ -31,7 +31,8 @@ struct ConfigReader {
       reportValue(code, version)
     }
     let document = ConfigDocument(
-      settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root))
+      settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root),
+      sharedFolders: sharedFolders(in: root))
     reportRepeated(folderPaths, as: .duplicatePath, by: FolderPath.key)
     return document
   }
@@ -53,6 +54,22 @@ struct ConfigReader {
     let paths = nodes.compactMap { named($0) }
     folderPaths += paths
     return paths.map(\.text)
+  }
+
+  private mutating func sharedFolders(in root: ConfigNodeMap) -> [ConfigSharedFolder] {
+    let path = ConfigFields.SharedFolder.path.key
+    var folders: [ConfigSharedFolder] = []
+    for node in items(ConfigFields.sharedFolders, in: root, namedBy: path) {
+      guard let map = map(node) else { continue }
+      folders.append(ConfigSharedFolder(path: folderPath(path, in: map)))
+    }
+    return folders
+  }
+
+  private mutating func folderPath(_ key: ConfigKey, in map: ConfigNodeMap) -> String {
+    guard let path = named(key, in: map) else { return "" }
+    folderPaths.append(path)
+    return path.text
   }
 
   private mutating func clients(in root: ConfigNodeMap) -> [ConfigClient] {
@@ -108,14 +125,13 @@ struct ConfigReader {
     var folders: [ConfigFolder] = []
     for node in items(ConfigFields.Client.folders, in: client, namedBy: ConfigFields.Folder.path.key) {
       guard let map = map(node) else { continue }
-      let path = named(ConfigFields.Folder.path.key, in: map)
-      folderPaths += [path].compactMap(\.self)
+      let path = folderPath(ConfigFields.Folder.path.key, in: map)
       let project = ConfigFields.Folder.project
       let projectID = value(project, in: map)
       if let projectID, !projectIDs.contains(projectID), let node = map.child(project.field.key) {
         report(.unknownProject, node.place, node.mark, "This client has no project with this id.")
       }
-      folders.append(ConfigFolder(path: path?.text ?? "", projectID: projectID))
+      folders.append(ConfigFolder(path: path, projectID: projectID))
     }
     return folders
   }

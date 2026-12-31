@@ -18,7 +18,7 @@ func sample(rate: Decimal, folder: String? = nil, second: Bool = false) -> Confi
     folder.map { [ConfigFolder(path: $0, projectID: nil)] } ?? [])
   return ConfigDocument(
     settings: .defaults, clients: [first] + (second ? [client("client-b", "Client B", nil, [])] : []),
-    ignoredFolders: [])
+    ignoredFolders: [], sharedFolders: [])
 }
 
 /// Of the first client in `sample`.

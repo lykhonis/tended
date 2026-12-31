@@ -65,6 +65,28 @@ import TrackerTestSupport
         == changes.map { ConfigChange(path: $0.path, before: $0.after, after: $0.before) })
   }
 
+  @Test func aSharedFolderAddedOrRemovedIsOneChange() {
+    let one = document(sharedFolders: ["/work/shared"])
+    let two = document(sharedFolders: ["/work/library", "/work/shared"])
+    #expect(
+      Config.changes(from: one, to: two) == [
+        ConfigChange(path: "/sharedFolders/~1work~1library/path", before: nil, after: "/work/library")
+      ])
+    #expect(
+      Config.changes(from: two, to: one) == [
+        ConfigChange(path: "/sharedFolders/~1work~1library/path", before: "/work/library", after: nil)
+      ])
+  }
+
+  @Test func aFolderOfAClientThatBecomesSharedIsTwoChanges() {
+    let own = document([client("client-a", folders: [ConfigFolder(path: "/work", projectID: nil)])])
+    #expect(
+      Config.changes(from: own, to: document([client("client-a")], sharedFolders: ["/work"])) == [
+        ConfigChange(path: "/clients/client-a/folders/~1work/path", before: "/work", after: nil),
+        ConfigChange(path: "/sharedFolders/~1work/path", before: nil, after: "/work"),
+      ])
+  }
+
   @Test func everySlashOfAPathIsEscaped() {
     let changes = Config.changes(from: Config.empty, to: document(ignoredFolders: ["/play/\u{301}x"]))
     #expect(changes.map(\.path) == ["/ignoredFolders/~1play~1\u{301}x"])
