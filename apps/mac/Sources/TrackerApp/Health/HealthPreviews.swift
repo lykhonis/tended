@@ -90,6 +90,7 @@
   struct PreviewStore: ObservationStoring {
     var hasProblems = false
     var day = PreviewDay.gap
+    var sessions: [Observation] = []
 
     func ingestHealth() throws -> IngestHealth {
       IngestHealth(
@@ -100,9 +101,10 @@
     func store(_ batch: SpoolBatch) throws -> Int { 0 }
     func insert(_ observations: [Observation], receivedAt: Int64) throws -> Int { 0 }
     func observations(_ query: ObservationQuery) throws -> [Observation] {
-      day.inputMinutes.map {
+      let input = day.inputMinutes.map {
         Observation(id: "input-\($0)", source: .presence, at: $0, sessionID: nil, data: .inputMinute(lastInputAt: $0))
       }
+      return (input + sessions).filter { query.kinds?.contains($0.kind) ?? true }
     }
 
     func spoolPosition(file: String) throws -> Int64? { nil }

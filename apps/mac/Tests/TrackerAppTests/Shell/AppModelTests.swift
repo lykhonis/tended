@@ -73,7 +73,7 @@ import TrackerTestSupport
     await until { bench.installer.calls.count == 2 }
     #expect(bench.installer.calls == [.check, .check])
     let ranges = bench.store.queries.withLock { $0.dropFirst(reads).compactMap(\.range) }
-    #expect(ranges.count == 1 && ranges.allSatisfy { $0.start <= bench.now.value && bench.now.value < $0.end })
+    #expect(ranges.count == 2 && ranges.allSatisfy { $0.start <= bench.now.value && bench.now.value < $0.end })
     opened.cancel()
     await model.stop()
   }
@@ -93,6 +93,86 @@ import TrackerTestSupport
     let closed = self.model { throw SampleError("the file is not a database") }
     await closed.start()
     #expect(closed.menuBarIndicator == .notRecording)
+  }
+
+  private func reads(of kind: ObservationKind) -> Int {
+    bench.store.queries.withLock { $0.filter { $0.kinds?.contains(kind.rawValue) ?? false }.count }
+  }
+
+  private func sessionReads() -> Int { reads(of: .runStarted) }
+
+  // Changes are followed one by one, so a read for the second tells that all before it are handled.
+  private func storeAChangeAndWaitUntilItIsHandled() async {
+    for _ in 1...2 {
+      let before = reads(of: .inputMinute)
+      bench.activity.stored()
+      await until { reads(of: .inputMinute) > before }
+      #expect(reads(of: .inputMinute) > before)
+    }
+  }
+
+  @Test func theSessionsAreReadOnlyWhileThePopoverIsOpen() async {
+    let model = model()
+    await model.start()
+    await until { model.overview.indicator == .recording }
+    await storeAChangeAndWaitUntilItIsHandled()
+    #expect(sessionReads() == 0)
+
+    await model.popoverOpened()
+    await storeAChangeAndWaitUntilItIsHandled()
+    let readsWhileOpen = sessionReads()
+    await storeAChangeAndWaitUntilItIsHandled()
+    #expect(sessionReads() > readsWhileOpen)
+
+    model.popoverClosed()
+    await storeAChangeAndWaitUntilItIsHandled()
+    let readsOnceClosed = sessionReads()
+    await storeAChangeAndWaitUntilItIsHandled()
+    #expect(sessionReads() == readsOnceClosed)
+    await model.stop()
+  }
+
+  @Test func aReadThatWaitsWhenThePopoverClosesDoesNotStart() async {
+    let model = model()
+    await model.start()
+    await model.popoverOpened()
+    let reads = sessionReads()
+    bench.store.runReadsAreHeld.value = true
+    bench.activity.stored()
+    await until { sessionReads() == reads + 1 }
+    bench.activity.stored()
+    let waiting = Task { await model.refresh() }
+    let healthReads = bench.store.queries.withLock { $0.count }
+    await until { bench.store.queries.withLock { $0.count } > healthReads }
+    model.popoverClosed()
+    bench.store.runReadsAreHeld.value = false
+    await waiting.value
+    await storeAChangeAndWaitUntilItIsHandled()
+    #expect(sessionReads() == reads + 1)
+    await model.stop()
+  }
+
+  @Test func aPopoverThatOpenedBeforeTheStartGetsTheSessionsOnceTheAppRuns() async {
+    let model = model()
+    await model.popoverOpened()
+    #expect(model.sessions == nil)
+    await model.start()
+    await until { model.sessions?.list != nil }
+    #expect(model.sessions?.list != nil)
+    await model.stop()
+  }
+
+  @Test func aSecondSignThatThePopoverOpenedReadsNothingAgain() async {
+    let model = model()
+    await model.start()
+    await model.popoverOpened()
+    let reads = sessionReads()
+    await model.popoverOpened()
+    #expect(sessionReads() == reads)
+    model.popoverClosed()
+    await model.popoverOpened()
+    #expect(sessionReads() == reads + 1)
+    await model.stop()
   }
 
   @Test func stoppingWaitsForBothParts() async {

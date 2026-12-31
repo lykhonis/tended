@@ -87,7 +87,9 @@ final class FakeInstaller: PluginInstalling {
 final class FakeStore: ObservationStoring {
   let health = Mutex<Result<IngestHealth, SampleError>>(.success(.sample()))
   let inputMinutes = Mutex<[Int64]>([])
+  let recorded = Mutex<[Observation]>([])
   let queries = Mutex<[ObservationQuery]>([])
+  let runReadsAreHeld = SharedValue(false)
   let writes = Mutex<Result<Int, SampleError>>(.success(1))
   /// Runs once, between a read of the health and its answer.
   let slowRead = Mutex<(@Sendable () -> Void)?>(nil)
@@ -105,9 +107,13 @@ final class FakeStore: ObservationStoring {
   func insert(_ observations: [Observation], receivedAt: Int64) throws -> Int { try writes.withLock { try $0.get() } }
   func observations(_ query: ObservationQuery) throws -> [Observation] {
     queries.withLock { $0.append(query) }
-    return inputMinutes.withLock { $0 }.map {
+    if query.kinds?.contains(ObservationKind.runStarted.rawValue) ?? true {
+      while runReadsAreHeld.value { Thread.sleep(forTimeInterval: 0.005) }
+    }
+    let minutes = inputMinutes.withLock { $0 }.map {
       Observation(id: "input-\($0)", source: .presence, at: $0, sessionID: nil, data: .inputMinute(lastInputAt: $0))
     }
+    return minutes + recorded.withLock { $0.filter { query.kinds?.contains($0.data.kind.rawValue) ?? true } }
   }
 
   func spoolPosition(file: String) throws -> Int64? { nil }

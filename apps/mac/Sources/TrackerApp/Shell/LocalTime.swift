@@ -1,4 +1,5 @@
 import Foundation
+import TrackerCore
 
 /// Times in the words and on the clock of the viewer. They are given in milliseconds since 1970 in UTC.
 struct LocalTime: Sendable {
@@ -8,6 +9,19 @@ struct LocalTime: Sendable {
   /// With the day, which for today and yesterday is their name.
   func dayAndTime(_ milliseconds: Int64) -> String { text(milliseconds, .medium) }
   func time(_ milliseconds: Int64) -> String { text(milliseconds, .none) }
+
+  func duration(_ milliseconds: Int64) -> String {
+    let units: Set<Duration.UnitsFormatStyle.Unit> =
+      milliseconds < ClockMinute.milliseconds ? [.seconds] : [.hours, .minutes]
+    let style = Duration.UnitsFormatStyle(
+      allowedUnits: units, width: .narrow, fractionalPart: .hide(rounded: .down))
+    return Duration.milliseconds(milliseconds).formatted(style.locale(locale))
+  }
+
+  func counter(_ seconds: Int) -> String {
+    let style = Duration.TimeFormatStyle(pattern: seconds < 3600 ? .minuteSecond : .hourMinuteSecond)
+    return Duration.seconds(seconds).formatted(style.locale(locale))
+  }
 
   /// A full hour of the clock, as short as it goes.
   func hour(_ hour: Int) -> String {

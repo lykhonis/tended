@@ -8,13 +8,14 @@ struct PopoverView: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    PopoverBody(overview: model.overview, solve: solve, settings: { show(nil) }, quit: quit)
-      // A task of the view would end when the popover closes.
-      .onAppear { Task { await model.popoverOpened() } }
-      // Without new activity only the clock moves the ribbon, and only while it is seen.
-      .task {
-        while (try? await Task.sleep(for: .seconds(30))) != nil { await model.refresh() }
-      }
+    PopoverBody(
+      overview: model.overview, sessions: model.sessions, solve: solve, settings: { show(nil) }, quit: quit
+    )
+    // A task of the view would end when the popover closes.
+    .whileSeen(
+      opened: { Task.immediate { await model.popoverOpened() } }, closed: model.popoverClosed,
+      // Without new activity only the clock moves the ribbon.
+      everyHalfMinute: { await model.refresh() })
   }
 
   private func solve(_ action: Overview.Action) {
@@ -36,6 +37,7 @@ struct PopoverView: View {
 
 struct PopoverBody: View {
   let overview: Overview
+  let sessions: SessionsModel?
   let solve: (Overview.Action) -> Void
   let settings: () -> Void
   let quit: () -> Void
@@ -43,6 +45,7 @@ struct PopoverBody: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Look.Popover.spacing) {
       OverviewView(overview: overview, solve: solve)
+      if let sessions { SessionsView(model: sessions) }
       Divider()
       PopoverFooter(settings: settings, quit: quit)
     }

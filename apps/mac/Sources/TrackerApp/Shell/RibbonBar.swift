@@ -13,7 +13,7 @@ struct RibbonBar: View {
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
-    let shade = RibbonShade(isQuiet: isQuiet, increasesContrast: contrast == .increased)
+    let shade = RibbonShade(isQuiet: isQuiet, contrast: contrast)
     VStack(spacing: Look.Ribbon.markerGap) {
       if let marker {
         Circle()

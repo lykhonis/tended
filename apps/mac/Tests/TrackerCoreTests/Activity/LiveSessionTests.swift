@@ -162,6 +162,33 @@ import TrackerCore
     #expect(session.seenWork == [stretch("10:00", "10:10"), stretch("10:20", "10:30")])
   }
 
+  @Test func whileItRunsTheWorkedTimeCountsAsIfItHadNeverStopped() throws {
+    var day = day()
+    day.agentRun("ses-a", from: "09:00", until: "09:20")
+    day.agentRun("ses-a", from: "10:00")
+    day.seen("ses-b", parent: "ses-a", at: "10:01")
+    day.agentRun("ses-b", from: "10:01")
+    for session in ["ses-a", "ses-b"] { day.add(.runAlive, session: session, at: "10:04") }
+    let session = try #require(sessions(day, now: "10:05").first)
+    #expect(session.workedTime == .counting(from: Moment("09:40").milliseconds))
+    #expect(session.subagents.map(\.workedTime) == [.counting(from: Moment("10:01").milliseconds)])
+  }
+
+  @Test func whileItWaitsAndAfterItsEndTheWorkedTimeIsTheTotalOfTheSeenWork() throws {
+    var day = day()
+    day.agentRun("ses-a", from: "10:00")
+    day.seen("ses-b", parent: "ses-a", at: "10:01")
+    day.agentRun("ses-b", from: "10:01", until: "10:03")
+    day.wait("ses-a", from: "10:04")
+    day.add(.runAlive, session: "ses-a", at: "10:05")
+    let waiting = try #require(sessions(day, now: "10:06").first)
+    #expect(waiting.workedTime == .total(milliseconds: 4 * 60_000))
+    #expect(waiting.subagents.map(\.workedTime) == [.total(milliseconds: 2 * 60_000)])
+    day.add(.ownerAnswered(requestID: "req-1", type: .form), session: "ses-a", at: "10:06")
+    day.add(.runEnded(outcome: .succeeded), session: "ses-a", at: "10:07")
+    #expect(sessions(day, now: "10:30").map(\.workedTime) == [.total(milliseconds: 5 * 60_000)])
+  }
+
   @Test func aSessionThatWasNeverSeenHasNoFolderAndNoTitle() throws {
     var day = DayBuilder()
     day.agentRun("ses-x", from: "10:00", until: "10:05")
