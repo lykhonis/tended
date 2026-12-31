@@ -24,6 +24,15 @@ public enum AttentionReason: String, Sendable, Codable {
   case estimated
 }
 
+extension AttentionReason {
+  var canBeFollowedByAWait: Bool {
+    switch self {
+    case .pin, .sessionInFront, .estimated: true
+    case .correction, .attendedWait, .reading, .elsewhere: false
+    }
+  }
+}
+
 /// A stretch in which the same facts say what the owner was on.
 public struct AttentionSegment: Sendable, Equatable, Codable {
   public let range: TimeRange
@@ -199,11 +208,11 @@ private struct AttentionRules {
   }
 
   private func lastAttention(after segment: AttentionSegment, _ scene: Scene) -> LastAttention? {
-    switch segment.reason {
-    case .pin, .sessionInFront: LastAttention(segment: segment, end: segment.range.end)
-    case .estimated: estimates.value(at: scene.moment).map { LastAttention(segment: segment, end: $0.actionAt) }
-    case .correction, .attendedWait, .reading, .elsewhere: nil
+    guard segment.reason.canBeFollowedByAWait else { return nil }
+    if segment.reason == .estimated {
+      return estimates.value(at: scene.moment).map { LastAttention(segment: segment, end: $0.actionAt) }
     }
+    return LastAttention(segment: segment, end: segment.range.end)
   }
 
   private func attention(

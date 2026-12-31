@@ -64,6 +64,7 @@ import TrackerStore
     #expect(result.lines == expected.lines, "seed \(seed)")
     #expect(result.sessions == expected.sessions, "seed \(seed)")
     #expect(result.unassigned == expected.unassigned, "seed \(seed)")
+    #expect(result.places == expected.places, "seed \(seed)")
     #expect(result.sharedSessions == expected.sharedSessions, "seed \(seed)")
     #expect(result.now == expected.now, "seed \(seed)")
   }

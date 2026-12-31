@@ -93,8 +93,8 @@ import TrackerCore
 
   @Test func nowIsWhatTheOwnerIsOn() {
     #expect(working(on: "ses-a").result(now: "10:11").now == .client(clientID: "client-a", projectID: nil))
-    #expect(working(on: "ses-x").result(now: "10:11").now == .unassigned)
-    #expect(working(on: nil).result(now: "10:11").now == .unassigned)
+    #expect(working(on: "ses-x").result(now: "10:11").now == .unassigned(.folder("/elsewhere")))
+    #expect(working(on: nil).result(now: "10:11").now == .unassigned(.otherApps))
     #expect(working(on: "ses-a").result(now: "10:30").now == .idle)
     #expect(DayBuilder().result(now: "10:30").now == .idle)
   }
