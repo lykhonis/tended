@@ -100,9 +100,7 @@ public struct ConfigDocument: Sendable, Equatable, Codable {
     settings = try container.decode(GlobalSettings.self, forKey: .settings)
     clients = try container.decode([ConfigClient].self, forKey: .clients)
     ignoredFolders = try container.decode([String].self, forKey: .ignoredFolders)
-    sharedFolders =
-      container.contains(.sharedFolders)
-      ? try container.decode([ConfigSharedFolder].self, forKey: .sharedFolders) : []
+    sharedFolders = try container.decodeWhenPresent([ConfigSharedFolder].self, forKey: .sharedFolders) ?? []
   }
 }
 

@@ -2,6 +2,7 @@ import Foundation
 
 public struct WebAddress: Sendable, Equatable, Codable {
   public static let hostLimit = 253
+  static let portRange = 1...65_535
 
   public let scheme: String
   public let host: String?
@@ -29,7 +30,7 @@ public struct WebAddress: Sendable, Equatable, Codable {
     guard let host = components.encodedHost?.lowercased(), !host.isEmpty, host.count <= hostLimit,
       isPlainHost(host), writtenHostMatches(text, host: host), !hasBackslashBeforeQuery(text)
     else { return nil }
-    if let port = components.port, !(1...65535).contains(port) { return nil }
+    if let port = components.port, !portRange.contains(port) { return nil }
     let path = cutPath(components.percentEncodedPath)
     return WebAddress(
       scheme: scheme, host: host, port: components.port == defaultPort ? nil : components.port,
