@@ -119,7 +119,9 @@ import TrackerCore
     #expect(overview.state == .current)
     #expect(overview.conflict == nil)
     #expect(overview.fileWriteFailed == false)
-    #expect(overview.notice == ConfigNotice(version: 3, changes: changes(setup), appliesFrom: today))
+    #expect(
+      overview.notice == ConfigNotice(version: 3, changes: changes(setup), appliesFrom: today, undoLeavesStarter: false)
+    )
   }
 
   @Test(arguments: Open.allCases)

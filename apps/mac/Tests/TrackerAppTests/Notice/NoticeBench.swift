@@ -44,7 +44,8 @@ extension ConfigOverview {
     fileWriteFailed: Bool = false, lookProblem: ConfigLookProblem? = nil
   ) -> ConfigOverview {
     .sample(
-      state: state, notice: ConfigNotice(version: version, changes: changes, appliesFrom: "2026-01-15"),
+      state: state,
+      notice: ConfigNotice(version: version, changes: changes, appliesFrom: "2026-01-15", undoLeavesStarter: false),
       fileWriteFailed: fileWriteFailed, lookProblem: lookProblem)
   }
 

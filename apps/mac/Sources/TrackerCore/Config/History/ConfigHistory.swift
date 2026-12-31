@@ -43,6 +43,12 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     inForce?.document ?? Config.empty
   }
 
+  /// Whether the text in force is the one the app writes for an empty configuration.
+  public var hasStarterText: Bool {
+    guard let inForce else { return true }
+    return inForce.origin == .app && inForce.document == Config.empty
+  }
+
   /// The rule of the longest path with one on that day; nil when there is none.
   public func rule(folder: String, on day: LocalDay) -> FolderRule? {
     folders.rule(folder: folder, on: day)

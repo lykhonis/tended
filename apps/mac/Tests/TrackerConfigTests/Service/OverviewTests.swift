@@ -170,7 +170,8 @@ import TrackerCore
     bench.disk.save(handText(rate: "900"))
     try await service.look()
     _ = try await service.applyFrom(version: 2, day: "2026-04-01")
-    let notice = ConfigNotice(version: 2, changes: [rateChange("100", "900")], appliesFrom: "2026-04-01")
+    let notice = ConfigNotice(
+      version: 2, changes: [rateChange("100", "900")], appliesFrom: "2026-04-01", undoLeavesStarter: false)
     for note in ["a comment", "another one"] {
       bench.disk.save(handText(rate: "900", note: note))
       try await service.look()

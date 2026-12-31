@@ -55,7 +55,7 @@ import TrackerStore
     #expect(bench.store.hash == sha(handText(rate: "103")))
     #expect(
       await service.overview.notice
-        == ConfigNotice(version: 4, changes: [rateChange("102", "103")], appliesFrom: today))
+        == ConfigNotice(version: 4, changes: [rateChange("102", "103")], appliesFrom: today, undoLeavesStarter: false))
   }
 
   @Test func noNoticeIsLeftWhenTheChangeBeforeItIsFromAnEarlierRun() async throws {

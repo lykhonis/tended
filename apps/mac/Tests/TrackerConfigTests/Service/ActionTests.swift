@@ -49,7 +49,9 @@ import TrackerCore
     #expect(overview.fileWriteFailed == false)
     #expect(overview.fileDiffersFromAppLayout == false)
     #expect(
-      overview.notice == ConfigNotice(version: 3, changes: [rateChange("110", "130")], appliesFrom: "2026-04-01"))
+      overview.notice
+        == ConfigNotice(
+          version: 3, changes: [rateChange("110", "130")], appliesFrom: "2026-04-01", undoLeavesStarter: false))
     try await service.look()
     #expect(bench.store.versions.count == 3)
     #expect(bench.disk.configWrites().count == 1)

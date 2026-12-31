@@ -4,7 +4,7 @@ import TrackerConfig
 @testable import TrackerApp
 
 @Suite struct ConfigLineTests {
-  static let notice = ConfigNotice(version: 1, changes: [], appliesFrom: "2026-01-15")
+  static let notice = ConfigNotice(version: 1, changes: [], appliesFrom: "2026-01-15", undoLeavesStarter: false)
 
   @Test func anOverviewWithNothingToTellHasNoLine() {
     #expect(ConfigLine.first(overview: .sample(), startFailed: false) == nil)

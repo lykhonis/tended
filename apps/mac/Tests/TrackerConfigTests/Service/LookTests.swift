@@ -105,7 +105,7 @@ import TrackerCore
     #expect(await service.overview.state == .current)
     #expect(
       await service.overview.notice
-        == ConfigNotice(version: 3, changes: [rateChange("110", "120")], appliesFrom: today))
+        == ConfigNotice(version: 3, changes: [rateChange("110", "120")], appliesFrom: today, undoLeavesStarter: false))
   }
 
   @Test(arguments: ["\u{FEFF}", ""], ["\n", "\r\n", "\r"])

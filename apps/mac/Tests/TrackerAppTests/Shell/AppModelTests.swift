@@ -401,7 +401,10 @@ import TrackerTestSupport
   }
 
   private func overview(notice version: Int?) -> ConfigOverview {
-    .sample(notice: version.map { ConfigNotice(version: $0, changes: [], appliesFrom: "2026-01-15") })
+    .sample(
+      notice: version.map {
+        ConfigNotice(version: $0, changes: [], appliesFrom: "2026-01-15", undoLeavesStarter: false)
+      })
   }
 
   private func started(_ model: AppModel) async throws -> NoticeMark {

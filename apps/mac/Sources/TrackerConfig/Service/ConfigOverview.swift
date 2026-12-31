@@ -27,11 +27,14 @@ public struct ConfigNotice: Sendable, Equatable {
   public let version: Int
   public let changes: [ConfigChange]
   public let appliesFrom: LocalDay
+  /// An undo of this version replaces the file with the starter file.
+  public let undoLeavesStarter: Bool
 
-  public init(version: Int, changes: [ConfigChange], appliesFrom: LocalDay) {
+  public init(version: Int, changes: [ConfigChange], appliesFrom: LocalDay, undoLeavesStarter: Bool) {
     self.version = version
     self.changes = changes
     self.appliesFrom = appliesFrom
+    self.undoLeavesStarter = undoLeavesStarter
   }
 }
 

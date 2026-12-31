@@ -453,7 +453,9 @@ public actor ConfigService {
     let latest = found.history.latestChange
     let notice = latest.flatMap { version, changes in
       version.version >= firstAccepted ?? .max
-        ? ConfigNotice(version: version.version, changes: changes, appliesFrom: version.appliesFrom) : nil
+        ? ConfigNotice(
+          version: version.version, changes: changes, appliesFrom: version.appliesFrom,
+          undoLeavesStarter: found.history.withoutLatestChange().hasStarterText) : nil
     }
     show(
       ConfigOverview(
