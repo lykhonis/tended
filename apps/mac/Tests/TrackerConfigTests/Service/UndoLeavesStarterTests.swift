@@ -35,7 +35,9 @@ import TrackerStore
   private func undoOfTheNotice(_ version: Int, leavesStarter: Bool) async throws {
     let notice = try #require(await service.overview.notice)
     #expect(notice.version == version && notice.undoLeavesStarter == leavesStarter)
-    #expect(try await service.undo(version: version) == .undone)
+    #expect(
+      try await service.undo(version: version, versionInForce: version)
+        == .undone(.holds(leavesStarter ? .starter : .version)))
     #expect(try (file == emptyText) == leavesStarter)
   }
 

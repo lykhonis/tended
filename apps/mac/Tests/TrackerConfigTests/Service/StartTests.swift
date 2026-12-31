@@ -82,7 +82,7 @@ import TrackerCore
 
   @Test func theUndoOfEveryVersionWritesTheStarterText() async throws {
     let bench = try ServiceBench([(sample(rate: 100), Self.hand)], file: Self.hand, kept: Self.hand)
-    #expect(try await bench.service().undo(version: 1) == .undone)
+    #expect(try await bench.service().undo(version: 1, versionInForce: 1) == .undone(.holds(.starter)))
     #expect(bench.disk.text() == emptyText)
     #expect(bench.store.hash == sha(emptyText))
     #expect(try bench.status("version") == nil)
@@ -92,7 +92,7 @@ import TrackerCore
     let bench = try ServiceBench([(sample(rate: 100), Self.hand)], file: Self.hand, kept: Self.hand)
     let power = Power()
     power.cut(after: "store undo")
-    _ = try? await bench.service(power).undo(version: 1)
+    _ = try? await bench.service(power).undo(version: 1, versionInForce: 1)
     #expect(bench.disk.text() == Self.hand)
     _ = try await start(bench)
     #expect(bench.disk.text() == emptyText)

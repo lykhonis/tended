@@ -45,7 +45,7 @@ import TrackerCore
 
     #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
     #expect(file == appText(sample(rate: 130)))
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
     #expect(file == edit)
 
     unlink(files.paths.config)
@@ -54,7 +54,7 @@ import TrackerCore
     try root.write(brokenText, to: "example/config.yaml")
     try await expect { await service.overview.state == .invalid }
     #expect(file == brokenText)
-    #expect(try await service.restoreFile() == .restored)
+    #expect(try await service.restoreShownFile() == .restored(.version))
     #expect(file == edit)
     #expect(store.versions.count == 3)
 

@@ -49,13 +49,22 @@ extension ConfigOverview {
       fileWriteFailed: fileWriteFailed, lookProblem: lookProblem)
   }
 
-  static func invalid(line: Int? = 12, versionInForce: Int? = 1) -> ConfigOverview {
-    .sample(state: .invalid, issues: [.sample(line: line)], versionInForce: versionInForce)
+  static func invalid(
+    line: Int? = 12, versionInForce: Int? = 1, file: ConfigFileID = .broken
+  ) -> ConfigOverview {
+    .sample(
+      state: .invalid, issues: [.sample(line: line)], versionInForce: versionInForce,
+      invalidFile: file)
   }
 
   static func conflict(issues: [ConfigIssue] = []) -> ConfigOverview {
-    .sample(state: .conflict, conflict: ConfigConflict(fileSHA256: "a", changes: [], issues: issues))
+    .sample(state: .conflict, conflict: ConfigConflict(file: .broken, changes: [], issues: issues))
   }
+}
+
+extension ConfigFileID {
+  static let broken = text(sha256: "broken")
+  static let older = text(sha256: "older")
 }
 
 extension ConfigChange {
@@ -67,5 +76,20 @@ extension ConfigIssue {
     ConfigIssue(
       code: .invalidAmount, path: "/clients/client-a/rate", mark: line.map { SourceMark(line: $0, column: 5) },
       detail: detail)
+  }
+}
+
+extension NoticeWords.Action {
+  static let samples = Array(sequence(first: Self.tryStart) { $0.next })
+
+  private var next: Self? {
+    switch self {
+    case .tryStart: .tryLook
+    case .tryLook: .showFile
+    case .showFile: .writeAgain
+    case .writeAgain: .restore(.broken)
+    case .restore: .replaceWithStarter(.broken)
+    case .replaceWithStarter: nil
+    }
   }
 }

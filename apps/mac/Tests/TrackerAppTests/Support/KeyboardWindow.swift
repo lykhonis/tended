@@ -68,6 +68,28 @@ final class KeyboardWindow: NSPanel {
     await Self.whatFollows()
   }
 
+  func place(where fits: (CGRect) -> Bool) async throws -> CGPoint {
+    for _ in 0..<12 {
+      if let view = firstResponder as? NSView {
+        let frame = view.convert(view.bounds, to: nil)
+        if fits(frame) { return CGPoint(x: frame.midX, y: frame.midY) }
+      }
+      await tab()
+    }
+    throw NoSuchPlace()
+  }
+
+  func click(_ place: CGPoint) async throws {
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+      sendEvent(event)
+    }
+    await Self.whatFollows()
+  }
+
   func orderOfTab() async -> [ObjectIdentifier] {
     var order: [ObjectIdentifier] = []
     while let next = firstResponder.map(ObjectIdentifier.init), !order.contains(next) {
@@ -90,6 +112,8 @@ final class KeyboardWindow: NSPanel {
   // Tasks of the main actor begin in their order, so all that a key has caused has begun before this returns.
   private static func whatFollows() async { await Task {}.value }
 }
+
+private struct NoSuchPlace: Error {}
 
 private struct FocusWithin: ViewModifier {
   let hasFocus: SharedValue<Bool>

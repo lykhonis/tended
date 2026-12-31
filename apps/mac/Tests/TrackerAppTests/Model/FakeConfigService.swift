@@ -8,32 +8,35 @@ extension ConfigOverview {
   static func sample(
     state: ConfigFileState = .current, issues: [ConfigIssue] = [], versionInForce: Int? = 1,
     notice: ConfigNotice? = nil, conflict: ConfigConflict? = nil, fileWriteFailed: Bool = false,
-    fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil
+    fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil,
+    invalidFile: ConfigFileID = .broken
   ) -> ConfigOverview {
     ConfigOverview(
       state: state, issues: issues, versionInForce: versionInForce, capture: .defaults, notice: notice,
       conflict: conflict,
-      fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem)
+      fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem,
+      invalidFile: state == .invalid ? invalidFile : nil)
   }
 }
 
 final class FakeConfigService: ConfigServing {
   enum Call: Equatable {
-    case start, look, restoreFile
+    case start, look
+    case restoreFile(replacing: ConfigFileID?)
     case submit(ConfigDocument, appliesFrom: LocalDay?)
-    case undo(version: Int)
+    case undo(version: Int, versionInForce: Int)
     case applyFrom(version: Int, day: LocalDay)
-    case resolveConflict(keep: ConflictSide, fileSHA256: String)
+    case resolveConflict(keep: ConflictSide, file: ConfigFileID)
   }
 
   struct Answers {
     var start: @Sendable () async throws -> Void = {}
     var look: @Sendable () async throws -> Void = {}
     var submit: @Sendable () async throws -> SubmitResult = { .accepted(version: 2) }
-    var undo: @Sendable () async throws -> UndoResult = { .undone }
+    var undo: @Sendable () async throws -> UndoResult = { .undone(.holds(.version)) }
     var applyFrom: @Sendable () async throws -> ApplyFromResult = { .applied }
     var resolveConflict: @Sendable () async throws -> ConflictResult = { .resolved }
-    var restoreFile: @Sendable () async throws -> RestoreResult = { .restored }
+    var restoreFile: @Sendable () async throws -> RestoreResult = { .restored(.version) }
   }
 
   private struct Shown {
@@ -73,20 +76,24 @@ final class FakeConfigService: ConfigServing {
 
   func start() async throws { try await answer(.start, \.start)() }
   func look() async throws { try await answer(.look, \.look)() }
-  func restoreFile() async throws -> RestoreResult { try await answer(.restoreFile, \.restoreFile)() }
+  func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult {
+    try await answer(.restoreFile(replacing: file), \.restoreFile)()
+  }
 
   func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
     try await answer(.submit(document, appliesFrom: appliesFrom), \.submit)()
   }
 
-  func undo(version: Int) async throws -> UndoResult { try await answer(.undo(version: version), \.undo)() }
+  func undo(version: Int, versionInForce: Int) async throws -> UndoResult {
+    try await answer(.undo(version: version, versionInForce: versionInForce), \.undo)()
+  }
 
   func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult {
     try await answer(.applyFrom(version: version, day: day), \.applyFrom)()
   }
 
-  func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult {
-    try await answer(.resolveConflict(keep: side, fileSHA256: fileSHA256), \.resolveConflict)()
+  func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult {
+    try await answer(.resolveConflict(keep: side, file: file), \.resolveConflict)()
   }
 
   private func answer<Result>(

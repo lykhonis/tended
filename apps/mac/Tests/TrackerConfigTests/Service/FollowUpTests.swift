@@ -211,8 +211,8 @@ import TrackerCore
       var iterator = updates.makeAsyncIterator()
       #expect(await iterator.next()?.fileDiffersFromAppLayout == true)
       try await service.look()
-      _ = try await service.undo(version: 7)
-      _ = try await service.restoreFile()
+      _ = try await service.undo(version: 7, versionInForce: 7)
+      _ = try await service.restoreShownFile()
       return updates
     }
     // The stream ends with the service, so whatever it still held would come now.

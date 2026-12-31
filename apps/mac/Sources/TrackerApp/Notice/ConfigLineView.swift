@@ -97,7 +97,7 @@ private struct ChangeList: View {
       action: .showFile)
     static let previewInvalidFile = NoticeWords(
       text: "The configuration file has an error", issue: "Line 12: The rate is not an amount.",
-      detail: "Restoring loses the present text of the file.", action: .restore)
+      detail: "Restoring loses the present text of the file.", action: .restore(.text(sha256: "")))
     static let previewWriteFailed = NoticeWords(
       text: "The configuration file could not be written", action: .writeAgain)
     static let previewNotice = previewNotice(changes: 2)

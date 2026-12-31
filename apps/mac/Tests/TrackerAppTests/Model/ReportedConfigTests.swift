@@ -21,16 +21,17 @@ import TrackerConfig
     }
     await #expect(throws: locked) { try await config.look() }
     #expect(reported.value == [locked])
-    await #expect(throws: locked) { try await config.restoreFile() }
+    await #expect(throws: locked) { try await config.restoreFile(replacing: .broken) }
     #expect(reported.value == [locked, locked])
   }
 
   @Test func whatWorksIsNotReported() async throws {
     try await config.look()
-    for result in [RestoreResult.restored, .fileChanged, .writeFailed] {
+    for result in [RestoreResult.restored(.version), .fileChanged, .writeFailed] {
       service.set { $0.restoreFile = { result } }
-      #expect(try await config.restoreFile() == result)
+      #expect(try await config.restoreFile(replacing: .broken) == result)
     }
-    #expect(service.calls == [.look, .restoreFile, .restoreFile, .restoreFile] && reported.value.isEmpty)
+    #expect(
+      service.calls == [.look] + Array(repeating: .restoreFile(replacing: .broken), count: 3) && reported.value.isEmpty)
   }
 }

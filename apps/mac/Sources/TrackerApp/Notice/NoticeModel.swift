@@ -9,6 +9,7 @@ final class NoticeModel {
   }
 
   private var failure: Failure?
+  private var actionsOfTheOpening: Set<NoticeWords.Action> = []
   private(set) var isActing = false
   private var overview: ConfigOverview?
   private var isPopoverOpen: Bool
@@ -47,8 +48,19 @@ final class NoticeModel {
   var banner: Banner? { failure?.banner }
 
   var words: NoticeWords? {
+    guard var words = wordsWithAction else { return nil }
+    if let action = words.action, !isOffered(action) { words.action = nil }
+    return words
+  }
+
+  private var wordsWithAction: NoticeWords? {
     guard let line, let overview else { return nil }
     return .of(line, overview: overview, startFailure: start.failure, time: time)
+  }
+
+  // The second click of a double click lands on whatever took the place of the first button.
+  private func isOffered(_ action: NoticeWords.Action) -> Bool {
+    action.takesReturn || actionsOfTheOpening.isSubset(of: [action])
   }
 
   func took(_ overview: ConfigOverview) {
@@ -58,19 +70,24 @@ final class NoticeModel {
 
   func popoverOpened() {
     isPopoverOpen = true
+    actionsOfTheOpening = []
     lineMayHaveChanged()
   }
 
   func popoverClosed() {
     guard isPopoverOpen else { return }
     isPopoverOpen = false
+    actionsOfTheOpening = []
     failure = nil
   }
 
   func act(_ action: NoticeWords.Action) async {
     guard !isActing, action == words?.action else { return }
     isActing = true
-    defer { isActing = false }
+    defer {
+      isActing = false
+      if isPopoverOpen { actionsOfTheOpening.insert(action) }
+    }
     failure = nil
     do {
       try await perform(action)
@@ -84,16 +101,19 @@ final class NoticeModel {
     case .tryStart: await start.start()
     case .tryLook: try await config.look()
     case .showFile: showFile()
-    case .restore, .replaceWithStarter, .writeAgain: try await restoreFile()
+    case .writeAgain: try await restoreFile(replacing: nil)
+    case .restore(let file), .replaceWithStarter(let file):
+      try await restoreFile(replacing: file)
     }
   }
 
-  private func restoreFile() async throws {
-    let result = try await config.restoreFile()
+  private func restoreFile(replacing file: ConfigFileID?) async throws {
+    let result = try await config.restoreFile(replacing: file)
     took(await config.service.overview)
     guard result == .writeFailed else { return }
     show(
-      Explanation(text: "The file could not be written. Check that the folder can be written."), on: words?.action)
+      Explanation(text: "The file could not be written. Check that the folder can be written."),
+      on: wordsWithAction?.action)
   }
 
   private func show(_ explanation: Explanation, on action: NoticeWords.Action?) {
@@ -102,8 +122,10 @@ final class NoticeModel {
   }
 
   private func lineMayHaveChanged() {
-    if let failure, failure.action != words?.action { self.failure = nil }
-    guard isPopoverOpen, line == .notice, let notice = overview?.notice else { return }
+    if let failure, failure.action != wordsWithAction?.action { self.failure = nil }
+    guard isPopoverOpen else { return }
+    if let action = wordsWithAction?.action { actionsOfTheOpening.insert(action) }
+    guard line == .notice, let notice = overview?.notice else { return }
     mark.shown(version: notice.version)
   }
 

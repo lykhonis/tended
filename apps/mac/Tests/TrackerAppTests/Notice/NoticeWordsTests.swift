@@ -52,8 +52,8 @@ import TrackerCore
   }
 
   @Test(arguments: [
-    (Int?.some(1), NoticeWords.Action.restore, "Restore last valid file"),
-    (nil, .replaceWithStarter, "Replace with starter file"),
+    (Int?.some(1), NoticeWords.Action.restore(.broken), "Restore last valid file"),
+    (nil, .replaceWithStarter(.broken), "Replace with starter file"),
   ])
   func anInvalidFileShowsItsFirstErrorAndWhatRestoringLoses(
     versionInForce: Int?, action: NoticeWords.Action, title: String
@@ -98,7 +98,7 @@ import TrackerCore
     let model = bench.model(showing: .noticed(state: .conflict, fileWriteFailed: true))
     #expect(model.line == .conflict && model.words?.action == .showFile)
     model.took(.noticed(state: .invalid, fileWriteFailed: true))
-    #expect(model.line == .invalidFile(restores: .lastValid) && model.words?.action == .restore)
+    #expect(model.line == .invalidFile(restores: .lastValid) && model.words?.action == .restore(.broken))
     model.took(.noticed(fileWriteFailed: true))
     #expect(model.line == .writeFailed && model.words?.action == .writeAgain)
   }
@@ -108,12 +108,18 @@ import TrackerCore
       .sample(lookProblem: .storeFailed), .conflict(), .conflict(issues: [.sample(line: 1)]),
       .sample(fileWriteFailed: true), .noticed(),
     ]
-    for action in overviews.map({ words($0)?.action }) {
-      #expect(action != .restore && action != .replaceWithStarter)
+    for overview in overviews {
+      switch words(overview)?.action {
+      case .restore, .replaceWithStarter: Issue.record("\(overview)")
+      default: break
+      }
     }
   }
 
   @Test func anActionThatWritesOverTheFileNeverTakesReturn() {
-    #expect(NoticeWords.Action.allCases.filter { !$0.takesReturn } == [.restore, .replaceWithStarter])
+    #expect(
+      NoticeWords.Action.samples.filter { !$0.takesReturn } == [
+        .restore(.broken), .replaceWithStarter(.broken),
+      ])
   }
 }

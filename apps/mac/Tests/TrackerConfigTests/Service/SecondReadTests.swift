@@ -98,7 +98,7 @@ import TrackerCore
       bench.clock.during(TestClock.second) { bench.disk.save(brokenText + "\(number)") }
     }
     try await service.look()
-    #expect(try await service.restoreFile() == .fileChanged)
+    #expect(try await service.restoreShownFile() == .fileChanged)
     #expect(bench.disk.configWrites().isEmpty)
     #expect(await service.overview.state == .invalid)
   }
@@ -137,7 +137,7 @@ import TrackerCore
   @Test func restoreFileReadsAnEditTwiceToo() async throws {
     let bench = try bench()
     bench.clock.during(TestClock.second) { bench.disk.save(Self.whole) }
-    #expect(try await bench.service().restoreFile() == .fileChanged)
+    #expect(try await bench.service().restoreShownFile() == .fileChanged)
     #expect(bench.store.versions.last?.document == sample(rate: 62.5))
     #expect(bench.store.versions.count == 2)
   }

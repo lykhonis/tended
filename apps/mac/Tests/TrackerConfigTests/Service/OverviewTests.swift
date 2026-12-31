@@ -72,7 +72,7 @@ import TrackerCore
     _ = try await service.applyFrom(version: 2, day: "2026-04-15")
     #expect(await service.overview.notice?.appliesFrom == "2026-04-15")
     #expect(try bench.statusText("appliesFrom") == "2026-04-15")
-    _ = try await service.undo(version: 2)
+    _ = try await service.undo(version: 2, versionInForce: 2)
     #expect(await service.overview.notice == nil)
   }
 
@@ -85,18 +85,18 @@ import TrackerCore
     #expect(notice?.version == 2)
     _ = try await service.submit(sample(rate: 120), appliesFrom: nil)
     #expect(await service.overview.notice?.version == 3)
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
     #expect(await service.overview.notice == notice)
     #expect(try await service.applyFrom(version: 2, day: "2026-04-01") == .applied)
     #expect(await service.overview.notice?.appliesFrom == "2026-04-01")
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)))
     #expect(await service.overview.notice == nil)
 
     _ = try await service.submit(sample(rate: 130), appliesFrom: nil)
     let next = bench.service()
     _ = try await next.submit(sample(rate: 140), appliesFrom: nil)
     #expect(await next.overview.notice?.version == 5)
-    #expect(try await next.undo(version: 5) == .undone)
+    #expect(try await next.undo(version: 5, versionInForce: 5) == .undone(.holds(.version)))
     #expect(await next.overview.notice == nil)
   }
 
@@ -115,7 +115,8 @@ import TrackerCore
       let overview = await service.overview
       #expect(overview.notice?.version == (version > 1 ? 2 : nil))
       #expect(overview.versionInForce == version)
-      #expect(try await service.undo(version: #require(overview.versionInForce)) == .undone)
+      let file = UndoneFile.holds(version == 1 ? .starter : .version)
+      #expect(try await service.undo(version: version, versionInForce: version) == .undone(file))
     }
     #expect(await service.overview.versionInForce == nil)
   }
@@ -136,7 +137,7 @@ import TrackerCore
     #expect(await service.overview.capture == .defaults)
     try await service.look()
     #expect(await service.overview.capture == Self.recording)
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)))
     #expect(await service.overview.versionInForce == 1)
     #expect(await service.overview.capture == .defaults)
   }
@@ -180,10 +181,10 @@ import TrackerCore
       #expect(try bench.statusText("appliesFrom") == "2026-04-01")
     }
     #expect(try bench.statusText("version") == "4")
-    #expect(try await service.undo(version: 4) == .undone)
+    #expect(try await service.undo(version: 4, versionInForce: 4) == .undone(.holds(.version)))
     #expect(await service.overview.notice == notice)
-    #expect(try await service.undo(version: 3) == .undone)
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)))
     #expect(await service.overview.notice == nil)
 
     let next = bench.service()
@@ -206,7 +207,7 @@ import TrackerCore
     try await service.look()
     try expect("current", "true", file: edit)
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     try expect("current", "false", file: edit)
     bench.disk.save(handText(rate: "140"))
     try await service.look()

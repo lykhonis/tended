@@ -51,6 +51,12 @@ func handText(rate: String, folder: String? = nil, second: Bool = false, note: S
     + (second ? "  - {id: client-b, name: Client B}\n" : "")
 }
 
+extension ConfigService {
+  func restoreShownFile() async throws -> RestoreResult {
+    try await restoreFile(replacing: overview.invalidFile)
+  }
+}
+
 let brokenText = "version: 1\nclients:\n  - id: client-a\n    name: \"Client"
 
 func sha(_ text: String) -> String {

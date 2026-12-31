@@ -37,6 +37,58 @@ import TrackerStore
     for (day, expected) in expected { #expect(rate(in: history, on: day) == expected, "\(day)") }
   }
 
+  @Test func onlyTheInvalidTextThatWasShownIsReplaced() async throws {
+    let (_, service) = try await start()
+    try await save(brokenText, service)
+    let shown = await service.overview.invalidFile
+    #expect(shown == .text(sha256: sha(brokenText)))
+    let newer = brokenText + " and more"
+    try await save(newer, service)
+    for press in [shown, nil] {
+      #expect(try await service.restoreFile(replacing: press) == .fileChanged)
+      #expect(try file() == newer)
+    }
+    #expect(try await service.restoreFile(replacing: .text(sha256: sha(newer))) == .restored(.starter))
+    #expect(try file() == emptyText)
+    #expect(await service.overview.invalidFile == nil)
+  }
+
+  enum Unreadable: CaseIterable {
+    case linkToNothing, otherLinkToNothing, large, otherLarge
+
+    func put(at path: String) throws {
+      try? FileManager.default.removeItem(atPath: path)
+      switch self {
+      case .linkToNothing: try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: "nothing")
+      case .otherLinkToNothing: try FileManager.default.createSymbolicLink(atPath: path, withDestinationPath: "nowhere")
+      case .large: try Data(repeating: 97, count: 5 << 20).write(to: URL(filePath: path))
+      case .otherLarge: try Data(repeating: 98, count: 5 << 20).write(to: URL(filePath: path))
+      }
+    }
+  }
+
+  @Test(
+    arguments: [
+      (Unreadable.linkToNothing, Unreadable.large), (.large, .otherLarge), (.linkToNothing, .otherLinkToNothing),
+      (.large, .linkToNothing),
+    ], [true, false])
+  func aFileThatCannotBeReadIsReplacedOnlyWhenItWasShown(files: (Unreadable, Unreadable), isLookedAt: Bool)
+    async throws
+  {
+    let (_, service) = try await start()
+    let path = "\(root.path)/example/config.yaml"
+    try files.0.put(at: path)
+    try await service.look()
+    let shown = await service.overview.invalidFile
+    try files.1.put(at: path)
+    let newer = self.files.read(.config)
+    if isLookedAt { try await service.look() }
+    #expect(try await service.restoreFile(replacing: shown) == .fileChanged)
+    #expect(self.files.read(.config) == newer)
+    #expect(try await service.restoreShownFile() == .restored(.starter))
+    #expect(try file() == emptyText)
+  }
+
   @Test func changesOfTheOwnerAndOfTheAppAreStoredMovedUndoneAndFoundAgain() async throws {
     var (store, service) = try await start()
     #expect(try file() == emptyText)
@@ -73,7 +125,7 @@ import TrackerStore
     let effect = try store.configHistory().withoutLatestChange()
     for (version, text) in [(4, app), (3, hand)] {
       #expect(await service.overview.versionInForce == version)
-      #expect(try await service.undo(version: version) == .undone)
+      #expect(try await service.undo(version: version, versionInForce: version) == .undone(.holds(.version)))
       #expect(try file() == text)
     }
     #expect(try store.configHistory() == effect)

@@ -6,15 +6,15 @@ public enum ConfigFileState: String, Sendable, Equatable, CaseIterable {
 
 /// The app holds a change of its own that the file does not have yet, and the file was edited in the meantime.
 public struct ConfigConflict: Sendable, Equatable {
-  /// Of the file this conflict describes. Empty when the file cannot be read.
-  public let fileSHA256: String
+  /// The file this conflict describes.
+  public let file: ConfigFileID
   /// From the configuration in force to the file; empty when the file gives no document.
   public let changes: [ConfigChange]
   /// Why the file cannot be accepted; empty when it can.
   public let issues: [ConfigIssue]
 
-  public init(fileSHA256: String, changes: [ConfigChange], issues: [ConfigIssue]) {
-    self.fileSHA256 = fileSHA256
+  public init(file: ConfigFileID, changes: [ConfigChange], issues: [ConfigIssue]) {
+    self.file = file
     self.changes = changes
     self.issues = issues
   }
@@ -51,6 +51,8 @@ public struct ConfigOverview: Sendable, Equatable {
   public let state: ConfigFileState
   /// Why the file cannot be accepted, in the state `invalid`.
   public let issues: [ConfigIssue]
+  /// The file that the issues are of, in the state `invalid`.
+  public let invalidFile: ConfigFileID?
   /// nil when none is in force, or while nobody knows which one is.
   public let versionInForce: Int?
   public let capture: CaptureSettings
@@ -67,10 +69,11 @@ public struct ConfigOverview: Sendable, Equatable {
   public init(
     state: ConfigFileState, issues: [ConfigIssue], versionInForce: Int?, capture: CaptureSettings,
     notice: ConfigNotice?, conflict: ConfigConflict?, fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool,
-    lookProblem: ConfigLookProblem? = nil
+    lookProblem: ConfigLookProblem? = nil, invalidFile: ConfigFileID? = nil
   ) {
     self.state = state
     self.issues = issues
+    self.invalidFile = invalidFile
     self.versionInForce = versionInForce
     self.capture = capture
     self.notice = notice

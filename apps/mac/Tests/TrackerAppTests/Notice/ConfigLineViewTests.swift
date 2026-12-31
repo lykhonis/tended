@@ -71,7 +71,7 @@ import TrackerCore
     bench.config.set {
       $0.restoreFile = {
         try await Task.sleep(for: .seconds(600))
-        return .restored
+        return .restored(.version)
       }
     }
   }
@@ -107,19 +107,21 @@ import TrackerCore
     #expect(model.isActing)
   }
 
-  private func pressTheActionByKeyboard(_ model: NoticeModel, _ window: KeyboardWindow) async throws {
+  private func pressTheActionByKeyboard(
+    _ model: NoticeModel, _ window: KeyboardWindow, calling call: FakeConfigService.Call
+  ) async throws {
     for _ in 0..<6 where bench.config.calls.isEmpty {
       await window.tab()
       try await window.type(.space)
       await until { !model.isActing }
     }
-    #expect(bench.config.calls == [.restoreFile])
+    #expect(bench.config.calls == [call])
   }
 
   @Test func aRestoreThatHadTheFocusHasItNoMoreAtTheNextOpening() async throws {
     let (model, window) = try await openWithKeyboard(.invalid())
     defer { window.close() }
-    try await pressTheActionByKeyboard(model, window)
+    try await pressTheActionByKeyboard(model, window, calling: .restoreFile(replacing: .broken))
     holdTheRestore()
     await window.hide()
     window.comeForward()
@@ -135,7 +137,7 @@ import TrackerCore
     let (model, window) = try await openWithKeyboard(
       .sample(fileWriteFailed: true), problem: recordingHasAnAction ? problem : nil)
     defer { window.close() }
-    try await pressTheActionByKeyboard(model, window)
+    try await pressTheActionByKeyboard(model, window, calling: .restoreFile(replacing: nil))
     holdTheRestore()
     let before = window.contentView?.fittingSize
     model.took(.invalid())
@@ -143,6 +145,8 @@ import TrackerCore
     #expect(window.contentView?.fittingSize != before)
     try await window.type(.space)
     #expect(!model.isActing)
+    window.goAway()
+    window.comeForward()
     try await tabToTheRestore(model, window)
     #expect(model.isActing)
   }
@@ -174,6 +178,43 @@ import TrackerCore
     NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
     #expect(window.firstResponder === focused)
     #expect(await window.orderOfTab() == order && window.firstResponder === focused)
+  }
+
+  @Test(arguments: [
+    (ConfigOverview?.none, NoticeWords.Action.tryStart, FakeConfigService.Call.start),
+    (.sample(lookProblem: .storeFailed), .tryLook, .look),
+    (.sample(fileWriteFailed: true), .writeAgain, .restoreFile(replacing: nil)),
+    (.invalid(file: .older), .restore(.older), .restoreFile(replacing: .older)),
+  ])
+  func aSecondClickRestoresNoFileThatCameAfterTheFirst(
+    overview: ConfigOverview?, action: NoticeWords.Action, call: FakeConfigService.Call
+  ) async throws {
+    if overview == nil { await bench.failStart() }
+    let earlier = bench.config.calls
+    try await expectNoPressAfter(action, call, on: overview ?? .sample(), leaving: .invalid(), earlier: earlier)
+  }
+
+  private func expectNoPressAfter(
+    _ action: NoticeWords.Action, _ call: FakeConfigService.Call, on overview: ConfigOverview,
+    leaving next: ConfigOverview, earlier: [FakeConfigService.Call] = []
+  ) async throws {
+    let (model, window) = try await openWithKeyboard(overview)
+    defer { window.close() }
+    #expect(model.words?.action == action)
+    let button = try await window.place { model.words?.action != nil && $0.width > 200 && $0.height < 40 }
+    let before = window.contentView?.fittingSize
+    bench.config.overview = next
+    try await window.click(button)
+    await until { !model.isActing && bench.config.calls.count > earlier.count }
+    #expect(bench.config.calls == earlier + [call])
+    model.took(next)
+    await until { window.contentView?.fittingSize != before }
+    #expect(window.contentView?.fittingSize != before)
+    let top = window.frame.height
+    for down in stride(from: top - button.y, to: top - 60, by: 4) {
+      try await window.click(CGPoint(x: button.x, y: top - down))
+    }
+    #expect(bench.config.calls == earlier + [call] && !model.isActing)
   }
 
   @Test func withoutWordsThePopoverIsAsHighAsBefore() {

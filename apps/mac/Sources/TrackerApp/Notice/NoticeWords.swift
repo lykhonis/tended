@@ -2,8 +2,10 @@ import TrackerConfig
 import TrackerCore
 
 struct NoticeWords: Equatable {
-  enum Action: Equatable, CaseIterable {
-    case tryStart, tryLook, showFile, restore, replaceWithStarter, writeAgain
+  enum Action: Hashable {
+    case tryStart, tryLook, showFile, writeAgain
+    case restore(ConfigFileID)
+    case replaceWithStarter(ConfigFileID)
 
     var title: String {
       switch self {
@@ -47,7 +49,8 @@ struct NoticeWords: Equatable {
     case .invalidFile(let restored):
       NoticeWords(
         text: "The configuration file has an error", issue: overview.issues.first.map(words),
-        detail: "Restoring loses the present text of the file.", action: action(restoring: restored))
+        detail: "Restoring loses the present text of the file.",
+        action: overview.invalidFile.map { action(restoring: restored, replacing: $0) })
     case .writeFailed:
       NoticeWords(text: "The configuration file could not be written", action: .writeAgain)
     case .notice:
@@ -63,10 +66,10 @@ struct NoticeWords: Equatable {
     issue.mark.map { "Line \($0.line): \(issue.detail)" } ?? issue.detail
   }
 
-  private static func action(restoring text: ConfigLine.RestoredText) -> Action {
+  private static func action(restoring text: ConfigLine.RestoredText, replacing file: ConfigFileID) -> Action {
     switch text {
-    case .lastValid: .restore
-    case .starter: .replaceWithStarter
+    case .lastValid: .restore(file)
+    case .starter: .replaceWithStarter(file)
     }
   }
 }

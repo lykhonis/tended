@@ -110,10 +110,11 @@ public actor ConfigService {
     try await lookAndRetrySideFiles(isRestoring: false, givingUp: nil)
   }
 
-  /// In a conflict it only shows it.
-  public func restoreFile() async throws -> RestoreResult {
-    switch try await lookAndRetrySideFiles(isRestoring: true, givingUp: invalidFileShown) {
-    case .written: .restored
+  /// `file` is the invalid file the owner was shown; no other invalid file is replaced. In a conflict it only shows it.
+  public func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult {
+    let givenUp = file == overview.invalidFile ? invalidFileShown : nil
+    return switch try await lookAndRetrySideFiles(isRestoring: true, givingUp: givenUp) {
+    case .written(let text): .restored(text)
     case .fileChanged: .fileChanged
     case .failed: .writeFailed
     }
@@ -232,13 +233,14 @@ public actor ConfigService {
     }
   }
 
-  public func undo(version: Int) async throws -> UndoResult {
+  /// `versionInForce` is the one the owner was shown, so that nothing goes that came after it.
+  public func undo(version: Int, versionInForce: Int) async throws -> UndoResult {
     let found = try situation()
     if let refusal = refusal(of: found) { return refusal.undoResult }
     let history = found.history
-    guard version == history.inForce?.version || version == history.latestChange?.version.version else {
-      return .notLatest
-    }
+    guard versionInForce == history.inForce?.version,
+      version == versionInForce || version == history.latestChange?.version.version
+    else { return .notLatest }
     try keepHashOfFile(found)
     let outcome = try store.appendConfigUndo(
       versions: history.versionsToUndo(from: version), at: now(),
@@ -246,8 +248,8 @@ public actor ConfigService {
     switch outcome {
     case .blocked(let blockers): return .referenced(blockers)
     case .stored:
-      finish(found)
-      return .undone
+      if case .written(let text) = finish(found) { return .undone(.holds(text)) }
+      return .undone(.notWritten)
     }
   }
 
@@ -265,14 +267,11 @@ public actor ConfigService {
     return .applied
   }
 
-  /// `fileSHA256` is that of the conflict the owner was shown. Throws the error of the store when nothing was stored; the
+  /// `file` is that of the conflict the owner was shown. Throws the error of the store when nothing was stored; the
   /// conflict stays then.
-  public func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult {
+  public func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult {
     let found = try situation()
-    guard case .conflict(let conflict) = found.fileCase, conflict.fileSHA256 == fileSHA256,
-      // A file that cannot be read has no hash, so the choice is for the one that is shown.
-      !fileSHA256.isEmpty || found.file == shownFile
-    else {
+    guard case .conflict(let conflict) = found.fileCase, conflict.file == file else {
       followChange()
       return .fileChanged
     }
@@ -367,9 +366,12 @@ public actor ConfigService {
     try store.setConfigFileHash(found.inForce.sha256)
   }
 
-  /// After a row was stored: brings the file to the text now in force.
-  private func finish(_ found: FileSituation) {
-    afterStoring(found) { bringFile(try situation(of: found.file)) }
+  /// After a row was stored: brings the file to the text now in force. nil when the store cannot be read.
+  @discardableResult
+  private func finish(_ found: FileSituation) -> WriteResult? {
+    var result: WriteResult?
+    afterStoring(found) { result = bringFile(try situation(of: found.file)) }
+    return result
   }
 
   /// Nothing is thrown, because the row counts. When the store cannot be read, nobody knows whether what was shown is
@@ -391,7 +393,10 @@ public actor ConfigService {
     }
   }
 
-  private enum WriteResult { case written, fileChanged, failed }
+  private enum WriteResult {
+    case written(WrittenText)
+    case fileChanged, failed
+  }
 
   /// Makes the file the text in force, when it is still what was found, and keeps its hash.
   @discardableResult
@@ -418,7 +423,7 @@ public actor ConfigService {
       FileSituation(
         file: .text(found.inForce.data), history: found.history, inForce: found.inForce,
         keptHash: found.inForce.sha256))
-    return .written
+    return .written(found.history.hasStarterText ? .starter : .version)
   }
 
   @discardableResult
@@ -462,7 +467,7 @@ public actor ConfigService {
         state: state, issues: issues, versionInForce: inForce?.version, capture: inForce?.document.capture ?? .defaults,
         notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
         fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
-        lookProblem: lookProblem))
+        lookProblem: lookProblem, invalidFile: state == .invalid ? found.fileID : nil))
     write(
       ConfigStatus(
         state: state, fileSHA256: found.fileSHA256, fileInForce: found.fileCase == .agrees,
@@ -480,7 +485,8 @@ public actor ConfigService {
         versionInForce: afterStoring ? nil : overview.versionInForce,
         capture: afterStoring ? .defaults : overview.capture, notice: afterStoring ? nil : overview.notice,
         conflict: overview.conflict, fileWriteFailed: overview.fileWriteFailed,
-        fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem))
+        fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem,
+        invalidFile: overview.invalidFile))
   }
 
   private func show(_ new: ConfigOverview) {
