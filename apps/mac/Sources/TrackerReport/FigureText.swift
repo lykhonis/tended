@@ -5,12 +5,7 @@ import TrackerCore
 struct FigureText {
   let locale: Locale
 
-  /// Two decimals, halves up.
-  func hours(_ hours: Decimal) -> String {
-    hours.formatted(
-      Decimal.FormatStyle(locale: locale).precision(.fractionLength(2))
-        .rounded(rule: .toNearestOrAwayFromZero))
-  }
+  func hours(_ hours: Decimal) -> String { HoursText.words(hours, locale: locale) }
 
   /// Without the currency.
   func price(_ figure: Decimal, currency: String) -> String {
