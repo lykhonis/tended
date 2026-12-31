@@ -20,7 +20,7 @@ import TrackerTestSupport
     in system: FakeSystem
   ) async throws {
     let arguments = ProofArguments(
-      rows: rows, isDry: isDry, output: folder.path, results: "\(folder.path)/results.md", bundle: bundle)
+      rows: rows, isDry: isDry, minutes: 1, output: folder.path, results: "\(folder.path)/results.md", bundle: bundle)
     try await ProofRun(arguments: arguments, system: system.system).run()
   }
 
@@ -85,7 +85,7 @@ import TrackerTestSupport
 
   @Test func aRowThatIsNotChosenIsNotRun() async throws {
     let system = FakeSystem(allowedAfter: 0)
-    try await run(rows: [.frontWindow, .editor], in: system)
+    try await run(rows: [.webApp, .monitor], in: system)
     #expect(system.prompts.isEmpty)
     #expect(try firstRow() == ("skipped", "Not chosen"))
     #expect(try rows().allSatisfy { $0[2] == "skipped" })

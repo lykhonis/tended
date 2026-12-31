@@ -31,6 +31,27 @@ import TrackerTestSupport
     #expect(try [mode("old"), mode("old/file")] == [0o700, 0o600])
   }
 
+  @Test func aNewFolderIsItsOwnAndOnlyAnEmptyOneIsRemoved() throws {
+    let root = "\(folder.path)/root"
+    let first = try PrivateFile.makeNewFolder(below: root)
+    let second = try PrivateFile.makeNewFolder(below: root)
+    #expect(first != second)
+    #expect(RealPath.isBelow(first, root))
+    #expect(try mode("root/\(URL(filePath: first).lastPathComponent)") == 0o700)
+    for path in [first, root, second, root, root] { try PrivateFile.removeEmptyFolder(path) }
+    #expect(try folder.entries().isEmpty)
+  }
+
+  @Test func onlyARealFolderOfThisUserIsAnOwnFolder() throws {
+    try folder.write("file", to: "file")
+    try FileManager.default.createSymbolicLink(atPath: "\(folder.path)/link", withDestinationPath: folder.path)
+    #expect(try PrivateFile.isOwnFolder(folder.path))
+    #expect(try !PrivateFile.isOwnFolder("\(folder.path)/missing"))
+    for path in ["\(folder.path)/file", "\(folder.path)/link", "/usr"] {
+      #expect(throws: POSIXError.self) { try PrivateFile.isOwnFolder(path) }
+    }
+  }
+
   @Test func aLinkIsNoFolder() throws {
     try FileManager.default.createSymbolicLink(atPath: "\(folder.path)/link", withDestinationPath: "/usr")
     #expect(throws: POSIXError.self) { try PrivateFile.makeFolder("\(folder.path)/link") }

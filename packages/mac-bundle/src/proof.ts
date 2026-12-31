@@ -30,6 +30,7 @@ export function prove(
   buildTime: string,
   appFolder: string,
   dependencies: Dependencies,
+  tell: (message: string) => void,
 ): ProofOutcome {
   const { run, files } = dependencies;
   const name = `${productName(readRequired(files, appFolder, "product.env"))} Proof`;
@@ -50,6 +51,7 @@ export function prove(
   const signature =
     certificate === undefined ? [] : ["--signed-by", certificate.name, "--certificate", certificate.hash];
   const options = ["--output", output, "--results", file, "--build", buildTime, "--identifier", identifier];
+  tell(`To stop the proof, run this in another terminal window: pkill -INT -x ${executable}. Ctrl-C does not stop it.`);
   try {
     // Started by LaunchServices, the app itself is asked for permissions, and not the terminal.
     run("open", ["-n", "-W", "--stderr", errorsFile, path, "--args", ...options, ...signature, ...args]);
@@ -68,7 +70,7 @@ if (import.meta.main) {
   const [executable, ...args] = process.argv.slice(2);
   if (executable === undefined || executable.startsWith("-")) fail("usage: proof.ts <executable> [arguments]", 2);
   try {
-    const outcome = prove(executable, args, new Date().toISOString(), appFolder, systemDependencies());
+    const outcome = prove(executable, args, new Date().toISOString(), appFolder, systemDependencies(), console.log);
     if (outcome.kind === "none")
       fail([`this run wrote no whole results to ${outcome.file}`, outcome.errors].filter(Boolean).join("\n"), 1);
     console.log(outcome.text);

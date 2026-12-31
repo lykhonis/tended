@@ -13,6 +13,7 @@ import Testing
     let arguments = try #require(ProofArguments(Self.signed))
     #expect(arguments.rows == Set(ProofRow.allCases))
     #expect(!arguments.isDry)
+    #expect(arguments.minutes == 30)
     #expect(arguments.output == "/out")
     #expect(arguments.results == "/out/r.md")
     #expect(arguments.bundle.build == "b1")
@@ -24,6 +25,10 @@ import Testing
     let arguments = try #require(ProofArguments(Self.signed + ["--rows", "1,12", "--dry"]))
     #expect(arguments.rows == [.permissionSurvives, .libraryInjection])
     #expect(arguments.isDry)
+  }
+
+  @Test func theMinutesAreRead() throws {
+    #expect(try #require(ProofArguments(Self.signed + ["--minutes", "5"])).minutes == 5)
   }
 
   @Test func withoutACertificateTheBundleIsSignedAdHoc() throws {
@@ -38,7 +43,8 @@ import Testing
 
   @Test(arguments: [
     ["--rows"], ["--rows", ""], ["--rows", "0"], ["--rows", "13"], ["--rows", "1,"], ["--rows", "one"],
-    ["--dry", "--dry"], ["--build", "b2"], ["--results", "/other.md"], ["extra"], ["--probe"],
+    ["--dry", "--dry"], ["--build", "b2"], ["--results", "/other.md"], ["extra"], ["--minutes", "0"],
+    ["--minutes", "121"], ["--minutes", "one"], ["--minutes"], ["--probe"],
     ["--signed-by", "Sample Signing"], ["--certificate", hash],
   ])
   func whatIsNotKnownIsRefused(more: [String]) {

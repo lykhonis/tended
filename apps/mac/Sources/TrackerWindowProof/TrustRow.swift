@@ -52,7 +52,7 @@ struct TrustRow {
   private func isAllowed() async throws -> Bool {
     if system.isTrusted(true) { return true }
     for _ in 0..<Self.secondsToAllow {
-      try await system.pauseOneSecond()
+      try await system.pause(.seconds(1))
       if system.isTrusted(false) { return true }
     }
     return false

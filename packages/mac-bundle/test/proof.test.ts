@@ -26,11 +26,11 @@ const table = (result: string, { build = buildTime, count = 2, seen = "Nothing" 
   ].join("\n");
 
 const run = (given: Fakes, args: readonly string[] = []): ProofOutcome =>
-  prove("SampleProof", args, buildTime, "/app", fakes(given).dependencies);
+  prove("SampleProof", args, buildTime, "/app", fakes(given).dependencies, () => {});
 
 test("makes a debug bundle of its own without the plugin, signs it, and starts it as macOS starts an app", () => {
   const { steps, dependencies } = fakes(signed);
-  prove("SampleProof", ["--rows", "1"], buildTime, "/app", dependencies);
+  prove("SampleProof", ["--rows", "1"], buildTime, "/app", dependencies, (message) => steps.push(`tell ${message}`));
   const bundle = "/app/.build/bundle/Sample Proof.app";
   assert.deepEqual(steps, [
     "security find-identity -v -p codesigning",
@@ -49,6 +49,7 @@ test("makes a debug bundle of its own without the plugin, signs it, and starts i
     `codesign --force --sign ${hash} --options runtime ${bundle}`,
     `create ${output}`,
     `remove ${errors}`,
+    "tell To stop the proof, run this in another terminal window: pkill -INT -x SampleProof. Ctrl-C does not stop it.",
     `open -n -W --stderr ${errors} ${bundle} --args --output ${output} --results ${output}/results.md --build ${buildTime} --identifier dev.example.sample-proof --signed-by Sample Signing --certificate ${hash} --rows 1`,
   ]);
 });
@@ -61,7 +62,7 @@ for (const [name, given, args, file] of [
 ] satisfies [string, Fakes, string[], string][]) {
   test(`${name}, it names its own results to the app and removes no other`, () => {
     const { steps, dependencies } = fakes(given);
-    prove("SampleProof", args, buildTime, "/app", dependencies);
+    prove("SampleProof", args, buildTime, "/app", dependencies, () => {});
     const start = steps.at(-1);
     assert.ok(start?.includes(` --results ${file} `));
     assert.equal(start?.includes("--signed-by"), "identity" in given);

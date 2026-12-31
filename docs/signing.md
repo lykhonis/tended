@@ -31,7 +31,7 @@ To check that a permission outlasts a rebuild:
 1. Run this command. When macOS asks, allow **Tended Proof** under **Accessibility** in System Settings, within five minutes. Row 1 ends as `skipped` and says to run again.
 
    ```sh
-   pnpm nx run mac:prove-windows --output-style=static -- --rows 1
+   pnpm nx run mac:prove-windows --output-style=stream-without-prefixes -- --rows 1
    ```
 
 2. Run it again. macOS does not ask for Accessibility, and row 1 is `passed`.
@@ -39,3 +39,17 @@ To check that a permission outlasts a rebuild:
 4. Remove **Tended Proof** under **Accessibility** in System Settings.
 
 To start over, do step 4 and delete `apps/mac/.build/proof/trust.json`.
+
+To check that Tended can read the window in front, allow **Tended Proof** as above and run:
+
+```sh
+pnpm nx run mac:prove-windows --output-style=stream-without-prefixes -- --rows 2,3,8,12
+```
+
+It opens its own TextEdit and VS Code with invented files and switches between them. Row 8 measures the cost and takes 30 minutes; for a short try, add `--minutes 2`. Do not type or open anything in these two windows, and leave the Mac alone until the run ends: the windows keep coming to the front. Afterwards the run asks both apps to quit and deletes the folder with the invented files. If an app stays open, its folder stays until a later run finds the app closed. The invented files can stay listed under **Open Recent** in TextEdit.
+
+Ctrl-C does not stop a run. This does, from another terminal window:
+
+```sh
+pkill -INT -x TrackerWindowProof
+```

@@ -48,8 +48,8 @@ import TrackerTestSupport
         startAddress: nil)
       return guardian.reading(at: Int64(index), of: app) { _ in TakenReading(reading: window, failure: nil) }
     }
-    try ProofFolder(path: folder.path).record(kept, row: .terminal, app: "ghostty")
-    let lines = try folder.text("recordings/4-ghostty.jsonl").split(separator: "\n")
+    try ProofFolder(path: folder.path).record(kept, row: .editor, name: "vscode")
+    let lines = try folder.text("recordings/3-vscode.jsonl").split(separator: "\n")
     let read = try lines.map { try JSONDecoder().decode(TimedReading.self, from: Data($0.utf8)) }
     #expect(read == kept.map(\.timed))
     #expect(read.map(\.content) == [.reading(window), .skipped, .reading(window)])
