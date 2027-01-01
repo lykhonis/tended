@@ -10,7 +10,7 @@ import TrackerTestSupport
     let process: Process
     private let inputs: TemporaryFolder
     private let errorOutput = Pipe()
-    private let ended = AsyncStream.makeStream(of: Void.self)
+    private let end: ProcessEnd
 
     init() throws {
       let title = title
@@ -47,8 +47,7 @@ import TrackerTestSupport
           "--expected", "\(path)/empty.json",
         ], environment: ["PATH": "\(path):/usr/bin:/bin"])
       process.standardError = errorOutput
-      // `waitUntilExit` can miss the end of a process that was started on another thread.
-      process.terminationHandler = { [ended] _ in ended.continuation.finish() }
+      end = ProcessEnd(watching: process)
     }
 
     deinit {
@@ -84,7 +83,7 @@ import TrackerTestSupport
     /// What it wrote about errors until its end.
     func stop(_ signal: Int32) async -> String {
       kill(process.processIdentifier, signal)
-      for await _ in ended.stream {}
+      await end.wait()
       return String(decoding: errorOutput.fileHandleForReading.availableData, as: UTF8.self)
     }
   }
