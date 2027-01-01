@@ -12,8 +12,7 @@ struct RecordingPane: View {
         case .running(let health):
           if model.running != nil, let skill = model.skill, let history = model.history {
             RunningPane(
-              app: model, health: health, skill: skill, history: history, withoutMotion: withoutMotion, scroll: scroll,
-              look: look)
+              health: health, skill: skill, history: history, withoutMotion: withoutMotion, scroll: scroll, look: look)
           }
         case .failed(let summary):
           Section {
@@ -24,14 +23,12 @@ struct RecordingPane: View {
       }
       .formStyle(.grouped)
     }
-    .onChange(of: model.settings.pane) { look() }
   }
 
   private func look() { Task { await model.recordingPaneSeen() } }
 }
 
 private struct RunningPane: View {
-  let app: AppModel
   let health: HealthModel
   let skill: SkillModel
   let history: HistoryImportModel
@@ -45,13 +42,10 @@ private struct RunningPane: View {
       .onAppear { lookAtAll() }
       // The owner may come back from solving it elsewhere.
       .onChange(of: appearsActive) { if appearsActive { lookAtAll() } }
-      .onChange(of: isShown) { lookAtSkillAndHistory() }
-      .task(id: isShown) { if isShown { await history.follow() } }
+      .task { await history.follow() }
     SkillSection(model: skill)
     HistoryImportSection(model: history, withoutMotion: withoutMotion, scroll: scroll)
   }
-
-  private var isShown: Bool { app.settings.pane == .recording }
 
   private func lookAtAll() {
     look()
@@ -59,7 +53,6 @@ private struct RunningPane: View {
   }
 
   private func lookAtSkillAndHistory() {
-    guard isShown else { return }
     Task {
       await history.look()
       await skill.look()

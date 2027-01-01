@@ -180,8 +180,7 @@ public final class AppModel {
     }
   }
 
-  /// The Recording pane appeared, or its window came to the front. macOS tells this also to a pane behind the one that is
-  /// shown, whose content the owner does not see.
+  /// The Recording pane appeared, or its window came to the front.
   func recordingPaneSeen() async {
     guard settings.pane == .recording else { return }
     await health?.review()

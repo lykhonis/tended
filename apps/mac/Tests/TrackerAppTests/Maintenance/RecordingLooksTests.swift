@@ -51,24 +51,6 @@ import Testing
     await until { shownShare(in: window) == 0.4 }
     #expect(shownShare(in: window) == 0.4)
 
-    app.settings.pane = .general
-    try await settle()
-    bench.importer.progress = .sample(done: 3, total: 5)
-    try await settle()
-    #expect(shownShare(in: window) != 0.6)
-    #expect(counts(bench) == shown)
-
-    app.settings.pane = .recording
-    await until { shownShare(in: window) == 0.6 }
-    await until { !health.isChecking }
-    try await settle()
-    #expect(shownShare(in: window) == 0.6)
-    #expect(
-      counts(bench)
-        == Counts(
-          importsRead: shown.importsRead + 1, skillAsked: shown.skillAsked + 1,
-          pluginChecked: shown.pluginChecked + 1, streams: started.streams + 2))
-
     window.contentViewController = nil
     await app.stop()
   }
