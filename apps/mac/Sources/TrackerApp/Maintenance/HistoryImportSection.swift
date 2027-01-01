@@ -46,7 +46,7 @@ struct HistoryImportSection: View {
     Task {
       // The row gets its place only with the next frame.
       try? await Task.sleep(for: Look.untilNextFrame)
-      withAnimation(ImportLook.change(reduceMotion: reduceMotion)) { scroll.scrollTo(failureRow) }
+      withAnimation(Look.Row.change(reduceMotion: reduceMotion)) { scroll.scrollTo(failureRow) }
     }
   }
 }

@@ -54,6 +54,14 @@ enum Look {
     static let markOverhang: CGFloat = 15
   }
 
+  /// A row that comes and goes above the sessions.
+  enum Row {
+    static let gapBelow: CGFloat = 10
+    static let buttonGap: CGFloat = 12
+
+    static func change(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
+  }
+
   enum Settings {
     static let width: CGFloat = 480
     static let height: CGFloat = 260
