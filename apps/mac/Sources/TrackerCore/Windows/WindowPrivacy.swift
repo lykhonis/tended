@@ -8,9 +8,6 @@ public enum WindowPrivacy {
   public static let noBrowsers: Set<String> = ["com.googlecode.iterm2"]
   public static let alwaysExcluded: Set<String> = ["com.apple.Passwords", "com.apple.keychainaccess"]
 
-  private static let passwordApps = CaptureSettings(
-    windows: false, chromeTabs: false, excludedApps: Array(alwaysExcluded), excludedSites: [])
-
   public static let titleLimit = 300
   public static let pathLimit = 1024
   public static let documentLimit = 1024
@@ -35,18 +32,18 @@ public enum WindowPrivacy {
     guard let app = reading.app else { return .none }
     guard !app.isEmpty, app.count <= identifierLimit else { return .withheld }
     let kind = kind(of: reading)
-    if isExcluded(app, settings) { return .withheld }
-    if let parent = reading.manifestParent, isExcluded(parent, settings) { return .withheld }
-    if case .webApp(let parent) = kind, isExcluded(parent, settings) { return .withheld }
-    if case .privateWindow = reading.tab { return .withheld }
-    if case .tab(let address, _) = reading.tab, let host = WebAddress.stored(from: address)?.host,
-      settings.excludes(host: host)
-    {
-      return .withheld
+    var parents = [reading.manifestParent].compactMap(\.self)
+    if case .webApp(let parent) = kind { parents.append(parent) }
+    var hosts: [String] = []
+    if case .tab(let address, _) = reading.tab, let host = WebAddress.stored(from: address)?.host {
+      hosts.append(host)
     }
+    let exclusions = WindowExclusions(settings)
+    if isExcluded(app: app, parents: parents, hosts: hosts, by: exclusions) { return .withheld }
+    if case .privateWindow = reading.tab { return .withheld }
     let name = displayName(of: reading, kind: kind)
     if case .webApp(let parent) = kind {
-      guard let origin = webAppOrigin(parent: parent, startAddress: reading.startAddress, settings: settings) else {
+      guard let origin = webAppOrigin(parent: parent, startAddress: reading.startAddress, exclusions: exclusions) else {
         return .withheld
       }
       return .shown(
@@ -76,8 +73,8 @@ public enum WindowPrivacy {
     noBrowsers.contains { $0.lowercased() == loweredApp }
   }
 
-  private static func isExcluded(_ app: String, _ settings: CaptureSettings) -> Bool {
-    passwordApps.excludes(app: app) || settings.excludes(app: app)
+  static func isExcluded(app: String, parents: [String], hosts: [String], by exclusions: WindowExclusions) -> Bool {
+    ([app] + parents).contains(where: exclusions.covers(app:)) || hosts.contains(where: exclusions.covers(host:))
   }
 
   private static func displayName(of reading: WindowReading, kind: AppKind) -> String? {
@@ -91,9 +88,10 @@ public enum WindowPrivacy {
     return reading.declaresWebAddresses || reading.webAddressApps.contains { $0.lowercased() == app }
   }
 
-  private static func webAppOrigin(parent: String, startAddress: String?, settings: CaptureSettings) -> WebAppOrigin? {
+  private static func webAppOrigin(parent: String, startAddress: String?, exclusions: WindowExclusions) -> WebAppOrigin?
+  {
     guard !parent.isEmpty, parent.count <= identifierLimit, let startAddress,
-      let host = WebAddress.stored(from: startAddress)?.host, !settings.excludes(host: host)
+      let host = WebAddress.stored(from: startAddress)?.host, !exclusions.covers(host: host)
     else { return nil }
     return WebAppOrigin(parent: parent, host: host)
   }
@@ -117,4 +115,20 @@ public enum WindowPrivacy {
     guard let text, !text.isEmpty else { return nil }
     return String(text.prefix(limit))
   }
+}
+
+struct WindowExclusions {
+  private let apps: Exclusions
+  private let sites: Exclusions
+
+  init(_ settings: CaptureSettings) {
+    apps = Exclusions(
+      entries: settings.excludedApps + WindowPrivacy.alwaysExcluded.sorted(),
+      nameAndThoseAbove: AppIdentifier.keyAndThoseAbove)
+    sites = settings.siteExclusions
+  }
+
+  func covers(app: String) -> Bool { apps.cover(app) }
+
+  func covers(host: String) -> Bool { sites.cover(host) }
 }
