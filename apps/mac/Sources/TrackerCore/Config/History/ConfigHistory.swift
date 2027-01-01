@@ -9,6 +9,7 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
   public let settings: SettingsHistory
   public let terms: TermsHistory
   private let folders: FolderHistory
+  private let windows: WindowRuleHistory
 
   public init(versions: [ConfigVersion]) {
     self.versions = versions.sorted { $0.version < $1.version }
@@ -16,6 +17,7 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
     settings = SettingsHistory(versions: counted.map { FromDay(startDay: $0.startDay, value: $0.value.settings) })
     terms = TermsHistory(versions: counted)
     folders = FolderHistory(versions: counted)
+    windows = WindowRuleHistory(versions: counted)
   }
 
   public init(from decoder: any Decoder) throws {
@@ -52,6 +54,16 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
   /// The rule of the longest path with one on that day; nil when there is none.
   public func rule(folder: String, on day: LocalDay) -> FolderRule? {
     folders.rule(folder: folder, on: day)
+  }
+
+  /// The client of a window on that day: a document's folder rule, else a site rule, else an app rule, else nobody.
+  /// Only a window that is shown can match a rule.
+  public func decision(window: WindowFront, on day: LocalDay) -> WindowDecision {
+    guard case .shown(let shown) = window else { return WindowDecision(target: .unassigned, rule: .none) }
+    let folder = shown.document.flatMap { rule(folder: $0, on: day) }
+    if let folder { return WindowDecision(target: folder.target, rule: .folder(path: folder.path)) }
+    let site = shown.address.flatMap { windows.decision(address: $0, on: day) }
+    return site ?? windows.decision(app: shown.app, on: day) ?? WindowDecision(target: .unassigned, rule: .none)
   }
 
   /// The latest version that is not undone and changed any value, with its changes. nil when there is none.
