@@ -16,7 +16,8 @@ import TrackerCore
     PopoverBody(
       overview: Overview(indicator: .recording, title: "Recording", problem: nil, ribbon: .resting()),
       sessions: sessions, importLine: nil, configNotice: notice, solve: { _ in }, showRecording: {},
-      settings: { [left] in left.value += 1 }, quit: { [left] in left.value += 1 })
+      openTimeline: { [left] in left.value += 1 }, settings: { [left] in left.value += 1 },
+      quit: { [left] in left.value += 1 })
   }
 
   private func height(_ view: some View) -> CGFloat {
