@@ -50,8 +50,7 @@ struct ConfigReader {
   }
 
   private mutating func ignoredFolders(in root: ConfigNodeMap) -> [String] {
-    let nodes = items(ConfigFields.ignoredFolders, in: root)
-    let paths = nodes.compactMap { named($0) }
+    let paths = texts(ConfigFields.ignoredFolders, in: root)
     folderPaths += paths
     return paths.map(\.text)
   }
@@ -59,7 +58,7 @@ struct ConfigReader {
   private mutating func sharedFolders(in root: ConfigNodeMap) -> [ConfigSharedFolder] {
     let path = ConfigFields.SharedFolder.path.key
     var folders: [ConfigSharedFolder] = []
-    for node in items(ConfigFields.sharedFolders, in: root, namedBy: path) {
+    for node in items(ConfigFields.sharedFolders, in: root, namedBy: .valueOf(path)) {
       guard let map = map(node) else { continue }
       folders.append(ConfigSharedFolder(path: folderPath(path, in: map)))
     }
@@ -76,7 +75,7 @@ struct ConfigReader {
     var ids: [Named] = []
     var names: [Named] = []
     var clients: [ConfigClient] = []
-    for node in items(ConfigFields.clients, in: root, namedBy: ConfigFields.Client.id) {
+    for node in items(ConfigFields.clients, in: root, namedBy: .valueOf(ConfigFields.Client.id)) {
       guard let map = map(node) else { continue }
       let id = named(ConfigFields.Client.id, in: map)
       let name = named(ConfigFields.Client.name.key, in: map)
@@ -106,7 +105,7 @@ struct ConfigReader {
     var ids: [Named] = []
     var names: [Named] = []
     var projects: [ConfigProject] = []
-    for node in items(ConfigFields.Client.projects, in: client, namedBy: ConfigFields.Project.id) {
+    for node in items(ConfigFields.Client.projects, in: client, namedBy: .valueOf(ConfigFields.Project.id)) {
       guard let map = map(node) else { continue }
       let id = named(ConfigFields.Project.id, in: map)
       let name = named(ConfigFields.Project.name.key, in: map)
@@ -123,17 +122,23 @@ struct ConfigReader {
 
   private mutating func folders(in client: ConfigNodeMap, projectIDs: Set<String>) -> [ConfigFolder] {
     var folders: [ConfigFolder] = []
-    for node in items(ConfigFields.Client.folders, in: client, namedBy: ConfigFields.Folder.path.key) {
+    for node in items(ConfigFields.Client.folders, in: client, namedBy: .valueOf(ConfigFields.Folder.path.key)) {
       guard let map = map(node) else { continue }
       let path = folderPath(ConfigFields.Folder.path.key, in: map)
-      let project = ConfigFields.Folder.project
-      let projectID = value(project, in: map)
-      if let projectID, !projectIDs.contains(projectID), let node = map.child(project.field.key) {
-        report(.unknownProject, node.place, node.mark, "This client has no project with this id.")
-      }
-      folders.append(ConfigFolder(path: path, projectID: projectID))
+      folders.append(
+        ConfigFolder(path: path, projectID: projectID(ConfigFields.Folder.project, in: map, of: projectIDs)))
     }
     return folders
+  }
+
+  private mutating func projectID<Owner>(
+    _ project: ConfigSetting<Owner, String?>, in map: ConfigNodeMap, of projectIDs: Set<String>
+  ) -> String? {
+    let projectID = value(project, in: map)
+    if let projectID, !projectIDs.contains(projectID), let node = map.child(project.field.key) {
+      report(.unknownProject, node.place, node.mark, "This client has no project with this id.")
+    }
+    return projectID
   }
 
   private mutating func terms(in client: ConfigNodeMap) -> BillingTerms {
@@ -188,10 +193,14 @@ struct ConfigReader {
   }
 
   private mutating func items(
-    _ key: ConfigKey, in map: ConfigNodeMap, namedBy name: ConfigKey? = nil
+    _ key: ConfigKey, in map: ConfigNodeMap, namedBy name: ConfigItemName = .value
   ) -> [ConfigNode] {
     if let list = map.child(key), let code = list.type.problem(with: list.value) { reportValue(code, list) }
     return map.items(key, namedBy: name)
+  }
+
+  private mutating func texts(_ key: ConfigKey, in map: ConfigNodeMap) -> [Named] {
+    items(key, in: map).compactMap { named($0) }
   }
 
   private mutating func value<Owner, Value: ConfigReadable>(

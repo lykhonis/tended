@@ -7,6 +7,11 @@ struct ConfigNode {
   var mark: SourceMark? { value.mark }
 }
 
+enum ConfigItemName {
+  case value
+  case valueOf(ConfigKey)
+}
+
 /// A map of the file, with the values of the keys it may have.
 struct ConfigNodeMap {
   let node: ConfigNode
@@ -25,9 +30,8 @@ struct ConfigNodeMap {
     node.place + [key.name]
   }
 
-  /// The items of a list. Each is named by its value, or by its value for `name` when it is a map, as `Config.changes`
-  /// names them, and by its number while it has no valid name.
-  func items(_ key: ConfigKey, namedBy name: ConfigKey? = nil) -> [ConfigNode] {
+  /// The items of a list, each named as `Config.changes` names it, and by its number while it has no valid name.
+  func items(_ key: ConfigKey, namedBy name: ConfigItemName = .value) -> [ConfigNode] {
     guard let list = child(key), case .list(let values, _) = list.value, case .list(let type) = list.type else {
       return []
     }
@@ -37,15 +41,20 @@ struct ConfigNodeMap {
     }
   }
 
-  private static func name(of value: ConfigTree, type: ConfigType, namedBy name: ConfigKey?) -> String? {
-    switch value {
-    case .map(let entries, _):
-      guard let name, let entry = entries.first(where: { $0.has(name) }) else { return nil }
-      return Self.name(of: entry.value, type: name.type, namedBy: nil)
-    case .scalar(let text, _, _):
-      return type.problem(with: value) == nil ? text : nil
-    case .list:
-      return nil
+  private static func name(of value: ConfigTree, type: ConfigType, namedBy name: ConfigItemName) -> String? {
+    switch name {
+    case .value: text(of: value, type: type)
+    case .valueOf(let key): text(of: key, in: value)
     }
+  }
+
+  private static func text(of key: ConfigKey, in value: ConfigTree) -> String? {
+    guard case .map(let entries, _) = value else { return nil }
+    return entries.first { $0.has(key) }.flatMap { text(of: $0.value, type: key.type) }
+  }
+
+  private static func text(of value: ConfigTree, type: ConfigType) -> String? {
+    guard case .scalar(let text, _, _) = value, type.problem(with: value) == nil else { return nil }
+    return text
   }
 }

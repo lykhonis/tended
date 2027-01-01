@@ -9,14 +9,12 @@ extension Config {
           + list(ConfigFields.Client.projects, client.projects.map(tree))
           + list(ConfigFields.Client.folders, client.folders.map { map(entries(ConfigFields.Folder.all, of: $0)) }))
     }
-    let settings = entries(ConfigFields.Settings.all, of: document.settings)
-    let ignoredFolders = document.ignoredFolders.map { scalar($0, ConfigFields.folderPath) }
     let sharedFolders = document.sharedFolders.map { map(entries(ConfigFields.SharedFolder.all, of: $0)) }
     return map(
       [entry(ConfigFields.version, String(ConfigFields.currentVersion))]
-        + (settings.isEmpty ? [] : [entry(ConfigFields.settings, map(settings))])
+        + section(ConfigFields.settings, entries(ConfigFields.Settings.all, of: document.settings))
         + list(ConfigFields.clients, clients)
-        + list(ConfigFields.ignoredFolders, ignoredFolders)
+        + list(ConfigFields.ignoredFolders, texts(document.ignoredFolders, ConfigFields.folderPath))
         + list(ConfigFields.sharedFolders, sharedFolders))
   }
 
@@ -30,6 +28,14 @@ extension Config {
     fields.compactMap { field in
       field.text(owner).flatMap { $0 == field.key.defaultText ? nil : entry(field.key, $0) }
     }
+  }
+
+  private static func section(_ key: ConfigKey, _ entries: [ConfigTreeEntry]) -> [ConfigTreeEntry] {
+    entries.isEmpty ? [] : [entry(key, map(entries))]
+  }
+
+  private static func texts(_ items: [String], _ type: ConfigType) -> [ConfigTree] {
+    items.map { scalar($0, type) }
   }
 
   private static func list(_ key: ConfigKey, _ items: [ConfigTree]) -> [ConfigTreeEntry] {
