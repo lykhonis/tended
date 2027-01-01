@@ -27,6 +27,7 @@ final class FakeConfigService: ConfigServing {
     case undo(version: Int, versionInForce: Int)
     case applyFrom(version: Int, day: LocalDay)
     case resolveConflict(keep: ConflictSide, file: ConfigFileID)
+    case reviewCapture(through: Int)
   }
 
   struct Answers {
@@ -37,6 +38,7 @@ final class FakeConfigService: ConfigServing {
     var applyFrom: @Sendable () async throws -> ApplyFromResult = { .applied }
     var resolveConflict: @Sendable () async throws -> ConflictResult = { .resolved }
     var restoreFile: @Sendable () async throws -> RestoreResult = { .restored(.version) }
+    var reviewCapture: @Sendable () async throws -> Void = {}
   }
 
   private struct Shown {
@@ -94,6 +96,10 @@ final class FakeConfigService: ConfigServing {
 
   func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult {
     try await answer(.resolveConflict(keep: side, file: file), \.resolveConflict)()
+  }
+
+  func reviewCapture(through version: Int) async throws {
+    try await answer(.reviewCapture(through: version), \.reviewCapture)()
   }
 
   private func answer<Result>(

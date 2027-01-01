@@ -39,13 +39,21 @@ import TrackerConfig
     #expect(ConfigLine.first(overview: .sample(notice: Self.notice), startFailed: false) == .notice)
   }
 
+  @Test func aChangeThatWidenedTheRecordingHasALine() {
+    #expect(
+      ConfigLine.first(overview: .sample(captureWidenings: [.windows(1)]), startFailed: false) == .captureWidened)
+  }
+
   @Test func ofTwoCasesTheEarlierOneIsGiven() {
     func first(
-      _ state: ConfigFileState = .current, writeFailed: Bool = true, _ problem: ConfigLookProblem? = nil,
+      _ state: ConfigFileState = .current, writeFailed: Bool = true, widened: Bool = true,
+      _ problem: ConfigLookProblem? = nil,
       startFailed: Bool = false
     ) -> ConfigLine? {
       ConfigLine.first(
-        overview: .sample(state: state, notice: Self.notice, fileWriteFailed: writeFailed, lookProblem: problem),
+        overview: .sample(
+          state: state, notice: Self.notice, fileWriteFailed: writeFailed, lookProblem: problem,
+          captureWidenings: widened ? [.windows(1)] : []),
         startFailed: startFailed)
     }
     #expect(first(.conflict, .storeFailed, startFailed: true) == .startFailed)
@@ -54,7 +62,8 @@ import TrackerConfig
     #expect(first(.conflict) == .conflict)
     #expect(first(.invalid) == .invalidFile(restores: .lastValid))
     #expect(first() == .writeFailed)
-    #expect(first(writeFailed: false) == .notice)
+    #expect(first(writeFailed: false) == .captureWidened)
+    #expect(first(writeFailed: false, widened: false) == .notice)
   }
 
   @Test func everyLineButTheNoticeNeedsTheOwner() {
@@ -65,6 +74,7 @@ import TrackerConfig
     #expect(ConfigLine.invalidFile(restores: .starter).needsOwner)
     #expect(ConfigLine.invalidFile(restores: .lastValid).needsOwner)
     #expect(ConfigLine.writeFailed.needsOwner)
+    #expect(ConfigLine.captureWidened.needsOwner)
     #expect(!ConfigLine.notice.needsOwner)
   }
 }

@@ -5,7 +5,7 @@ enum ConfigLine: Equatable {
   case lookProblem(ConfigLookProblem)
   case conflict
   case invalidFile(restores: RestoredText)
-  case writeFailed, notice
+  case writeFailed, captureWidened, notice
 
   enum RestoredText: Equatable { case lastValid, starter }
 
@@ -18,12 +18,13 @@ enum ConfigLine: Equatable {
     case .current, .missing: break
     }
     if overview.fileWriteFailed { return .writeFailed }
+    if !overview.captureWidenings.isEmpty { return .captureWidened }
     return overview.notice == nil ? nil : .notice
   }
 
   var needsOwner: Bool {
     switch self {
-    case .startFailed, .lookProblem, .conflict, .invalidFile, .writeFailed: true
+    case .startFailed, .lookProblem, .conflict, .invalidFile, .writeFailed, .captureWidened: true
     case .notice: false
     }
   }

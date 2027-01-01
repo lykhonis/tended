@@ -63,6 +63,8 @@ extension ConfigService {
       #expect(try await config.resolveConflict(keep: .app, file: .broken) == .fileChanged)
       #expect(try await config.undo(version: 2, versionInForce: 2) == .undone(.holds(.starter)))
       #expect(await config.overview.versionInForce == 1)
+      for _ in 0..<2 { try await config.reviewCapture(through: 1) }
+      #expect(await config.overview.captureWidenings.isEmpty)
     }
   }
 
