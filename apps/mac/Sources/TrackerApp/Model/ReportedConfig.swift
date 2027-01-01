@@ -13,6 +13,10 @@ struct ReportedConfig: Sendable {
     try await reporting { try await service.undo(version: version, versionInForce: versionInForce) }
   }
 
+  func reviewCapture(through version: Int) async throws {
+    try await reporting { try await service.reviewCapture(through: version) }
+  }
+
   private func reporting<Result>(_ call: () async throws -> Result) async throws -> Result {
     do {
       return try await call()

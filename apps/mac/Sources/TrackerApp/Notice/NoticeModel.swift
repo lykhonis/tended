@@ -22,6 +22,7 @@ final class NoticeModel {
   private var overview: ConfigOverview?
   private var isPopoverOpen: Bool
   private let config: ReportedConfig
+  let captureReview: CaptureReviewModel
   private let mark: NoticeMark
   private let start: ConfigStart
   private let time: LocalTime
@@ -32,7 +33,9 @@ final class NoticeModel {
     report: @escaping @Sendable (any Error) -> Void = ConfigFailureLog.report,
     showFile: @escaping @MainActor () -> Void
   ) {
-    self.config = ReportedConfig(service: config, report: report)
+    let config = ReportedConfig(service: config, report: report)
+    self.config = config
+    captureReview = CaptureReviewModel(config: config, time: time)
     self.mark = mark
     self.start = start
     self.time = time
@@ -86,6 +89,7 @@ final class NoticeModel {
   func took(_ overview: ConfigOverview) {
     if let version = overview.versionInForce { takenBack?.took(versionInForce: version) }
     self.overview = overview
+    captureReview.took(overview)
     lineMayHaveChanged()
   }
 
@@ -101,6 +105,7 @@ final class NoticeModel {
     forgetTheOpening()
     failure = nil
     takenBack = nil
+    captureReview.popoverClosed()
   }
 
   private func forgetTheOpening() {

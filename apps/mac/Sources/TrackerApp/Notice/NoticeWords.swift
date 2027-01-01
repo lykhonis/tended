@@ -93,6 +93,7 @@ struct NoticeWords: Equatable {
         action: overview.invalidFile.map { action(restoring: restored, replacing: $0) })
     case .writeFailed:
       NoticeWords(sign: .needsOwner, text: "Configuration not written", action: .writeAgain)
+    case .captureWidened: nil
     case .notice:
       overview.notice.map {
         NoticeWords(

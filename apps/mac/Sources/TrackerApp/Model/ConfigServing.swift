@@ -11,6 +11,7 @@ public protocol ConfigServing: Sendable {
   func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult
   func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult
   func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult
+  func reviewCapture(through version: Int) async throws
 }
 
 extension ConfigService: ConfigServing {}

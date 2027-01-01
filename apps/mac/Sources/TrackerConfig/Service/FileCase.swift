@@ -23,17 +23,22 @@ struct FileSituation: Sendable {
   let history: ConfigHistory
   let inForce: ConfigText
   let keptHash: String?
+  let captureReviewedThrough: Int
   /// nil when there is no file.
   let fileID: ConfigFileID?
   let fileCase: FileCase
   var fileSHA256: String? { if case .text(let sha256) = fileID { sha256 } else { nil } }
   var isFileLinked: Bool { if case .text(_, true) = file { true } else { false } }
 
-  init(file: ConfigFileContent, history: ConfigHistory, inForce: ConfigText, keptHash: String?) {
+  init(
+    file: ConfigFileContent, history: ConfigHistory, inForce: ConfigText, keptHash: String?,
+    captureReviewedThrough: Int
+  ) {
     self.file = file
     self.history = history
     self.inForce = inForce
     self.keptHash = keptHash
+    self.captureReviewedThrough = captureReviewedThrough
     let isAnyStored = history != ConfigHistory(versions: [])
     let isWriteOpen = isAnyStored && keptHash != inForce.sha256
     switch file {

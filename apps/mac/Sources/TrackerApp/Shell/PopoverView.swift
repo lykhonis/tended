@@ -67,13 +67,17 @@ struct PopoverBody: View {
     VStack(alignment: .leading, spacing: Look.Popover.spacing) {
       VStack(alignment: .leading, spacing: 0) {
         OverviewView(overview: overview, solve: solve)
-          .padding(.bottom, sessions == nil && configNotice?.shown == nil ? 0 : Look.Popover.spacing)
+          .padding(
+            .bottom,
+            sessions == nil && configNotice?.shown == nil && configNotice?.shownCaptureReview == nil
+              ? 0 : Look.Popover.spacing)
         if let configNotice {
           ConfigLineView(
             shown: configNotice.shown, isActing: configNotice.isActing, leads: overview.problem == nil
           ) { action in
             Task { await configNotice.act(action) }
           }
+          CaptureReviewView(model: configNotice.captureReview, shown: configNotice.shownCaptureReview)
         }
         if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
       }
@@ -81,6 +85,7 @@ struct PopoverBody: View {
       PopoverFooter(openTimeline: openTimeline, settings: settings, quit: quit)
     }
     .stillAfterAMove(of: configNotice?.shown)
+    .stillAfterAMove(of: configNotice?.shownCaptureReview)
     .padding(Look.Popover.padding)
     .frame(width: Look.Popover.width)
     .background { StateWash(indicator: overview.indicator, radius: Look.Popover.wash) }

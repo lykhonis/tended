@@ -9,11 +9,11 @@ extension ConfigOverview {
     state: ConfigFileState = .current, issues: [ConfigIssue] = [], versionInForce: Int? = 1,
     notice: ConfigNotice? = nil, conflict: ConfigConflict? = nil, fileWriteFailed: Bool = false,
     fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil,
-    invalidFile: ConfigFileID = .broken
+    invalidFile: ConfigFileID = .broken, captureWidenings: [CaptureWidening] = []
   ) -> ConfigOverview {
     ConfigOverview(
       state: state, issues: issues, versionInForce: versionInForce, capture: .defaults, notice: notice,
-      conflict: conflict,
+      captureWidenings: captureWidenings, conflict: conflict,
       fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem,
       invalidFile: state == .invalid ? invalidFile : nil)
   }
@@ -27,6 +27,7 @@ final class FakeConfigService: ConfigServing {
     case undo(version: Int, versionInForce: Int)
     case applyFrom(version: Int, day: LocalDay)
     case resolveConflict(keep: ConflictSide, file: ConfigFileID)
+    case reviewCapture(through: Int)
   }
 
   struct Answers {
@@ -37,6 +38,7 @@ final class FakeConfigService: ConfigServing {
     var applyFrom: @Sendable () async throws -> ApplyFromResult = { .applied }
     var resolveConflict: @Sendable () async throws -> ConflictResult = { .resolved }
     var restoreFile: @Sendable () async throws -> RestoreResult = { .restored(.version) }
+    var reviewCapture: @Sendable () async throws -> Void = {}
   }
 
   private struct Shown {
@@ -97,6 +99,10 @@ final class FakeConfigService: ConfigServing {
 
   func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult {
     try await answer(.resolveConflict(keep: side, file: file), \.resolveConflict)()
+  }
+
+  func reviewCapture(through version: Int) async throws {
+    try await answer(.reviewCapture(through: version), \.reviewCapture)()
   }
 
   private func answer<Result>(
