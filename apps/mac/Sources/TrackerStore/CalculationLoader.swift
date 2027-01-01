@@ -218,6 +218,9 @@ private struct NeededObservations {
     earlierStarts.formUnion(try SQLRequest<Int64>(literal: "SELECT at FROM observation WHERE \(locks)").fetchSet(db))
     try recordStart(of: "\(Self.isOf(.pinStarted)) AND at < \(earliest)")
     try addLast("\(Self.isOf(.screenUnlocked)) AND at < \(window.start)")
+    let isEarlierWindow: SQL = "\(Self.isOf(.windowFront)) AND at < \(window.start)"
+    try addLast(isEarlierWindow)
+    try recordStart(of: isEarlierWindow)
     try addFirst("\(Self.isOf(.systemSlept, .systemWoke)) AND at >= \(window.end)")
     try addFirst("\(Self.isOf(.screenLocked, .screenUnlocked)) AND at >= \(window.end)")
     // Where a sleep ends whose wake was lost.

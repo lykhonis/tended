@@ -70,6 +70,7 @@ struct RandomDays {
     makeVersions()
     day.now = isQuiet || chance(50) ? Self.start + Int64(slots) * Self.slot : moment()
     if chance(30) { stillGoingOn() }
+    makeWindows()
     return day
   }
 
@@ -274,6 +275,31 @@ struct RandomDays {
     }
   }
 
+  private static let windows: [WindowFront] = [
+    window("com.example.editor", document: "/work/a/notes.txt"), window("com.example.editor"),
+    window("com.example.chat"), window("com.example.browser", address: "https://bank.example/account"),
+    window("com.example.browser", address: "https://www.bank.example/"), window("com.example.browser"),
+    .shown(
+      ShownWindow(
+        app: "com.example.browser.app.abcdef", appName: "Bank", title: nil, document: nil, documentKind: nil,
+        address: nil, webApp: WebAppOrigin(parent: "com.example.browser", host: "bank.example"))),
+    .withheld, .none,
+  ]
+
+  private static func window(_ app: String, document: String? = nil, address: String? = nil) -> WindowFront {
+    .shown(
+      ShownWindow(
+        app: app, appName: nil, title: "Title", document: document, documentKind: document == nil ? nil : .file,
+        address: address.flatMap(WebAddress.stored(from:)), webApp: nil))
+  }
+
+  private mutating func makeWindows() {
+    guard chance(60) else { return }
+    for _ in 0..<integer(1...12) {
+      add(.windowFront(Self.windows[integer(0...(Self.windows.count - 1))]), at: moment())
+    }
+  }
+
   // MARK: What the owner decided
 
   private mutating func makeImports() {
@@ -302,26 +328,34 @@ struct RandomDays {
     day.corrections.sort { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
   }
 
+  private static let capture = CaptureSettings(
+    windows: true, chromeTabs: true, excludedApps: ["com.example.chat"], excludedSites: ["bank.example"])
+
   private mutating func makeVersions() {
     day.versions = (0..<integer(0...3)).map { number in
       ConfigVersion(
-        version: number + 1, document: document(), origin: .file, acceptedAt: Int64(number),
+        version: number + 1, document: document(capture: number.isMultiple(of: 2) ? .defaults : Self.capture),
+        origin: .file, acceptedAt: Int64(number),
         appliesFrom: ["2026-01-01", "2026-01-06", "2026-01-07", "2026-01-08"][integer(0...3)], undone: chance(15))
     }
   }
 
-  private mutating func document() -> ConfigDocument {
+  private mutating func document(capture: CaptureSettings) -> ConfigDocument {
     let folders = [
       "client-a": [
         ConfigFolder(path: "/work/a", projectID: nil), ConfigFolder(path: "/work/a/site", projectID: "app"),
       ],
       "client-b": [ConfigFolder(path: "/work/b", projectID: nil)], "client-c": [],
     ]
+    let apps = [
+      "client-a": [ConfigApp(bundleID: "com.example.editor", projectID: nil)],
+      "client-b": [ConfigApp(bundleID: "com.example.chat", projectID: nil)],
+    ]
     let clients = ["client-a", "client-b", "client-c"].map { id in
       ConfigClient(
         id: id, name: id, archived: false, terms: terms(),
         projects: [ConfigProject(id: "app", name: "App", archived: false)], folders: folders[id] ?? [],
-        sites: [], apps: [])
+        sites: [], apps: apps[id] ?? [])
     }
     return ConfigDocument(
       settings: GlobalSettings(
@@ -329,7 +363,7 @@ struct RandomDays {
         readingSecondsPer1000Tokens: integer(0...12) * 30, readingLimitSeconds: integer(0...(chance(50) ? 8 : 40)) * 30,
         agentRunLimitSeconds: [1800, 7200, 86_400][integer(0...2)], roundingStepMinutes: 6, roundingMode: .nearest),
       clients: clients, ignoredFolders: ["/work/a/play"], sharedFolders: [],
-      ignoredSites: [], ignoredApps: [], capture: .defaults)
+      ignoredSites: [], ignoredApps: [], capture: capture)
   }
 
   private mutating func terms() -> BillingTerms {
@@ -344,6 +378,7 @@ extension ObservationKind {
   fileprivate var usualSource: ObservationSource {
     switch self {
     case .viewChanged, .viewAlive, .viewClosed: .terminal
+    case .windowFront: .window
     case .inputMinute, .screenLocked, .screenUnlocked, .systemSlept, .systemWoke, .timezoneChanged: .presence
     case .pinStarted, .pinEnded: .manual
     default: .server
