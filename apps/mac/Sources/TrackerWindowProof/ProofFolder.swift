@@ -14,8 +14,7 @@ struct ProofFolder {
   private var trustFile: String { "\(path)/trust.json" }
 
   func firstTrust() throws -> FirstTrust? {
-    guard FileManager.default.fileExists(atPath: trustFile) else { return nil }
-    return try JSONDecoder().decode(FirstTrust.self, from: Data(contentsOf: URL(filePath: trustFile)))
+    try content(of: trustFile)
   }
 
   func remember(_ trust: FirstTrust) throws {
@@ -24,16 +23,35 @@ struct ProofFolder {
 
   private var startedFile: String { "\(path)/started-apps.json" }
 
-  func startedApps() throws -> [StartedApp] {
-    guard FileManager.default.fileExists(atPath: startedFile) else { return [] }
-    return try JSONDecoder().decode([StartedApp].self, from: Data(contentsOf: URL(filePath: startedFile)))
+  func startedApps() throws -> [StartedApp] { try list(in: startedFile) }
+
+  func remember(startedApps: [StartedApp]) throws { try keep(startedApps, in: startedFile) }
+
+  private var heldFile: String { "\(path)/held-folders.json" }
+
+  func heldFolders() throws -> [String] { try list(in: heldFile) }
+
+  func remember(heldFolders: [String]) throws { try keep(heldFolders, in: heldFile) }
+
+  private func list<Item: Decodable>(in file: String) throws -> [Item] {
+    try content(of: file) ?? []
   }
 
-  func remember(startedApps: [StartedApp]) throws {
-    if !startedApps.isEmpty {
-      try PrivateFile.write(JSONEncoder().encode(startedApps), to: startedFile)
-    } else if FileManager.default.fileExists(atPath: startedFile) {
-      try FileManager.default.removeItem(atPath: startedFile)
+  private func content<Content: Decodable>(of file: String) throws -> Content? {
+    guard FileManager.default.fileExists(atPath: file) else { return nil }
+    let url = URL(filePath: file)
+    do {
+      return try JSONDecoder().decode(Content.self, from: Data(contentsOf: url))
+    } catch {
+      throw DamagedFile(name: url.lastPathComponent)
+    }
+  }
+
+  private func keep<Item: Encodable>(_ items: [Item], in file: String) throws {
+    if !items.isEmpty {
+      try PrivateFile.write(JSONEncoder().encode(items), to: file)
+    } else if FileManager.default.fileExists(atPath: file) {
+      try FileManager.default.removeItem(atPath: file)
     }
   }
 

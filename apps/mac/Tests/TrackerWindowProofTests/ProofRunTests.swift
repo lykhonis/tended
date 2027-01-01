@@ -177,7 +177,10 @@ import TrackerTestSupport
   @Test func aTrustFileThatCannotBeReadFailsAndStays() async throws {
     try folder.write("no JSON", to: "trust.json")
     try await run(in: FakeSystem(allowedAfter: 0))
-    #expect(try firstRow() == ("failed", "The row stopped (NSCocoaErrorDomain 4864)"))
+    #expect(
+      try firstRow() == (
+        "failed", "The row stopped (trust.json, beside the results, is damaged. Delete it and run again)"
+      ))
     #expect(try folder.text("trust.json") == "no JSON")
   }
 

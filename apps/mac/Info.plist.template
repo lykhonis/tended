@@ -26,5 +26,7 @@
   <string>@MINIMUM_SYSTEM_VERSION@</string>
   <key>LSUIElement</key>
   <true/>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>@BUNDLE_NAME@ reads the address and title of Chrome's active tab to assign your time. Private windows are never recorded.</string>
 </dict>
 </plist>

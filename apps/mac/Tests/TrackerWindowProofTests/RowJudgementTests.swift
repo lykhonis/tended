@@ -37,6 +37,16 @@ import TrackerCore
   func aRowIsWhatItsPartsAre(parts: [RowOutcome], outcome: RowOutcome) {
     #expect(RowResult(row: .editor, parts: parts.map(Self.part)).outcome == outcome)
   }
+
+  @Test func theRowThatTheOwnerLooksAtIsNeverPassed() {
+    let outcomes: [RowOutcome] = [.passed, .failed, .skipped]
+    for first in outcomes {
+      for second in outcomes {
+        let row = RowResult(row: .tabByAccessibility, parts: [first, second].map(Self.part))
+        #expect(row.outcome == ([first, second].contains(.failed) ? .failed : .skipped))
+      }
+    }
+  }
 }
 
 @Suite struct MinuteChangesTests {

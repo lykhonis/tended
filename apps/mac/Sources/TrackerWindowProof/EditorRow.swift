@@ -13,7 +13,8 @@ struct EditorRow {
         let finding = try await look(at: opened, for: document)
         guard finding.outcome == .passed else { return .failed("\(name): \(finding.seen)") }
         seen.append("\(name): \(finding.seen)")
-        guard try await parts.stage.quitAll() else { return .failed("\(name): \(RowParts.leftOpen)") }
+        let left = try await parts.stage.quitAll()
+        guard left.isEmpty else { return .failed("\(name): \(RowParts.leftOpen(left))") }
       }
       return .passed("\(seen.joined(separator: ". ")). The titles are in the recording")
     }

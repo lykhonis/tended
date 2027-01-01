@@ -12,6 +12,8 @@ enum ProofRow: Int, CaseIterable {
   case monitor
   case libraryInjection
 
+  var needsTheOwnersLook: Bool { self == .tabByAccessibility }
+
   var assumption: String {
     switch self {
     case .permissionSurvives: "A permission survives a rebuild when the signature is stable"

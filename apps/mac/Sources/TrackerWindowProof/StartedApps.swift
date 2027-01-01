@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 final class StartedApps: Sendable {
@@ -33,15 +34,33 @@ final class StartedApps: Sendable {
     state.withLock { $0.toQuit.removeAll(where: apps.contains) }
   }
 
-  func removeUnusedFolders(and ownFolder: String? = nil) throws -> [StartedApp] {
+  func removeUnusedFolders(and ownFolder: String? = nil) throws {
     let ofThisRun = state.withLock { $0.ofThisRun }
-    // The folders of this run go first, so that a list that cannot be read does not keep them.
-    try removeFolders(ofThisRun.map(\.folder) + [ownFolder].compactMap(\.self), unusedBy: ofThisRun)
+    let ownFolders = [ownFolder].compactMap(\.self)
+    // The folders of this run go also when a list cannot be read.
+    let listed = Result { try listFolders(ownFolders) }
+    try removeFolders(ofThisRun.map(\.folder) + ownFolders, unusedBy: ofThisRun)
+    let withoutAnApp = try listed.get()
     let all = try all()
-    try removeFolders(all.map(\.folder), unusedBy: all)
-    let running = all.filter(isRunning)
-    try list.remember(startedApps: running)
-    return running
+    try removeFolders(all.map(\.folder) + withoutAnApp, unusedBy: all)
+    let used = all.filter(isRunning).map(\.folder)
+    let kept = try all.filter { try isRunning($0) || !used.contains($0.folder) && isLeft($0.folder) }
+    try list.remember(startedApps: kept)
+    try list.remember(heldFolders: withoutAnApp.filter { try !kept.map(\.folder).contains($0) && isLeft($0) })
+  }
+
+  private func listFolders(_ folders: [String]) throws -> [String] {
+    let all = Set(try list.heldFolders() + folders).sorted()
+    try list.remember(heldFolders: all)
+    return all
+  }
+
+  func leftovers() throws -> [Leftover] {
+    let ofApps = try list.startedApps().map {
+      Leftover(app: $0.app, folder: $0.folder, isInUse: try isRunning($0) || isHeld($0.folder))
+    }
+    return try ofApps
+      + list.heldFolders().map { Leftover(app: .chrome, folder: $0, isInUse: try isHeld($0)) }
   }
 
   private func all() throws -> [StartedApp] {
@@ -52,10 +71,21 @@ final class StartedApps: Sendable {
   private func removeFolders(_ folders: [String], unusedBy apps: [StartedApp]) throws {
     guard try PrivateFile.isOwnFolder(invented) else { return }
     let used = apps.filter(isRunning).map(\.folder).filter(isFolderOfTheProof)
-    for folder in Set(folders.filter(isFolderOfTheProof)).subtracting(used) {
-      try ProofFiles(path: folder).remove()
+    for folder in Set(folders.filter(isFolderOfTheProof)).subtracting(used) where try !isHeld(folder) {
+      // A folder that stays is still in a list, so it is named and tried again.
+      try? ProofFiles(path: folder).remove()
     }
     try PrivateFile.removeEmptyFolder(invented)
+  }
+
+  private func isLeft(_ folder: String) throws -> Bool {
+    guard isFolderOfTheProof(folder), try PrivateFile.isOwnFolder(invented) else { return false }
+    return FileManager.default.fileExists(atPath: folder)
+  }
+
+  private func isHeld(_ folder: String) throws -> Bool {
+    guard isFolderOfTheProof(folder), try PrivateFile.isOwnFolder(invented) else { return false }
+    return try ProfileLock.isHeld(below: folder) { processes.startTime($0) != nil }
   }
 
   private func isFolderOfTheProof(_ folder: String) -> Bool {

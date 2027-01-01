@@ -39,7 +39,7 @@ final class ReadingGuard: Sendable {
     var hasShownOther = false
   }
 
-  private static let ownWebAddressApps: Set<String> = ["com.google.Chrome", "com.googlecode.iterm2"]
+  private static let ownWebAddressApps: Set<String> = [ProofApp.chrome.bundleIdentifier, "com.googlecode.iterm2"]
   // iTerm counts as no browser, so without a stand-in a list of iTerm and the owner's browsers would count as empty,
   // which means that the system could not say.
   private static let otherBrowser = "proof.other-browser"

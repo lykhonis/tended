@@ -81,6 +81,21 @@ struct ProofFiles {
 
   private static func stem(_ name: String) -> String { URL(filePath: name).deletingPathExtension().lastPathComponent }
 
+  func chrome() throws -> AppLaunch {
+    let profile = ProfileLock.profile(in: nextPlace(ProfileLock.folderPrefix))
+    try PrivateFile.makeFolder(profile)
+    return AppLaunch(
+      app: .chrome,
+      arguments: [
+        "--user-data-dir=\(profile)", "--use-mock-keychain", "--no-first-run", "--no-default-browser-check",
+        "--disable-search-engine-choice-screen", "--hide-crash-restore-bubble", "--disable-sync",
+        "--disable-default-apps", "--disable-extensions", "--disable-component-update",
+        "--disable-background-networking", "--metrics-recording-only", "--disable-breakpad",
+        "--disable-domain-reliability", "--no-pings", "--new-window", ProofPages.start.address,
+      ], documents: [], environment: [:],
+      windows: InventedWindows(folder: path, names: [], form: .oneName, pages: ProofPages.all), profile: profile)
+  }
+
   private func nextPlace(_ prefix: String) -> String {
     var number = 1
     while FileManager.default.fileExists(atPath: "\(path)/\(prefix)\(number)") { number += 1 }

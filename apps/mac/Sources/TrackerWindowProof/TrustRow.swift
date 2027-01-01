@@ -3,8 +3,6 @@ struct TrustRow {
     case ask, rememberFirstTrust, awaitRebuild, survived, lost
   }
 
-  private static let secondsToAllow = 300
-
   let bundle: SignedBundle
   let folder: ProofFolder
   let system: ProofSystem
@@ -37,7 +35,7 @@ struct TrustRow {
     switch Self.step(isTrusted: isTrusted, trustedBuild: first?.build, build: bundle.build) {
     case .ask:
       guard try await isAllowed() else {
-        return result(.skipped, "\(reason)Not allowed within \(Self.secondsToAllow / 60) minutes. Run again")
+        return result(.skipped, "\(reason)Not allowed \(PermissionWait.words). Run again")
       }
       fallthrough
     case .rememberFirstTrust:
@@ -51,7 +49,7 @@ struct TrustRow {
 
   private func isAllowed() async throws -> Bool {
     if system.isTrusted(true) { return true }
-    for _ in 0..<Self.secondsToAllow {
+    for _ in 0..<PermissionWait.seconds {
       try await system.pause(.seconds(1))
       if system.isTrusted(false) { return true }
     }

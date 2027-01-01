@@ -16,12 +16,17 @@ final class FakeSystem: Sendable {
   private let signature: CodeSignature
   private let answers: [Bool: ProbeAnswer]
   private let desk: FakeDesk
+  private let pages: FakePages
+  private let tabReader: (@Sendable (TabRoute) -> any TabReading)?
 
   init(
     allowedAfter: Int?, signature: CodeSignature = .hardened,
     answers: [Bool: ProbeAnswer] = [false: .notLoaded, true: .notLoaded],
-    desk: FakeDesk = FakeDesk(invented: "/sample/invented", installed: [])
+    desk: FakeDesk = FakeDesk(invented: "/sample/invented", installed: []), pages: FakePages = FakePages(),
+    tabReader: (@Sendable (TabRoute) -> any TabReading)? = nil
   ) {
+    self.pages = pages
+    self.tabReader = tabReader
     self.allowedAfter = allowedAfter
     self.signature = signature
     self.answers = answers
@@ -53,6 +58,9 @@ final class FakeSystem: Sendable {
         await self.desk.pause(duration)
       },
       processorSeconds: { self.desk.processorSeconds },
-      processes: desk.processes.table, guardian: desk.guardian, windows: desk, apps: desk, invented: desk.invented)
+      processes: desk.processes.table, guardian: desk.guardian, windows: desk, apps: desk,
+      tabReader: { self.tabReader?($0) ?? FakeTabReader(route: $0, desk: self.desk, onLate: $1) },
+      chrome: FakeDriver(desk: desk),
+      pages: pages, invented: desk.invented)
   }
 }
