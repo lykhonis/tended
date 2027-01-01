@@ -81,7 +81,7 @@ public final class AppModel {
   private(set) var configNotice: NoticeModel?
   let name: String
   let login: LoginItemModel
-  let settings = SettingsModel()
+  let settings: SettingsModel
   public let appearance: AppearanceModel
   let menuBar: MenuBarSettings
   let build: BuildMode
@@ -118,6 +118,7 @@ public final class AppModel {
     self.build = build
     self.login = login
     self.preferences = preferences
+    settings = SettingsModel(preferences: preferences)
     menuBarParts = parts
     self.wakes = wakes
     self.now = now
@@ -179,8 +180,7 @@ public final class AppModel {
     }
   }
 
-  /// The Recording pane appeared, or its window came to the front. macOS tells this also to a pane behind the one that is
-  /// shown, whose content the owner does not see.
+  /// The Recording pane appeared, or its window came to the front.
   func recordingPaneSeen() async {
     guard settings.pane == .recording else { return }
     await health?.review()
