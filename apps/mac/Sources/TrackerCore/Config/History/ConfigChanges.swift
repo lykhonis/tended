@@ -5,9 +5,8 @@ extension Config {
     let settings = changes(
       ConfigFields.Settings.all, at: [ConfigFields.settings.name], from: old.settings, to: new.settings)
     let clients = pairs(old.clients, new.clients, by: \.id).flatMap { changes(of: $0) }
-    let ignored = pairs(old.ignoredFolders, new.ignoredFolders, by: \.self)
-      .filter { $0.old != $0.new }
-      .map { ConfigChange(path: path([ConfigFields.ignoredFolders.name, $0.id]), before: $0.old, after: $0.new) }
+    let ignored = changes(
+      ofItemsAt: [ConfigFields.ignoredFolders.name], from: old.ignoredFolders, to: new.ignoredFolders)
     let shared = pairs(old.sharedFolders, new.sharedFolders, by: \.path).flatMap { folder in
       changes(
         ConfigFields.SharedFolder.all, at: [ConfigFields.sharedFolders.name, folder.id], from: folder.old,
@@ -74,6 +73,16 @@ extension Config {
     return changes(labels, at: place, from: client.old, to: client.new)
       + changes(ConfigFields.Terms.all, at: place, from: client.old?.terms, to: client.new?.terms)
       + projects + folders
+  }
+
+  private static func changes(
+    ofItemsAt place: [String], from old: [String], to new: [String]
+  ) -> [ConfigChange] {
+    pairs(old, new, by: \.self).compactMap { change(at: place + [$0.id], from: $0.old, to: $0.new) }
+  }
+
+  private static func change(at place: [String], from before: String?, to after: String?) -> ConfigChange? {
+    before == after ? nil : ConfigChange(path: path(place), before: before, after: after)
   }
 
   private static func changes<Owner>(
