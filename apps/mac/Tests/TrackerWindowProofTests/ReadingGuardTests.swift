@@ -3,6 +3,7 @@ import Synchronization
 import Testing
 import TrackerCollect
 import TrackerCore
+import TrackerTestSupport
 
 @testable import TrackerWindowProof
 
@@ -213,6 +214,7 @@ import TrackerCore
     let process = Process()
     process.executableURL = URL(filePath: "/bin/cat")
     process.standardInput = Pipe()
+    let end = ProcessEnd(watching: process)
     try process.run()
     let started = try #require(table.startTime(process.processIdentifier))
     #expect(started >= asked)
@@ -223,7 +225,7 @@ import TrackerCore
     table.whenEnded(process.processIdentifier) { continuation.finish() }
     process.terminate()
     for await _ in ends {}
-    process.waitUntilExit()
+    await end.wait()
     #expect(table.startTime(process.processIdentifier) == nil)
   }
 
