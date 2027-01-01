@@ -114,15 +114,6 @@ public struct WebAddress: Sendable, Equatable, Codable {
     text.utf8.prefix { $0 != UInt8(ascii: "?") && $0 != UInt8(ascii: "#") }.contains(UInt8(ascii: "\\"))
   }
 
-  static func isSameOrBelow(host: String, site: String) -> Bool {
-    let candidate = Array(host.utf8)
-    let parent = Array(site.utf8)
-    guard !parent.isEmpty else { return false }
-    return candidate == parent
-      || (candidate.count > parent.count && candidate.suffix(parent.count) == parent[...]
-        && candidate[candidate.count - parent.count - 1] == UInt8(ascii: "."))
-  }
-
   static func comparableHost(_ text: String) -> String {
     var scalars = Array(text.lowercased().unicodeScalars)
     while scalars.last == "." { scalars.removeLast() }

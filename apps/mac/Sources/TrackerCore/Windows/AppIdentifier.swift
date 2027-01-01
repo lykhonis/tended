@@ -1,16 +1,13 @@
 enum AppIdentifier {
-  static func isSameOrBelow(_ app: String, _ parent: String) -> Bool {
-    let lowered = Array(app.lowercased().utf8)
-    let entry = Array(parent.lowercased().utf8)
-    return !entry.isEmpty && (lowered == entry || isBelow(lowered, entry))
+  static func key(_ app: String) -> String { app.lowercased() }
+
+  static func keyAndThoseAbove(_ app: String) -> [[UInt8]] {
+    let key = Array(key(app).utf8)
+    guard !key.isEmpty else { return [] }
+    return [key] + key.indices.dropFirst().filter { key[$0] == UInt8(ascii: ".") }.map { Array(key[..<$0]) }
   }
 
   static func isBelow(_ app: String, _ parent: String) -> Bool {
-    let entry = Array(parent.lowercased().utf8)
-    return !entry.isEmpty && isBelow(Array(app.lowercased().utf8), entry)
-  }
-
-  private static func isBelow(_ app: [UInt8], _ parent: [UInt8]) -> Bool {
-    app.count > parent.count && app.starts(with: parent) && app[parent.count] == UInt8(ascii: ".")
+    keyAndThoseAbove(app).dropFirst().contains(Array(key(parent).utf8))
   }
 }
