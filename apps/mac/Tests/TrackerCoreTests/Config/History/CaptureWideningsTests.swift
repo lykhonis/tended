@@ -131,4 +131,129 @@ import TrackerTestSupport
     #expect(
       ConfigHistory(versions: versions).captureWidenings(above: reviewed) == expected(versions, above: reviewed))
   }
+
+  private func excluding(_ entries: [String], _ list: ExclusionList) -> CaptureSettings {
+    switch list {
+    case .apps: .defaults.replacing(windows: true, excludedApps: entries)
+    case .sites: .defaults.replacing(windows: true, excludedSites: entries)
+    }
+  }
+
+  private func removal(_ version: Int, of entry: String, _ list: ExclusionList) -> CaptureWidening? {
+    widening(version, ConfigChange(path: "/capture/\(list.key)/\(entry)", before: entry, after: nil))
+  }
+
+  @Test(arguments: [
+    Removal("one below beside its cover", .sites, ["mail.bank.example", "bank.example"], ["bank.example"], []),
+    Removal("one replaced by its cover", .sites, ["mail.bank.example"], ["bank.example"], []),
+    Removal("one in another letter case", .sites, ["Bank.example"], ["bank.example"], []),
+    Removal("a cover replaced by one below", .sites, ["bank.example"], ["mail.bank.example"], ["bank.example"]),
+    Removal(
+      "both at once", .sites, ["mail.bank.example", "bank.example"], [], ["mail.bank.example", "bank.example"]),
+    Removal(
+      "one beside an unrelated one", .sites, ["bank.example", "shop.example"], ["shop.example"], ["bank.example"]),
+    Removal(
+      "one beside another that only ends like it", .sites, ["bank.example", "mybank.example"], ["mybank.example"],
+      ["bank.example"]),
+    Removal(
+      "one below beside its cover", .apps, ["com.example.app.helper", "com.example.app"], ["com.example.app"], []),
+    Removal("one replaced by its cover", .apps, ["com.example.app.helper"], ["com.example.app"], []),
+    Removal("one in another letter case", .apps, ["com.Example.App"], ["com.example.app"], []),
+    Removal(
+      "a cover replaced by one below", .apps, ["com.example.app"], ["com.example.app.helper"], ["com.example.app"]),
+    Removal(
+      "both at once", .apps, ["com.example.app.helper", "com.example.app"], [],
+      ["com.example.app.helper", "com.example.app"]),
+    Removal(
+      "one beside an unrelated one", .apps, ["com.example.app", "com.example.chat"], ["com.example.chat"],
+      ["com.example.app"]),
+  ])
+  func aRemovedEntryIsListedOnlyWhenNothingElseExcludesIt(_ removal: Removal) {
+    let found = widenings(
+      version(1, excluding(removal.before, removal.list), .app), version(2, excluding(removal.after, removal.list)))
+    #expect(found == removal.listed.map { self.removal(2, of: $0, removal.list) })
+  }
+
+  @Test func aCoverThatGoesInALaterVersionIsListedThen() {
+    let both = version(4, excluding(["mail.bank.example", "bank.example"], .sites), .app)
+    let coverOnly = version(5, excluding(["bank.example"], .sites))
+    let none = excluding([], .sites)
+    #expect(widenings(both, coverOnly).isEmpty)
+    for reviewed in [0, 5] {
+      #expect(
+        widenings(both, coverOnly, version(6, none), above: reviewed) == [removal(6, of: "bank.example", .sites)])
+    }
+    #expect(widenings(both, coverOnly, version(6, none, .app)).isEmpty)
+    #expect(widenings(both, coverOnly, version(6, none, undone: true)).isEmpty)
+  }
+
+  private static let appPool = [
+    "com.example", "com.example.app", "com.Example.App", "com.example.app.helper", "COM.example.app.helper.one",
+    "com.example.apple", "com.example.chat",
+  ]
+  private static let hostPool = [
+    "example", "bank.example", "Bank.Example", "mail.bank.example", "a.MAIL.bank.example", "mybank.example",
+    "shop.example",
+  ]
+
+  private func isSameOrBelow(host: String, _ entry: String) -> Bool {
+    let (host, entry) = (host.lowercased(), entry.lowercased())
+    return host == entry || host.hasSuffix(".\(entry)")
+  }
+
+  private func isSameOrBelow(app: String, _ entry: String) -> Bool {
+    let (app, entry) = (app.lowercased(), entry.lowercased())
+    return app == entry || app.hasPrefix("\(entry).")
+  }
+
+  @Test(arguments: 0..<2000 as Range<UInt64>)
+  func whatIsNoLongerExcludedIsListedAndNothingElse(seed: UInt64) {
+    var random = RandomCapture(generator: SeededGenerator(seed: seed))
+    func capture() -> CaptureSettings {
+      CaptureSettings(
+        windows: random.chance(50), chromeTabs: random.chance(50),
+        excludedApps: Self.appPool.filter { _ in random.chance(30) }.shuffled(using: &random.generator),
+        excludedSites: Self.hostPool.filter { _ in random.chance(30) }.shuffled(using: &random.generator))
+    }
+    let (before, after) = (capture(), capture())
+    let kinds = widenings(version(1, before, .app), version(2, after)).map(\.kind)
+    let apps = kinds.compactMap { if case .app(let bundleID) = $0 { bundleID } else { nil } }
+    let sites = kinds.compactMap { if case .site(let host) = $0 { host } else { nil } }
+    for app in Self.appPool where before.excludes(app: app) && !after.excludes(app: app) {
+      #expect(apps.contains { isSameOrBelow(app: app, $0) }, "\(app)")
+    }
+    for host in Self.hostPool where before.excludes(host: host) && !after.excludes(host: host) {
+      #expect(sites.contains { isSameOrBelow(host: host, $0) }, "\(host)")
+    }
+    #expect(!apps.contains { after.excludes(app: $0) } && !sites.contains { after.excludes(host: $0) })
+    #expect(kinds.contains(.source(.windows)) == (after.windows && !before.windows))
+    #expect(kinds.contains(.source(.chromeTabs)) == (after.chromeTabs && !before.chromeTabs))
+  }
+}
+
+enum ExclusionList: Sendable {
+  case apps, sites
+
+  var key: String {
+    switch self {
+    case .apps: "excludedApps"
+    case .sites: "excludedSites"
+    }
+  }
+}
+
+struct Removal: Sendable, CustomTestStringConvertible {
+  let testDescription: String
+  let list: ExclusionList
+  let before: [String]
+  let after: [String]
+  let listed: [String]
+
+  init(_ name: String, _ list: ExclusionList, _ before: [String], _ after: [String], _ listed: [String]) {
+    testDescription = "\(list): \(name)"
+    self.list = list
+    self.before = before
+    self.after = after
+    self.listed = listed
+  }
 }
