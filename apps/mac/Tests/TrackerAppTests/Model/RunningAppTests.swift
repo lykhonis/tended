@@ -36,6 +36,10 @@ extension AppServices {
 }
 
 @MainActor @Suite struct RunningAppTests {
+  @Test func theServicesKeepThePathOfTheConfigurationFile() {
+    #expect(AppServices.sample(HealthBench()).configFile == AppServices.samplePaths.config)
+  }
+
   @Test func itsStartIsThatOfTheServiceItHolds() async {
     let config = FakeConfigService()
     let running = RunningApp(services: .sample(HealthBench(), config: config), now: { 0 })

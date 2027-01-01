@@ -122,8 +122,8 @@
 
     var body: some View {
       PopoverBody(
-        overview: model.overview, sessions: sessions, importLine: importLine, solve: { _ in }, showRecording: {},
-        settings: {}, quit: {}
+        overview: model.overview, sessions: sessions, importLine: importLine, configNotice: nil,
+        solve: { _ in }, showRecording: {}, settings: {}, quit: {}
       )
       .task {
         await sessions.refresh()

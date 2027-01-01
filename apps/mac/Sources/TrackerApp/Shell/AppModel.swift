@@ -31,6 +31,7 @@ public struct AppServices: Sendable {
   let reports: ReportService
   let skills: any SkillInstalling
   let skillBody: String
+  let configFile: String
 
   // `opencodeProcess` is asked twice a minute, so it must cost little.
   public init(
@@ -58,6 +59,7 @@ public struct AppServices: Sendable {
     self.reports = reports
     self.skills = skills
     skillBody = Config.guide(paths: configPaths, productName: productName)
+    configFile = configPaths.config
   }
 }
 
@@ -76,6 +78,7 @@ public final class AppModel {
   private(set) var importLine: ImportLineModel?
   private(set) var skill: SkillModel?
   private(set) var history: HistoryImportModel?
+  private(set) var configNotice: NoticeModel?
   let name: String
   let login: LoginItemModel
   let settings = SettingsModel()
@@ -140,19 +143,24 @@ public final class AppModel {
   var motionFacts: MenuBarMotion.Facts {
     MenuBarMotion.Facts(
       indicator: menuBarIndicator, agentWorks: sessions?.agentWorks ?? false, animates: menuBar.animates,
-      reducesMotion: menuBar.reducesMotion, isPopoverOpen: isPopoverOpen)
+      reducesMotion: menuBar.reducesMotion, isPopoverOpen: isPopoverOpen,
+      showsDot: configNotice?.showsDot ?? false)
   }
 
   func popoverOpened() async {
     guard !isPopoverOpen else { return }
     isPopoverOpen = true
+    configNotice?.popoverOpened()
     sessions?.popoverOpened()
     // The check takes longer, so what is recorded shows before it.
     await refresh()
     await health?.check()
   }
 
-  func popoverClosed() { isPopoverOpen = false }
+  func popoverClosed() {
+    isPopoverOpen = false
+    configNotice?.popoverClosed()
+  }
 
   func refresh() async {
     async let health: Void? = health?.refresh()
@@ -234,18 +242,23 @@ public final class AppModel {
     importLine = ImportLineModel(importer: services.importer, ends: running.importEnds)
     skill = SkillModel(services: services, health: health, canChangePlugin: build.canChangePlugin)
     history = HistoryImportModel(services: services, now: running.now, ends: running.importEnds)
+    let configNotice = NoticeModel(
+      config: services.config, mark: running.notice, start: running.configStart, time: LocalTime(),
+      isPopoverOpen: isPopoverOpen, showFile: { ExplanationView.show(path: services.configFile) })
+    self.configNotice = configNotice
     phase = .running(health)
     Task { await health.check() }
     Task { await refreshSessions() }
-    await configure(running)
+    await configure(running, telling: configNotice)
   }
 
-  private func configure(_ running: RunningApp) async {
+  private func configure(_ running: RunningApp, telling configNotice: NoticeModel) async {
     let updates = await running.services.config.updates
     configuring = [
       Task {
         for await overview in updates where !Task.isCancelled {
           running.notice.noticed(version: overview.notice?.version)
+          configNotice.took(overview)
         }
       },
       Task { [wakes] in
@@ -257,7 +270,7 @@ public final class AppModel {
 
   private static func reload(_ running: RunningApp) async {
     guard running.configStart.failure == nil else { return await running.configStart.start() }
-    do { try await running.services.config.look() } catch { ConfigFailureLog.report(error) }
+    try? await ReportedConfig(service: running.services.config).look()
   }
 
   private static func run(

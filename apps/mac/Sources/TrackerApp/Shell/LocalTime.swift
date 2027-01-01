@@ -16,6 +16,8 @@ struct LocalTime: Sendable {
       Date(milliseconds: milliseconds), locale: locale, timeZone: timeZone)
   }
 
+  func day(_ day: LocalDay) -> String { DayText.words(day, locale: locale) ?? day }
+
   func duration(_ milliseconds: Int64) -> String {
     milliseconds < ClockMinute.milliseconds ? length(milliseconds, in: [.seconds]) : hoursAndMinutes(milliseconds)
   }

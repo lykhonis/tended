@@ -6,7 +6,7 @@ import TrackerCore
 
 @testable import TrackerApp
 
-@MainActor @Suite(.timeLimit(.minutes(1))) struct ImportInBothTests {
+@MainActor @Suite(.oneKeyboard, .timeLimit(.minutes(1))) struct ImportInBothTests {
   enum Press: CaseIterable { case inThePane, inThePopover, inBoth }
 
   private let isHeld = SharedValue(true)

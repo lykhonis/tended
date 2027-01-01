@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrackerCore
 
 @testable import TrackerApp
 
@@ -20,6 +21,15 @@ import Testing
   @Test(arguments: [("en_GB", "9 Jan 2026"), ("en_US", "Jan 9, 2026")])
   func aDayHasItsMonthInWordsAndItsYearInTheOrderOfTheLocale(locale: String, words: String) {
     #expect(LocalTime(locale: Locale(identifier: locale), timeZone: .gmt).day(oneOClockInTheNight) == words)
+  }
+
+  @Test(arguments: [
+    ("en_GB", "2026-01-09", "9 Jan 2026"), ("en_US", "2026-01-09", "Jan 9, 2026"),
+    ("en_GB", "2026-02-30", "2026-02-30"),
+  ])
+  func aNamedDayReadsAsTheDayOfAMoment(locale: String, day: LocalDay, words: String) throws {
+    let zone = try #require(TimeZone(secondsFromGMT: -10 * 3600))
+    #expect(LocalTime(locale: Locale(identifier: locale), timeZone: zone).day(day) == words)
   }
 
   @Test(arguments: [(-3 * 3600, "8 Jan 2026"), (0, "9 Jan 2026")])

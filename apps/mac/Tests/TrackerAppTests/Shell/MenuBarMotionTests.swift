@@ -5,11 +5,11 @@ import Testing
 extension MenuBarMotion.Facts {
   static func sample(
     indicator: RecordingIndicator = .recording, agentWorks: Bool = true, animates: Bool = true,
-    reducesMotion: Bool = false, isPopoverOpen: Bool = false
+    reducesMotion: Bool = false, isPopoverOpen: Bool = false, showsDot: Bool = false
   ) -> Self {
     Self(
       indicator: indicator, agentWorks: agentWorks, animates: animates, reducesMotion: reducesMotion,
-      isPopoverOpen: isPopoverOpen)
+      isPopoverOpen: isPopoverOpen, showsDot: showsDot)
   }
 }
 
@@ -48,6 +48,12 @@ extension MenuBarMotion.Facts {
   @Test func itStandsWhileThePopoverIsOpen() {
     #expect(!MenuBarMotion.moves(.sample(isPopoverOpen: true)))
     #expect(!MenuBarMotion.waitsForAgent(.sample(isPopoverOpen: true)))
+  }
+
+  @Test(arguments: [true, false], [true, false])
+  func itStandsWhileTheDotShows(agentWorks: Bool, isPopoverOpen: Bool) {
+    let facts = MenuBarMotion.Facts.sample(agentWorks: agentWorks, isPopoverOpen: isPopoverOpen, showsDot: true)
+    #expect(!MenuBarMotion.moves(facts) && !MenuBarMotion.waitsForAgent(facts))
   }
 
   @Test func oneTurnGoesFromTheDrawingToTheDrawing() {
