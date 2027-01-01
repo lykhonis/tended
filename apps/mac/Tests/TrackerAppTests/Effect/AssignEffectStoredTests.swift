@@ -49,8 +49,7 @@ import TrackerStore
     #expect(try effect.state == .assigned(asked) && stored() == [asked.correction])
     let differences = Billing.differences(before: before.lines, after: after.lines)
     #expect(!differences.isEmpty && shown.lines.map(\.difference) == differences)
-    #expect(UnassignedTime.total(before.unassigned) == shown.unassignedBefore)
-    #expect(UnassignedTime.total(after.unassigned) == shown.unassignedAfter)
+    #expect(UnassignedDay.differences(before: before.unassigned, after: after.unassigned) == shown.unassigned)
 
     await effect.undo()
     #expect(effect.state == .idle)

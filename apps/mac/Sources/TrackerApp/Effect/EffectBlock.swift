@@ -76,8 +76,15 @@ extension AssignEffect.Refusal {
 
 struct EffectSummary: Equatable {
   let rows: [EffectRow]
-  let withoutClient: [EffectFigure]
+  let withoutClient: EffectWithoutClient?
   let changesNothing: Bool
+}
+
+struct EffectWithoutClient: Equatable {
+  let day: String
+  let figures: [EffectFigure]
+
+  var changes: Bool { figures.contains(where: \.changes) }
 }
 
 struct EffectRow: Equatable, Identifiable {
@@ -113,17 +120,30 @@ extension EffectSummary {
       EffectRow(
         id: .init(day: "", clientID: "", projectID: nil), name: "The name of a client", day: "1 Jan 2026",
         hours: EffectFigure.both(own: ("0.00", "1.00"), agents: ("0.00", "1.00")), isInSavedReport: false)
-    ], withoutClient: EffectFigure.both(own: ("1m", "0m"), agents: ("1m", "0m")), changesNothing: false)
+    ],
+    withoutClient: EffectWithoutClient(
+      day: "1 Jan 2026", figures: EffectFigure.both(own: ("1m", "0m"), agents: ("1m", "0m"))),
+    changesNothing: false)
 
   fileprivate init(_ effect: AssignEffect.Effect, locale: Locale) {
-    let length = { PlaceWords.length(seconds: $0, locale: locale) }
-    let (before, after) = (effect.unassignedBefore, effect.unassignedAfter)
     self.init(
       rows: effect.lines.map { EffectRow($0, locale: locale) },
-      withoutClient: EffectFigure.both(
-        own: (length(before.attentionSeconds), length(after.attentionSeconds)),
-        agents: (length(before.agentSeconds), length(after.agentSeconds))),
+      withoutClient: EffectWithoutClient(effect.unassigned, locale: locale),
       changesNothing: effect.changesNothing)
+  }
+}
+
+extension EffectWithoutClient {
+  fileprivate init?(_ differences: [UnassignedDifference], locale: Locale) {
+    guard let first = differences.first, let last = differences.last else { return nil }
+    let length = { PlaceWords.length(seconds: $0, locale: locale) }
+    let words = { (day: LocalDay) in DayText.words(day, locale: locale) ?? day }
+    let (before, after) = (differences.before, differences.after)
+    self.init(
+      day: first.day == last.day ? words(first.day) : "\(words(first.day)) – \(words(last.day))",
+      figures: EffectFigure.both(
+        own: (length(before.attentionSeconds), length(after.attentionSeconds)),
+        agents: (length(before.agentSeconds), length(after.agentSeconds))))
   }
 }
 
