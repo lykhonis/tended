@@ -301,14 +301,16 @@ import TrackerCore
   }
 
   @Test func aSecondImportStartsWithTimeLeftAgain() async throws {
-    let held = try HeldImport(Self.sessions(100))
+    let held = try HeldImport(Self.sessions(100), endOf: "ses_022")
     var updates = await Updates(of: held.importer)
     _ = await updates.next()
     await Self.begin(held, &updates)
     let first = await Self.read(held, &updates, 1...21, taking: Self.unsteady)
     #expect(first.last?.secondsLeft == nil)
-    await held.importer.stop()
     await held.release()
+    await held.waitForEnd()
+    await held.importer.stop()
+    await held.releaseEnd()
     #expect(await updates.untilEnd()?.phase == .failed(.stopped, at: held.clock.value))
 
     await Self.begin(held, &updates)
