@@ -28,7 +28,7 @@ public enum Calculation {
         clock: clock, sessions: uncut.sessions, shared: shared, settings: uncut.settings, terms: uncut.terms,
         zones: uncut.zones),
       unassigned: UnassignedDay.all(attention: attention, agentRuns: agentRuns, zones: uncut.zones),
-      places: placed.days(zones: uncut.zones), sharedSessions: shared,
+      places: placed.days(zones: uncut.zones), windows: uncut.windows.within(input.range), sharedSessions: shared,
       now: NowState(attention: uncut.attention, now: input.now, targets: uncut.targets))
   }
 
@@ -51,16 +51,20 @@ public enum Calculation {
   static func timeline(of input: CalculationInput) -> CalculationTimeline {
     let (settings, terms) = (input.config.settings, input.config.terms)
     let runs = upToAgentRuns(of: input)
+    let windows = Timeline.windows(
+      observations: runs.observations, coverage: runs.coverage, config: input.config, zones: runs.zones, range: always,
+      now: input.now)
     let attention = Timeline.attention(
       observations: runs.observations, coverage: runs.coverage, agentRuns: runs.agentRuns,
       corrections: input.corrections, targets: runs.targets, settings: settings, terms: terms, zones: runs.zones,
-      range: always, now: input.now)
+      range: always, now: input.now, windows: windows)
     let clock = BillableClock.build(
       attention: attention, agentRuns: runs.agentRuns, settings: settings, terms: terms, zones: runs.zones
     ).estimatingAgentTime(outside: runs.coverage)
     return CalculationTimeline(
       observations: runs.observations, sessions: runs.sessions, targets: runs.targets, zones: runs.zones,
-      settings: settings, terms: terms, agentRuns: runs.agentRuns, attention: attention, clock: clock)
+      settings: settings, terms: terms, agentRuns: runs.agentRuns, windows: windows, attention: attention,
+      clock: clock)
   }
 
   /// How far outside a range observations can still change what is inside it: the longest limit of any day.
@@ -96,6 +100,7 @@ struct CalculationTimeline {
   let settings: SettingsHistory
   let terms: TermsHistory
   let agentRuns: [AgentRun]
+  let windows: [WindowStretch]
   let attention: [AttentionSegment]
   let clock: [ClockSegment]
 }
@@ -127,6 +132,12 @@ extension AgentRun: Stretch {
 
 extension ClockSegment: Stretch {
   fileprivate func with(range: TimeRange) -> ClockSegment { with(range: range, basis: nil) }
+}
+
+extension WindowStretch: Stretch {
+  fileprivate func with(range: TimeRange) -> WindowStretch {
+    WindowStretch(range: range, observationID: observationID, window: window, shown: shown, decision: decision)
+  }
 }
 
 extension [SessionInfo] {

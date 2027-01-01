@@ -65,7 +65,7 @@ extension Timeline {
   public static func attention(
     observations: [Observation], coverage: [TimeRange], agentRuns: [AgentRun], corrections: [Correction],
     targets: TargetMap, settings: SettingsHistory, terms: TermsHistory, zones: ZoneHistory, range: TimeRange,
-    now: Int64
+    now: Int64, windows: [WindowStretch]
   ) -> [AttentionSegment] {
     let past = observations.filter { $0.at <= now }.inOrder()
     let limits = AttentionLimits(settings: settings, terms: terms, zones: zones)
@@ -85,6 +85,7 @@ extension Timeline {
       runs: runs,
       responses: Response.bySession(in: past),
       targets: targets,
+      windows: windows,
       limits: limits)
 
     // Every fact can change what holds, and the ends of the app's running times end its pins.
@@ -156,6 +157,7 @@ private struct AttentionRules {
   let runs: CountedRuns
   let responses: [String: [Response]]
   let targets: TargetMap
+  let windows: [WindowStretch]
   let limits: AttentionLimits
 
   /// The first rule that applies decides.

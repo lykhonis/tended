@@ -85,6 +85,10 @@ struct DayBuilder {
     add(.pinStarted(clientID: clientID, projectID: project), from: .manual, at: moment, id: id)
   }
 
+  mutating func front(_ window: WindowFront, at moment: Moment, id: String? = nil) {
+    add(.windowFront(window), from: .window, at: moment, id: id)
+  }
+
   /// The last input of the minute that each moment lies in.
   mutating func input(_ moments: Moment...) {
     for moment in moments {
@@ -173,6 +177,15 @@ struct DayBuilder {
       range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
   }
 
+  func windows(
+    from start: Moment = "00:00", until end: Moment = "01-31 00:00", now: Moment = "01-31 00:00"
+  ) -> [WindowStretch] {
+    Timeline.windows(
+      observations: observations, coverage: Facts.coverage(appRuns: appRuns, now: now.milliseconds), config: config,
+      zones: Facts.zones(observations: observations),
+      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
+  }
+
   func attention(
     from start: Moment = "00:00", until end: Moment = "01-31 00:00", now: Moment = "01-31 00:00"
   ) -> [AttentionSegment] {
@@ -180,7 +193,8 @@ struct DayBuilder {
       observations: observations, coverage: Facts.coverage(appRuns: appRuns, now: now.milliseconds),
       agentRuns: agentRuns(now: now), corrections: corrections, targets: targets(now: now),
       settings: config.settings, terms: config.terms, zones: Facts.zones(observations: observations),
-      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds)
+      range: TimeRange(start: start.milliseconds, end: end.milliseconds), now: now.milliseconds,
+      windows: windows(now: now))
   }
 
   func input(from start: Moment, until end: Moment, now: Moment = "01-31 00:00") -> CalculationInput {
