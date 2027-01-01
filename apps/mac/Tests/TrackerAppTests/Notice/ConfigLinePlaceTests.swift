@@ -58,7 +58,7 @@ import TrackerConfig
       PopoverBody(
         overview: Overview(indicator: .recording, title: "Recording", problem: nil, ribbon: .resting()),
         sessions: sessions, importLine: importLine, configNotice: model, solve: { _ in }, showRecording: {},
-        settings: { left.value += 1 }, quit: { left.value += 1 }
+        openTimeline: { left.value += 1 }, settings: { left.value += 1 }, quit: { left.value += 1 }
       )
       .environment(\.stillAfterAMove, still)
       .whileSeen(opened: model.popoverOpened, closed: model.popoverClosed, everyHalfMinute: {}))

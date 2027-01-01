@@ -34,9 +34,27 @@ private struct LoaderWithConfigs: CalculationLoading {
     let after = Calculation.run(day.input(now: bench.now.value))
     let differences = Billing.differences(before: before.lines, after: after.lines)
     #expect(!differences.isEmpty && effect.lines.map(\.difference) == differences)
-    #expect(effect.unassignedBefore == UnassignedTime.total(before.unassigned))
-    #expect(effect.unassignedAfter == UnassignedTime.total(after.unassigned))
-    #expect(effect.unassignedAfter != effect.unassignedBefore)
+    let unassigned = UnassignedDay.differences(before: before.unassigned, after: after.unassigned)
+    #expect(!unassigned.isEmpty && effect.unassigned == unassigned)
+  }
+
+  @Test func theTimeWithoutAClientIsOnlyThatOfTheDaysOnWhichItChanges() async throws {
+    var day = InventedDay()
+    day.appRuns = [AppRun(startedAt: InventedDay.at("08:00"), lastAliveAt: InventedDay.at("60:00"), stoppedAt: nil)]
+    day.seen("ses-tools", in: "/play/tools", title: "Tidy up")
+    day.work(on: "ses-tools", from: "09:00", until: "10:00")
+    day.work(on: "ses-tools", from: "57:00", until: "58:00")
+    day.seen("ses-other", in: "/play/other", at: "32:30")
+    day.work(on: "ses-other", from: "33:00", until: "34:00")
+    let bench = AssignEffectBench(day)
+    bench.now.value = InventedDay.at("60:00")
+    let effect = try #require(await bench.untilReady(bench.assignment())).effect
+    let reach = try #require(Calculation.reach(ofSession: "ses-tools", in: bench.input))
+    let input = try bench.loader.calculationInput(range: reach, now: bench.now.value, config: nil)
+    let days = Calculation.run(input).unassigned
+    try #require(days.count == 3)
+    #expect(effect.unassigned.map(\.day) == [days[0].day, days[2].day])
+    #expect(effect.unassigned.before != UnassignedTime.total(days))
   }
 
   @Test func oneLoadCoversTheReachAtTheMomentOfTheInputOffTheMainThread() async throws {
@@ -120,7 +138,7 @@ private struct LoaderWithConfigs: CalculationLoading {
     day.work(on: "ses-copy", from: "09:00", until: "10:00")
     let bench = AssignEffectBench(day)
     let effect = try #require(await bench.untilReady(bench.assignment(of: "ses-copy", to: "client-a"))).effect
-    #expect(effect.lines.isEmpty && effect.unassignedBefore == effect.unassignedAfter)
+    #expect(effect.lines.isEmpty && effect.unassigned.isEmpty)
     #expect(bench.snapshots.calls.value.isEmpty)
   }
 
@@ -204,7 +222,7 @@ private struct LoaderWithConfigs: CalculationLoading {
     ]
     let bench = AssignEffectBench(day)
     let effect = try #require(await bench.untilReady(bench.assignment())).effect
-    #expect(effect.lines.isEmpty && effect.unassignedBefore == effect.unassignedAfter)
+    #expect(effect.lines.isEmpty && effect.unassigned.isEmpty)
   }
 
   @Test func cancelWhileLoadingDropsTheLoad() async {

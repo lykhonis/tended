@@ -100,7 +100,9 @@ import TrackerStore
     #expect(try store.configSource(version: 2) == hand)
     #expect(try store.configFileHash() == sha(hand))
 
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: "2026-05-10") == .accepted(version: 3))
+    #expect(
+      try await service.submit(sample(rate: 130), appliesFrom: "2026-05-10", versionInForce: 2) == .accepted(version: 3)
+    )
     let app = appText(sample(rate: 130))
     #expect(try file() == app)
     expectRates(

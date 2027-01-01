@@ -117,7 +117,7 @@ import TrackerCore
     try await service.look()
     #expect(bench.store.versions.last.map { Data($0.source.utf8) } == Data(text.utf8))
     #expect(bench.store.hash == sha(text))
-    _ = try await service.submit(sample(rate: 130), appliesFrom: nil)
+    _ = try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 3)
     #expect(try await service.undo(version: 4, versionInForce: 4) == .undone(.holds(.version)))
     #expect(bench.disk.content(.config) == .text(Data(text.utf8)))
   }
@@ -207,7 +207,7 @@ import TrackerCore
     #expect(await service.overview.state == .invalid)
     #expect(await service.overview.issues.count == 1)
     #expect(try bench.status("fileSHA256") == nil)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileInvalid)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .fileInvalid)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.configWrites().isEmpty)
   }

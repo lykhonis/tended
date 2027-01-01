@@ -15,7 +15,7 @@ import TrackerCore
     let service = bench.service()
     for version in 1..<versions {
       #expect(
-        try await service.submit(sample(rate: Decimal(101 + version)), appliesFrom: nil)
+        try await service.submit(sample(rate: Decimal(101 + version)), appliesFrom: nil, versionInForce: version)
           == .accepted(version: version + 1))
     }
     return (bench, service)
@@ -48,7 +48,7 @@ import TrackerCore
   @Test func anUndoAfterAnUndoAndASubmitGoesBackToTheVersionBefore() async throws {
     let (bench, service) = try await bench(versions: 3)
     #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
-    #expect(try await service.submit(sample(rate: 104), appliesFrom: nil) == .accepted(version: 4))
+    #expect(try await service.submit(sample(rate: 104), appliesFrom: nil, versionInForce: 2) == .accepted(version: 4))
     bench.disk.fail([.config])
     #expect(try await service.undo(version: 4, versionInForce: 4) == .undone(.notWritten))
     #expect(bench.disk.text() == text(4))
@@ -58,8 +58,8 @@ import TrackerCore
   @Test func twoSubmitsWithoutAWriteBringTheLatestText() async throws {
     let (bench, service) = try await bench(versions: 1)
     bench.disk.fail([.config])
-    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil) == .accepted(version: 2))
-    #expect(try await service.submit(sample(rate: 103), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 103), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
     #expect(bench.disk.text() == text(1))
     try await expect(bench, afterAStart: text(3), inForce: 3)
   }
@@ -68,7 +68,7 @@ import TrackerCore
     let (bench, service) = try await bench(versions: 3)
     bench.disk.fail([.config])
     #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.notWritten))
-    #expect(try await service.submit(sample(rate: 104), appliesFrom: nil) == .accepted(version: 4))
+    #expect(try await service.submit(sample(rate: 104), appliesFrom: nil, versionInForce: 2) == .accepted(version: 4))
     #expect(bench.disk.text() == text(3))
     try await expect(bench, afterAStart: text(4), inForce: 4)
   }
@@ -84,7 +84,7 @@ import TrackerCore
   @Test func anEditOverASubmitThatWasNotWrittenIsAConflict() async throws {
     let (bench, service) = try await bench(versions: 1)
     bench.disk.fail([.config])
-    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     bench.disk.save(Self.oneWithFolder)
     let next = try await expect(bench, afterAStart: Self.oneWithFolder, inForce: 2, state: .conflict)
     #expect(await next.overview.conflict?.changes.contains(rateChange("102", "101")) == true)
@@ -102,7 +102,9 @@ import TrackerCore
   @Test func anEditThatLacksANewClientIsAConflictWithAnIssue() async throws {
     let (bench, service) = try await bench(versions: 1)
     bench.disk.fail([.config])
-    #expect(try await service.submit(sample(rate: 101, second: true), appliesFrom: nil) == .accepted(version: 2))
+    #expect(
+      try await service.submit(sample(rate: 101, second: true), appliesFrom: nil, versionInForce: 1)
+        == .accepted(version: 2))
     bench.disk.save(Self.oneWithFolder)
     let next = try await expect(bench, afterAStart: Self.oneWithFolder, inForce: 2, state: .conflict)
     #expect(await next.overview.conflict?.issues.map(\.code) == [.removedID])
@@ -116,7 +118,7 @@ import TrackerCore
     #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     #expect(bench.disk.text() == text(2))
     bench.disk.save(text(1))
-    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 102), appliesFrom: nil, versionInForce: 1) == .accepted(version: 3))
     #expect(bench.disk.text() == text(1))
     #expect(bench.store.hash == sha(text(1)))
     try await expect(bench, afterAStart: text(2), inForce: 3)

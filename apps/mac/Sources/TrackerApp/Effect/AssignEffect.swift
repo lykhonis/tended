@@ -6,7 +6,7 @@ import protocol TrackerCore.CalculationLoading
 import struct TrackerCore.Correction
 import struct TrackerCore.LineDifference
 import protocol TrackerCore.SnapshotStoring
-import struct TrackerCore.UnassignedTime
+import struct TrackerCore.UnassignedDifference
 
 @MainActor @Observable
 final class AssignEffect {
@@ -29,10 +29,9 @@ final class AssignEffect {
 
   struct Effect: Equatable, Sendable {
     let lines: [Line]
-    let unassignedBefore: UnassignedTime
-    let unassignedAfter: UnassignedTime
+    let unassigned: [UnassignedDifference]
 
-    var changesNothing: Bool { lines.isEmpty && unassignedBefore == unassignedAfter }
+    var changesNothing: Bool { lines.isEmpty && unassigned.isEmpty }
   }
 
   struct Line: Equatable, Sendable {

@@ -11,4 +11,6 @@ enum FolderPath {
   static func names(in path: String) -> [String] {
     path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
   }
+
+  static func comparedNames(of path: String) -> [String] { names(in: path).map(key) }
 }

@@ -63,11 +63,27 @@ private struct EffectSummaryView: View {
       } else if !summary.rows.isEmpty {
         EffectRows(rows: summary.rows)
       }
-      VStack(alignment: .leading, spacing: EffectLook.lineGap) {
-        Text(PlaceWords.noClient)
-        EffectFigures(figures: summary.withoutClient)
+      if let withoutClient = summary.withoutClient {
+        VStack(alignment: .leading, spacing: EffectLook.lineGap) {
+          HStack {
+            Text(PlaceWords.noClient)
+            Spacer(minLength: 0)
+            Text(withoutClient.day)
+              .font(.callout)
+              .foregroundStyle(.secondary)
+              .fixedSize()
+          }
+          if withoutClient.changes {
+            EffectFigures(figures: withoutClient.figures)
+          } else {
+            Text("Time unchanged")
+              .font(.callout)
+              .foregroundStyle(.secondary)
+          }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
       }
-      .accessibilityElement(children: .combine)
     }
   }
 }

@@ -211,7 +211,10 @@ import Testing
     day.agentRun("ses-child", from: "10:00", until: "10:10")
     let found = places(day.result())
     #expect(found.map(\.place) == [.noFolder])
-    #expect(found.flatMap(\.sessions) == [PlaceSession(sessionID: "ses-unseen", time: time(0, 600))])
+    #expect(
+      found.flatMap(\.sessions) == [
+        PlaceSession(sessionID: "ses-unseen", time: time(0, 600), attention: [], agent: [range("10:00", "10:10")])
+      ])
   }
 
   private func waitAfterAnIgnoredFolder() -> DayBuilder {
@@ -352,8 +355,8 @@ import Testing
     day.agentRun("ses-long", from: "11:00", until: "11:20")
     #expect(
       places(day.result()).flatMap(\.sessions) == [
-        PlaceSession(sessionID: "ses-long", time: time(0, 1200)),
-        PlaceSession(sessionID: "ses-short", time: time(0, 600)),
+        PlaceSession(sessionID: "ses-long", time: time(0, 1200), attention: [], agent: [range("11:00", "11:20")]),
+        PlaceSession(sessionID: "ses-short", time: time(0, 600), attention: [], agent: [range("10:00", "10:10")]),
       ])
   }
 
@@ -366,7 +369,12 @@ import Testing
     day.agentRun("ses-child", from: "10:40", until: "10:50")
     let found = places(day.result())
     #expect(found.map(\.time) == [time(0, 2400)])
-    #expect(found.flatMap(\.sessions) == [PlaceSession(sessionID: "ses-a", time: time(0, 2400))])
+    #expect(
+      found.flatMap(\.sessions) == [
+        PlaceSession(
+          sessionID: "ses-a", time: time(0, 2400), attention: [],
+          agent: [range("10:00", "10:30"), range("10:40", "10:50")])
+      ])
   }
 
   @Test func aSessionInTwoFoldersInTwoTurnsIsInBothPlacesWithTheTimeOfEach() {
@@ -381,9 +389,36 @@ import Testing
     #expect(found.map(\.place) == [.folder("/work/g"), .folder("/work/f")])
     #expect(
       found.map(\.sessions) == [
-        [PlaceSession(sessionID: "ses-a", time: time(0, 900))],
-        [PlaceSession(sessionID: "ses-a", time: time(0, 600))],
+        [PlaceSession(sessionID: "ses-a", time: time(0, 900), attention: [], agent: [range("11:00", "11:15")])],
+        [PlaceSession(sessionID: "ses-a", time: time(0, 600), attention: [], agent: [range("10:00", "10:10")])],
       ])
+  }
+
+  @Test func aSessionOfTwoFoldersHasInEachOnlyTheRangesThereAlsoBesideAnotherSession() {
+    var day = DayBuilder()
+    day.seen("ses-a", folder: "/work/f", at: "08:00")
+    day.seen("ses-b", folder: "/work/g", at: "08:00")
+    day.prompt("ses-a", at: "10:00")
+    day.agentRun("ses-a", from: "10:00", until: "10:30")
+    day.agentRun("ses-b", from: "10:00", until: "10:30")
+    day.seen("ses-a", folder: "/work/g", at: "10:35")
+    day.prompt("ses-a", at: "10:40")
+    day.agentRun("ses-a", from: "10:40", until: "10:50")
+    let ofA = places(day.result()).flatMap(\.sessions).filter { $0.sessionID == "ses-a" }
+    #expect(ofA.map(\.agent) == [[range("10:40", "10:50")], [range("10:00", "10:30")]])
+    #expect(ofA.map(\.time) == [time(0, 600), time(0, 1800)])
+  }
+
+  @Test func theRunOfAnAutomationIsNotInTheRangesOfItsSession() {
+    var day = DayBuilder()
+    for id in ["ses-a", "ses-b"] { day.seen(id, folder: "/work/f", at: "08:00") }
+    day.prompt("ses-a", at: "10:00", automation: true)
+    day.agentRun("ses-a", from: "10:00", until: "10:30")
+    day.agentRun("ses-b", from: "10:00", until: "10:30")
+    day.prompt("ses-a", at: "10:40")
+    day.agentRun("ses-a", from: "10:40", until: "10:50")
+    let ofA = places(day.result()).flatMap(\.sessions).filter { $0.sessionID == "ses-a" }
+    #expect(ofA.map(\.agent) == [[range("10:40", "10:50")]] && ofA.map(\.time) == [time(0, 600)])
   }
 
   @Test func nowNamesTheFolderOfTheSessionInFrontWhenItHasNoClient() {

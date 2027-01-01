@@ -75,8 +75,11 @@ import TrackerCore
         EffectSample.line(on: "2026-01-09", project: "Website", before: nil, after: (1.5, 0.25)),
         EffectSample.line(on: "2026-01-10", before: (12, 0), after: nil, isInSavedReport: true),
       ],
-      unassignedBefore: UnassignedTime(attentionSeconds: 5400, agentSeconds: 60),
-      unassignedAfter: UnassignedTime(attentionSeconds: 0, agentSeconds: 60))
+      unassigned: [
+        UnassignedDifference(
+          day: "2026-01-10", before: UnassignedTime(attentionSeconds: 5400, agentSeconds: 60),
+          after: UnassignedTime(attentionSeconds: 0, agentSeconds: 60))
+      ])
     let summary = try summary(effect)
     #expect(summary.rows.map(\.name) == ["Client A, Website", "Client A"])
     #expect(summary.rows.map(\.day) == ["9 Jan 2026", "10 Jan 2026"])
@@ -85,7 +88,47 @@ import TrackerCore
       summary.rows.map { $0.hours.map(\.text) } == [
         ["You 0.00 → 1.50\u{A0}h", "Agents 0.00 → 0.25\u{A0}h"], ["You 12.00 → 0.00\u{A0}h", "Agents 0.00\u{A0}h"],
       ])
-    #expect(summary.withoutClient.map(\.text) == ["You 1h 30m → 0m", "Agents 1m"])
+    #expect(summary.withoutClient?.figures.map(\.text) == ["You 1h 30m → 0m", "Agents 1m"])
+    #expect(summary.withoutClient?.day == "10 Jan 2026")
+  }
+
+  private func difference(_ day: LocalDay, _ own: (Int, Int), _ agent: (Int, Int)) -> UnassignedDifference {
+    UnassignedDifference(
+      day: day, before: UnassignedTime(attentionSeconds: own.0, agentSeconds: agent.0),
+      after: UnassignedTime(attentionSeconds: own.1, agentSeconds: agent.1))
+  }
+
+  @Test func theTimeWithoutAClientShowsOnlyWhenItChanges() throws {
+    let effect = AssignEffect.Effect(lines: Self.one.lines, unassigned: [])
+    #expect(try summary(effect).withoutClient == nil)
+    #expect(try summary(Self.one).withoutClient != nil)
+  }
+
+  @Test(
+    arguments: [
+      [(90, 70)], [(60, 90), (90, 60)],
+    ] as [[(Int, Int)]])
+  func timeThatChangesByLessThanTheMinuteShownIsSaidToBeUnchanged(changes: [(Int, Int)]) throws {
+    let unassigned = changes.enumerated().map { difference("2026-01-1\($0.offset)", $0.element, (0, 0)) }
+    let withoutClient = try #require(try summary(AssignEffect.Effect(lines: [], unassigned: unassigned)).withoutClient)
+    #expect(withoutClient.figures.map(\.changes) == [false, false] && !withoutClient.changes)
+  }
+
+  @Test func timeThatChangesByTheMinuteShownIsSaidToChange() throws {
+    let effect = AssignEffect.Effect(lines: [], unassigned: [difference("2026-01-10", (90, 20), (0, 0))])
+    #expect(try #require(try summary(effect).withoutClient).changes)
+  }
+
+  @Test func theTimeWithoutAClientIsThatOfTheDaysOnWhichItChangesFromTheFirstToTheLast() throws {
+    let effect = AssignEffect.Effect(
+      lines: [],
+      unassigned: [
+        difference("2025-12-29", (600, 0), (0, 0)), difference("2025-12-30", (180, 0), (780, 60)),
+        difference("2026-01-02", (60, 0), (0, 0)),
+      ])
+    let withoutClient = try #require(try summary(effect).withoutClient)
+    #expect(withoutClient.day == "29 Dec 2025 – 2 Jan 2026")
+    #expect(withoutClient.figures.map(\.text) == ["You 14m → 0m", "Agents 13m → 1m"])
   }
 
   @Test func aLineOnWhichNoHoursChangeSaysSo() throws {
@@ -93,14 +136,14 @@ import TrackerCore
       lines: [
         EffectSample.line(on: "2026-01-09", before: (1.5, 0.25), after: (1.5, 0.25)),
         EffectSample.line(on: "2026-01-10", before: (1.5, 0.25), after: (1.5, 0.5)),
-      ], unassignedBefore: Self.one.unassignedBefore, unassignedAfter: Self.one.unassignedAfter)
+      ], unassigned: Self.one.unassigned)
     #expect(try summary(effect).rows.map(\.hoursChange) == [false, true])
   }
 
   @Test func hoursAndDaysAreWordedAsInAReport() throws {
     let effect = AssignEffect.Effect(
       lines: [EffectSample.line(on: "2026-02-30", before: nil, after: (0.125, 0))],
-      unassignedBefore: Self.one.unassignedBefore, unassignedAfter: Self.one.unassignedAfter)
+      unassigned: Self.one.unassigned)
     let row = try #require(try summary(effect).rows.first)
     #expect(row.hours.first?.text == "You 0.00 → 0.13\u{A0}h" && row.day == "2026-02-30")
   }
@@ -115,11 +158,8 @@ import TrackerCore
   }
 
   @Test func nothingChangesOnlyWhenNoLineDiffersAndTheTimeWithoutAClientIsTheSame() throws {
-    let shorter = AssignEffect.Effect(
-      lines: [], unassignedBefore: EffectSample.unchanged.unassignedBefore,
-      unassignedAfter: UnassignedTime(attentionSeconds: 0, agentSeconds: 0))
-    let withLine = AssignEffect.Effect(
-      lines: Self.one.lines, unassignedBefore: Self.one.unassignedBefore, unassignedAfter: Self.one.unassignedBefore)
+    let shorter = AssignEffect.Effect(lines: [], unassigned: Self.one.unassigned)
+    let withLine = AssignEffect.Effect(lines: Self.one.lines, unassigned: [])
     #expect(try summary(EffectSample.unchanged).changesNothing)
     #expect(try !summary(shorter).changesNothing && !summary(withLine).changesNothing)
   }

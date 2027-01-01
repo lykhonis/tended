@@ -25,7 +25,7 @@ import TrackerCore
     let power = Power()
     let service = try await started(bench, power)
     power.cut(after: step)
-    _ = try? await service.submit(sample(rate: 110), appliesFrom: "2026-04-01")
+    _ = try? await service.submit(sample(rate: 110), appliesFrom: "2026-04-01", versionInForce: 1)
     #expect(!power.isOn)
   }
 
@@ -45,7 +45,7 @@ import TrackerCore
     let bench = try bench()
     let power = Power()
     let service = try await started(bench, power)
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     power.cut(after: "store undo")
     _ = try? await service.undo(version: 2, versionInForce: 2)
     #expect(bench.disk.text() == Self.second)
@@ -88,7 +88,7 @@ import TrackerCore
     let bench = try bench()
     let power = Power()
     let service = try await started(bench, power)
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     power.cut()
     bench.disk.save(Self.first)
     _ = try await started(bench)
@@ -102,7 +102,7 @@ import TrackerCore
     let service = try await started(bench)
     bench.disk.fail([.config])
     bench.forgetWrites()
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     #expect(await service.overview.fileWriteFailed)
     await bench.settle(service)
     #expect(bench.disk.reads == 1, "a failed write causes no look")
@@ -117,7 +117,7 @@ import TrackerCore
     let bench = try bench()
     let service = try await started(bench)
     bench.disk.fail([.config])
-    _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
+    _ = try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1)
     #expect(try await service.restoreShownFile() == .writeFailed)
     #expect(await service.overview.fileWriteFailed)
     bench.disk.fail([])
@@ -130,9 +130,9 @@ import TrackerCore
     let bench = try bench()
     let service = try await started(bench)
     bench.disk.fail([.config])
-    _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
+    _ = try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1)
     bench.disk.fail([])
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
     #expect(bench.disk.configWrites() == [appText(sample(rate: 130))])
     #expect(await service.overview.fileWriteFailed == false)
   }
@@ -143,13 +143,13 @@ import TrackerCore
   func aFileThatChangesBeforeTheRenameIsLeftAlone(action: Action) async throws {
     let bench = try bench()
     let service = try await started(bench)
-    if action == .undo { _ = try await service.submit(sample(rate: 110), appliesFrom: nil) }
+    if action == .undo { _ = try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) }
     await bench.settle(service)
     bench.forgetWrites()
     bench.disk.beforeReplacing { bench.disk.save(Self.edit) }
     switch action {
     case .submit:
-      #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+      #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
       #expect(bench.store.writes == [.version(2)])
     case .undo:
       #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
@@ -191,7 +191,7 @@ import TrackerCore
     let bench = try bench()
     let service = try await started(bench)
     bench.store.fail([.keepHash])
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     #expect(bench.disk.text() == Self.second)
     #expect(await service.overview.fileWriteFailed == false)
     #expect(await service.overview.state == .current)
@@ -221,7 +221,7 @@ import TrackerCore
       }
     }
     failOnce { #expect(!$0.fileWriteFailed) }
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     await bench.settle(service)
     #expect(bench.failures.all.count == 1)
     #expect(bench.disk.text() == Self.second)
@@ -259,7 +259,7 @@ import TrackerCore
     #expect(try bench.statusText("fileInForce") == "true")
     bench.store.fail([.readAfterRow])
     switch action {
-    case .submit: _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
+    case .submit: _ = try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 2)
     case .undo: #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     }
     await bench.settle(service)
@@ -294,7 +294,7 @@ import TrackerCore
     bench.forgetWrites()
     let waits = bench.clock.waits.count
     bench.store.fail([.readAfterRow])
-    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
+    #expect(try await service.submit(sample(rate: 110), appliesFrom: nil, versionInForce: 1) == .accepted(version: 2))
     await bench.settle(service)
     #expect(bench.clock.waits.count == waits + 1)
     #expect(bench.disk.reads == 2, "one of `submit` and one of the look")

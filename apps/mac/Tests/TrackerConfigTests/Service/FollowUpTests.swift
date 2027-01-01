@@ -33,7 +33,7 @@ import TrackerCore
 
   @Test func aWriteOfTheServiceIsFollowedByOneLookThatWritesNothing() async throws {
     let (bench, service) = try await started()
-    _ = try await service.submit(sample(rate: 130), appliesFrom: nil)
+    _ = try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 1)
     let (rows, files) = (bench.store.writes, bench.disk.writes)
     await bench.settle(service)
     #expect(bench.disk.reads == 2, "one of `submit` and one of the look")

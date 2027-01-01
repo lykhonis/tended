@@ -23,7 +23,7 @@ final class FakeConfigService: ConfigServing {
   enum Call: Equatable {
     case start, look
     case restoreFile(replacing: ConfigFileID?)
-    case submit(ConfigDocument, appliesFrom: LocalDay?)
+    case submit(ConfigDocument, appliesFrom: LocalDay?, versionInForce: Int?)
     case undo(version: Int, versionInForce: Int)
     case applyFrom(version: Int, day: LocalDay)
     case resolveConflict(keep: ConflictSide, file: ConfigFileID)
@@ -80,8 +80,11 @@ final class FakeConfigService: ConfigServing {
     try await answer(.restoreFile(replacing: file), \.restoreFile)()
   }
 
-  func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
-    try await answer(.submit(document, appliesFrom: appliesFrom), \.submit)()
+  func submit(
+    _ document: ConfigDocument, appliesFrom: LocalDay?, versionInForce: Int?
+  ) async throws -> SubmitResult {
+    try await answer(
+      .submit(document, appliesFrom: appliesFrom, versionInForce: versionInForce), \.submit)()
   }
 
   func undo(version: Int, versionInForce: Int) async throws -> UndoResult {

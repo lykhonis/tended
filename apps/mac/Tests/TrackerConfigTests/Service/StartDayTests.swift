@@ -95,7 +95,7 @@ import TrackerCore
     let (bench, service) = try await bench(notes: [])
     let before = await service.overview
     #expect(try await service.applyFrom(version: 2, day: day) == .noSuchDay)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: day) == .noSuchDay)
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: day, versionInForce: 2) == .noSuchDay)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
     #expect(await service.overview == before)
@@ -104,7 +104,9 @@ import TrackerCore
   @Test func aLeapDayIsADay() async throws {
     let (_, service) = try await bench(notes: [])
     #expect(try await service.applyFrom(version: 2, day: "2028-02-29") == .applied)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: "2028-02-29") == .accepted(version: 3))
+    #expect(
+      try await service.submit(sample(rate: 130), appliesFrom: "2028-02-29", versionInForce: 2) == .accepted(version: 3)
+    )
   }
 
   @Test func aVersionThatChangedNothingHasNoDayToMove() async throws {

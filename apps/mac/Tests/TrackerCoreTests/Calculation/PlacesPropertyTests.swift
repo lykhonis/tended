@@ -82,6 +82,19 @@ import Testing
   }
 
   @Test(arguments: seeds)
+  func theRangesOfASessionAreItsTimeAndLieInThoseOfItsPlace(seed: UInt64) {
+    for place in made(seed: seed).result.places.flatMap(\.places) {
+      for session in place.sessions {
+        let drawn = (own: milliseconds(session.attention.united()), agent: milliseconds(session.agent.united()))
+        #expect(Int(drawn.own / 1000) == session.time.attentionSeconds, "seed \(seed)")
+        #expect(Int(drawn.agent / 1000) == session.time.agentSeconds, "seed \(seed)")
+        #expect(session.attention.removing(place.attention).isEmpty, "seed \(seed)")
+        #expect(session.agent.removing(place.agent).isEmpty, "seed \(seed)")
+      }
+    }
+  }
+
+  @Test(arguments: seeds)
   func everyFolderThatIsAPlaceDecidedATurnWithoutAClientAndNoRuleHadAnswered(seed: UInt64) {
     let made = made(seed: seed)
     let day = made.day

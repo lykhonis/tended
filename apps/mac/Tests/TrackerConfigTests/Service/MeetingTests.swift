@@ -26,7 +26,8 @@ import TrackerCore
     let bench = try bench(file: nil)
     let service = bench.service()
     bench.clock.during(TestClock.second) {
-      #expect((try? await service.submit(sample(rate: 130), appliesFrom: nil)) == .accepted(version: 3))
+      #expect(
+        (try? await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2)) == .accepted(version: 3))
     }
     try await service.look()
     #expect(bench.disk.configWrites() == [Self.third])
@@ -51,7 +52,8 @@ import TrackerCore
     let service = bench.service()
     bench.clock.during(TestClock.second) {
       bench.disk.fail([.config])
-      #expect((try? await service.submit(sample(rate: 130), appliesFrom: nil)) == .accepted(version: 3))
+      #expect(
+        (try? await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2)) == .accepted(version: 3))
       bench.disk.fail([])
     }
     try await service.look()
@@ -64,7 +66,7 @@ import TrackerCore
     let service = bench.service()
     bench.clock.keepLooksAway()
     bench.clock.during(TestClock.second) {
-      #expect((try? await service.submit(sample(rate: 130), appliesFrom: nil)) == .fileChanged)
+      #expect((try? await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2)) == .fileChanged)
       #expect((try? await service.undo(version: 2, versionInForce: 2)) == .fileChanged)
       #expect(bench.store.writes.isEmpty)
     }
@@ -134,21 +136,23 @@ import TrackerCore
   }
 
   @Test(arguments: 0..<20)
-  func submitsAtTheSameTimeAreStoredOneAfterTheOther(round: Int) async throws {
+  func ofSubmitsMadeFromTheSameVersionAtTheSameTimeOneIsStored(round: Int) async throws {
     let bench = try bench(file: Self.second)
     let service = bench.service()
     try await service.start()
     let results = try await withThrowingTaskGroup(of: SubmitResult.self) { group in
       for number in 1...8 {
-        group.addTask { try await service.submit(sample(rate: Decimal(200 + number)), appliesFrom: nil) }
+        group.addTask {
+          try await service.submit(sample(rate: Decimal(200 + number)), appliesFrom: nil, versionInForce: 2)
+        }
       }
       return try await group.reduce(into: []) { $0.append($1) }
     }
     await bench.settle(service)
-    #expect(Set(results.map { "\($0)" }) == Set((3...10).map { "\(SubmitResult.accepted(version: $0))" }))
+    #expect(results.count { $0 == .accepted(version: 3) } == 1 && results.count { $0 == .notLatest } == 7)
     let last = try #require(bench.store.versions.last)
     #expect(bench.disk.configWrites() == bench.store.versions.dropFirst(2).map(\.source))
-    expectAgreement(bench, text: last.source, versions: 10)
+    expectAgreement(bench, text: last.source, versions: 3)
   }
 
   /// The undo is asked for while the file of the `submit` is being written.
@@ -161,7 +165,7 @@ import TrackerCore
       Thread.sleep(forTimeInterval: 0.05)
       #expect(!bench.store.writes.contains(.action(version: 3, .undo, day: nil)))
     }
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
+    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
     #expect(try await undo.withLock { $0 }?.value == .undone(.holds(.version)))
     #expect(bench.disk.configWrites() == [Self.third, Self.second])
     expectAgreement(bench, text: Self.second, versions: 3)

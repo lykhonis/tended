@@ -19,7 +19,8 @@ import TrackerCore
       ribbon: .resting())
     return PopoverBody(
       overview: overview, sessions: sessions, importLine: nil, configNotice: notice,
-      solve: { [solved] _ in solved.value += 1 }, showRecording: {}, settings: { [left] in left.value += 1 },
+      solve: { [solved] _ in solved.value += 1 }, showRecording: {}, openTimeline: { [left] in left.value += 1 },
+      settings: { [left] in left.value += 1 },
       quit: { [left] in left.value += 1 })
   }
 
@@ -277,7 +278,7 @@ import TrackerCore
     for _ in 0..<tabs { await window.tab() }
     let focused = try #require(window.firstResponder)
     let order = await window.orderOfTab()
-    #expect(window.firstResponder === focused && Set(order).count == 4)
+    #expect(window.firstResponder === focused && Set(order).count == 5)
     NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
     #expect(window.firstResponder === focused)
     #expect(await window.orderOfTab() == order && window.firstResponder === focused)
@@ -434,7 +435,10 @@ import TrackerCore
     let (model, window) = try await openWithKeyboard(.noticed(2), hasSessions: true)
     defer { window.close() }
     await until { (window.focusedFrame?.height ?? 0) > 100 }
-    if place != .sessions { _ = try await window.place { $0.maxY < 60 } }
+    if place != .sessions {
+      _ = try await window.place { $0.maxY < 60 }
+      await window.tab()
+    }
     if place == .quit { await window.tab() }
     let focused = try #require(window.firstResponder)
     let before = window.contentView?.fittingSize

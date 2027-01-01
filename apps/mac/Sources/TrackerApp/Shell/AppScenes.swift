@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything the app shows: its menu bar item with the popover, and the settings window.
+/// Everything the app shows: its menu bar item with the popover, the window, and the settings window.
 public struct AppScenes: Scene {
   private let model: AppModel
   private let quit: () -> Void
@@ -21,6 +21,11 @@ public struct AppScenes: Scene {
         .accessibilityLabel("\(model.name), \(label.words)")
     }
     .menuBarExtraStyle(.window)
+
+    Window(MainWindow.title, id: MainWindow.id) { MainWindow(model: model) }
+      .defaultSize(width: WindowLook.width, height: WindowLook.height)
+      .defaultLaunchBehavior(.suppressed)
+      .restorationBehavior(.disabled)
 
     Settings { SettingsView(model: model) }
       .commands {

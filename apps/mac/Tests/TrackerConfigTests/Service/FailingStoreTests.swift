@@ -28,9 +28,9 @@ import TrackerCore
   @Test(arguments: [Set([MemoryStore.Call.appendVersion]), [.read]])
   func submitThrowsAndChangesNothing(failing: Set<MemoryStore.Call>) async throws {
     try await expectNothing(
-      { _ = try await $0.submit(sample(rate: 130), appliesFrom: "2026-04-01") },
+      { _ = try await $0.submit(sample(rate: 130), appliesFrom: "2026-04-01", versionInForce: 2) },
       thenWorks: {
-        try await $0.submit(sample(rate: 130), appliesFrom: "2026-04-01") == .accepted(version: 3)
+        try await $0.submit(sample(rate: 130), appliesFrom: "2026-04-01", versionInForce: 2) == .accepted(version: 3)
       }, failing: failing)
   }
 
@@ -49,9 +49,9 @@ import TrackerCore
   /// Without the hash of the file, a later stop could make an edit of what is only an unwritten change.
   @Test func nothingIsStoredWhenTheHashOfTheFileCannotBeKeptFirst() async throws {
     try await expectNothing(
-      { _ = try await $0.submit(sample(rate: 130), appliesFrom: nil) },
+      { _ = try await $0.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) },
       thenWorks: {
-        try await $0.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3)
+        try await $0.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3)
       },
       failing: [.keepHash], kept: Self.first)
     try await expectNothing(
