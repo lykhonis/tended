@@ -10,10 +10,7 @@ extension Calculation {
     let known = input.observations.filter { observation in
       observation.at <= moment && !(observation.data.isLossOfFocus && ownOpening.contains(observation.at))
     }
-    let runs = upToAgentRuns(
-      of: CalculationInput(
-        observations: known, imports: input.imports, appRuns: input.appRuns, corrections: input.corrections,
-        config: input.config, range: input.range, now: moment + 1))
+    let runs = upToAgentRuns(of: input.replacing(observations: known, now: moment + 1))
     let topLevelIDs = runs.sessions.topLevelIDs
     let evidence = Timeline.front(
       past: runs.observations.inOrder(), topLevelIDs: topLevelIDs,

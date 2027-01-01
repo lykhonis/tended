@@ -40,7 +40,7 @@ extension Correction {
   }
 
   /// nil without a time range, and with half of one.
-  private var range: TimeRange? {
+  public var range: TimeRange? {
     guard let startAt, let endAt else { return nil }
     return TimeRange(start: startAt, end: endAt)
   }

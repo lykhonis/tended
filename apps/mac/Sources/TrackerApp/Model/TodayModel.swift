@@ -183,9 +183,6 @@ private struct Load {
     from calculation: any CalculationLoading, now: Int64, time: LocalTime
   ) throws -> CalculationInput {
     let range = ActivityDay(containing: now, timeZone: time.timeZone).range
-    let input = try calculation.calculationInput(range: range, now: now, config: nil)
-    // A day on which the time zone changed starts and ends elsewhere, and only what was recorded tells where.
-    let recorded = DayFigures.dayOfNow(in: input).bounds
-    return recorded == range ? input : try calculation.calculationInput(range: recorded, now: now, config: nil)
+    return try calculation.calculationInput(expecting: range, now: now) { DayFigures.dayOfNow(in: $0).bounds }
   }
 }

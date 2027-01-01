@@ -38,6 +38,10 @@ public struct SessionInfo: Sendable, Equatable, Codable {
 }
 
 extension [SessionInfo] {
+  public var byID: [String: SessionInfo] {
+    Dictionary(map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+  }
+
   var topLevelIDs: [String: String] {
     Dictionary(map { ($0.id, $0.topLevelID) }, uniquingKeysWith: { $1 })
   }

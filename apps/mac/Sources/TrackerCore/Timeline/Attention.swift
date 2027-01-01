@@ -349,11 +349,3 @@ extension TargetSource {
     if case .correction(let id, _) = self { id } else { nil }
   }
 }
-
-extension [String] {
-  fileprivate var withoutRepeats: [String] {
-    reduce(into: []) { kept, id in
-      if !kept.contains(id) { kept.append(id) }
-    }
-  }
-}

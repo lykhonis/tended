@@ -5,13 +5,6 @@ import TrackerCore
 
 @testable import TrackerApp
 
-private struct NoLoginItem: LoginItemService {
-  func status() -> LoginItemStatus { .off }
-  func register() throws {}
-  func unregister() throws {}
-  func openSettings() {}
-}
-
 @MainActor @Suite(.timeLimit(.minutes(1))) struct SettingsFrameTests {
   private func host(_ app: AppModel) -> KeyWindow {
     KeyWindow(
