@@ -18,6 +18,7 @@ import TrackerConfig
       $0.restoreFile = {
         while isHeld.value { try await Task.sleep(for: .milliseconds(5)) }
         if let error { throw error }
+        return .restored(.version)
       }
     }
     return isHeld
@@ -33,8 +34,9 @@ import TrackerConfig
 
   @Test(arguments: [
     (ConfigOverview.sample(lookProblem: .storeFailed), NoticeWords.Action.tryLook, FakeConfigService.Call.look),
-    (.invalid(), .restore, .restoreFile), (.invalid(versionInForce: nil), .replaceWithStarter, .restoreFile),
-    (.sample(fileWriteFailed: true), .writeAgain, .restoreFile),
+    (.invalid(), .restore(.broken), .restoreFile(replacing: .broken)),
+    (.invalid(versionInForce: nil), .replaceWithStarter(.broken), .restoreFile(replacing: .broken)),
+    (.sample(fileWriteFailed: true), .writeAgain, .restoreFile(replacing: nil)),
   ])
   func eachActionCallsItsFunctionOnce(
     overview: ConfigOverview, action: NoticeWords.Action, call: FakeConfigService.Call
@@ -54,17 +56,17 @@ import TrackerConfig
   @Test func whileOneActionRunsNoOtherBegins() async {
     let isHeld = holdRestore()
     let model = bench.model(showing: .invalid())
-    let first = Task { await model.act(.restore) }
-    await until { config.calls == [.restoreFile] }
+    let first = Task { await model.act(.restore(.broken)) }
+    await until { config.calls == [.restoreFile(replacing: .broken)] }
     #expect(model.isActing)
-    await model.act(.restore)
-    #expect(config.calls == [.restoreFile] && model.isActing)
+    await model.act(.restore(.broken))
+    #expect(config.calls == [.restoreFile(replacing: .broken)] && model.isActing)
     isHeld.value = false
     await first.value
     #expect(!model.isActing)
   }
 
-  @Test(arguments: NoticeWords.Action.allCases)
+  @Test(arguments: NoticeWords.Action.samples)
   func anActionThatNoLongerShowsCallsNothing(action: NoticeWords.Action) async {
     let model = bench.model()
     await model.act(action)
@@ -80,15 +82,17 @@ import TrackerConfig
 
   @Test func aRestorePressedAfterAConflictCameWritesNothing() async {
     let model = bench.model(showing: .invalid())
-    #expect(model.words?.action == .restore)
+    #expect(model.words?.action == .restore(.broken))
     model.took(.conflict())
-    await model.act(.restore)
+    await model.act(.restore(.broken))
     #expect(config.calls.isEmpty)
   }
 
   @Test(arguments: [
-    (ConfigOverview.sample(lookProblem: .storeFailed), NoticeWords.Action.tryLook), (.invalid(), .restore),
-    (.invalid(versionInForce: nil), .replaceWithStarter), (.sample(fileWriteFailed: true), .writeAgain),
+    (ConfigOverview.sample(lookProblem: .storeFailed), NoticeWords.Action.tryLook),
+    (.invalid(), .restore(.broken)),
+    (.invalid(versionInForce: nil), .replaceWithStarter(.broken)),
+    (.sample(fileWriteFailed: true), .writeAgain),
   ])
   func aCallThatThrowsIsSaidUntilTheNextActionOrTheClosing(
     overview: ConfigOverview, action: NoticeWords.Action
@@ -111,7 +115,7 @@ import TrackerConfig
     #expect(model.banner == Self.thrown)
     config.set {
       $0.look = {}
-      $0.restoreFile = {}
+      $0.restoreFile = { .restored(.version) }
     }
     config.overview = .sample()
     await model.act(action)
@@ -121,8 +125,8 @@ import TrackerConfig
   @Test func aFailureAfterTheClosingShowsForOneOpening() async {
     let isHeld = holdRestore(failing: SampleError("the store is locked"))
     let model = bench.model(isPopoverOpen: true, showing: .invalid())
-    let acting = Task { await model.act(.restore) }
-    await until { config.calls == [.restoreFile] }
+    let acting = Task { await model.act(.restore(.broken)) }
+    await until { config.calls == [.restoreFile(replacing: .broken)] }
     model.popoverClosed()
     isHeld.value = false
     await acting.value
@@ -135,23 +139,52 @@ import TrackerConfig
   }
 
   @Test(arguments: [
-    (ConfigOverview.invalid(), NoticeWords.Action.restore), (.invalid(versionInForce: nil), .replaceWithStarter),
+    (ConfigOverview.invalid(), NoticeWords.Action.restore(.broken)),
+    (.invalid(versionInForce: nil), .replaceWithStarter(.broken)),
     (.sample(fileWriteFailed: true), .writeAgain),
   ])
   func aWriteThatFailedWithoutAnErrorIsSaid(overview: ConfigOverview, action: NoticeWords.Action) async {
     let model = bench.model(isPopoverOpen: true, showing: overview)
     config.overview = .sample(fileWriteFailed: true)
+    config.set { $0.restoreFile = { .writeFailed } }
     await model.act(action)
     #expect(model.banner == writeFailed && model.line == .writeFailed && model.showsDot)
     config.overview = .sample()
+    config.set { $0.restoreFile = { .restored(.version) } }
     await model.act(.writeAgain)
     #expect(model.banner == nil && model.line == nil && !model.showsDot)
+  }
+
+  @Test func aRestoreThatWroteNothingShowsNoFailureOfAnEarlierWrite() async {
+    let newer = ConfigOverview.sample(state: .invalid, issues: [.sample(line: 14)], fileWriteFailed: true)
+    config.overview = newer
+    config.set { $0.restoreFile = { .fileChanged } }
+    let model = bench.model(isPopoverOpen: true, showing: .invalid())
+    await model.act(.restore(.broken))
+    #expect(config.calls == [.restoreFile(replacing: .broken)])
+    #expect(
+      model.banner?.explanation.text == "The file changed before it was restored. Nothing was restored.")
+    #expect(model.words?.issue == "Line 14: The rate is not an amount.")
+  }
+
+  @Test func aRestoreIsOfferedOnlyForTheFileThatShowedAtTheOpening() async {
+    let model = bench.model(isPopoverOpen: true, showing: .invalid(file: .older))
+    #expect(model.words?.action == .restore(.older))
+    model.took(.invalid())
+    await model.act(.restore(.older))
+    await model.act(.restore(.broken))
+    #expect(config.calls.isEmpty && model.words?.action == nil && model.words?.issue != nil)
+    model.popoverClosed()
+    model.popoverOpened()
+    await model.act(.restore(.broken))
+    #expect(config.calls == [.restoreFile(replacing: .broken)])
   }
 
   @Test func aBannerGoesWithItsLine() async {
     let failed = ConfigOverview.sample(fileWriteFailed: true)
     let model = bench.model(isPopoverOpen: true, showing: failed)
     config.overview = failed
+    config.set { $0.restoreFile = { .writeFailed } }
     await model.act(.writeAgain)
     model.took(failed)
     #expect(model.banner == writeFailed)
@@ -174,8 +207,8 @@ import TrackerConfig
   @Test func aFailureOfALineThatIsGoneIsOnlyReported() async {
     let isHeld = holdRestore(failing: SampleError("the store is locked"))
     let model = bench.model(isPopoverOpen: true, showing: .invalid())
-    let acting = Task { await model.act(.restore) }
-    await until { config.calls == [.restoreFile] }
+    let acting = Task { await model.act(.restore(.broken)) }
+    await until { config.calls == [.restoreFile(replacing: .broken)] }
     model.took(.noticed())
     isHeld.value = false
     await acting.value

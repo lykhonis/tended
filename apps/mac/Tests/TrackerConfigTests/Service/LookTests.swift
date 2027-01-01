@@ -105,7 +105,7 @@ import TrackerCore
     #expect(await service.overview.state == .current)
     #expect(
       await service.overview.notice
-        == ConfigNotice(version: 3, changes: [rateChange("110", "120")], appliesFrom: today))
+        == ConfigNotice(version: 3, changes: [rateChange("110", "120")], appliesFrom: today, undoLeavesStarter: false))
   }
 
   @Test(arguments: ["\u{FEFF}", ""], ["\n", "\r\n", "\r"])
@@ -118,7 +118,7 @@ import TrackerCore
     #expect(bench.store.versions.last.map { Data($0.source.utf8) } == Data(text.utf8))
     #expect(bench.store.hash == sha(text))
     _ = try await service.submit(sample(rate: 130), appliesFrom: nil)
-    #expect(try await service.undo(version: 4) == .undone)
+    #expect(try await service.undo(version: 4, versionInForce: 4) == .undone(.holds(.version)))
     #expect(bench.disk.content(.config) == .text(Data(text.utf8)))
   }
 
@@ -181,7 +181,7 @@ import TrackerCore
     #expect(await service.overview.state == .conflict)
     #expect(
       await service.overview.conflict
-        == ConfigConflict(fileSHA256: sha(Self.edit), changes: [rateChange("110", "120")], issues: []))
+        == ConfigConflict(file: .text(sha256: sha(Self.edit)), changes: [rateChange("110", "120")], issues: []))
   }
 
   @Test func aConflictWithAnInvalidFileIsReadTwice() async throws {
@@ -190,7 +190,7 @@ import TrackerCore
     bench.clock.during(TestClock.second) { bench.disk.save(Self.edit) }
     try await service.look()
     #expect(bench.clock.waits == [TestClock.second])
-    #expect(await service.overview.conflict?.fileSHA256 == sha(Self.edit))
+    #expect(await service.overview.conflict?.file == .text(sha256: sha(Self.edit)))
     bench.disk.save(brokenText)
     try await service.look()
     #expect(await service.overview.conflict?.issues.map(\.code) == [.syntax])

@@ -7,10 +7,10 @@ public protocol ConfigServing: Sendable {
   var overview: ConfigOverview { get async }
   var updates: AsyncStream<ConfigOverview> { get async }
   func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult
-  func undo(version: Int) async throws -> UndoResult
+  func undo(version: Int, versionInForce: Int) async throws -> UndoResult
   func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult
-  func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult
-  func restoreFile() async throws
+  func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult
+  func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult
 }
 
 extension ConfigService: ConfigServing {}

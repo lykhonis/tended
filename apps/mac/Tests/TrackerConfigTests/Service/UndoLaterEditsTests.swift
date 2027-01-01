@@ -48,27 +48,27 @@ import TrackerStore
 
   @Test func theChangeGoesWithTheCommentAboveItInOneCall() async throws {
     let (bench, service) = try await acceptedWhileRunning()
-    #expect(try await service.undo(version: 5) == .undone)
+    #expect(try await service.undo(version: 5, versionInForce: 6) == .undone(.holds(.version)))
     #expect(bench.store.undoCalls == [[5, 6]])
     #expect(await service.overview.versionInForce == 4)
     #expect(bench.disk.text() == handText(rate: "103"))
     #expect(bench.store.hash == sha(handText(rate: "103")))
     #expect(
       await service.overview.notice
-        == ConfigNotice(version: 4, changes: [rateChange("102", "103")], appliesFrom: today))
+        == ConfigNotice(version: 4, changes: [rateChange("102", "103")], appliesFrom: today, undoLeavesStarter: false))
   }
 
   @Test func noNoticeIsLeftWhenTheChangeBeforeItIsFromAnEarlierRun() async throws {
     let bench = try bench()
     let service = bench.service()
-    #expect(try await service.undo(version: 5) == .undone)
+    #expect(try await service.undo(version: 5, versionInForce: 6) == .undone(.holds(.version)))
     #expect(await service.overview.versionInForce == 4)
     #expect(await service.overview.notice == nil)
   }
 
   @Test func theCommentGoesAlone() async throws {
     let (bench, service) = try await acceptedWhileRunning()
-    #expect(try await service.undo(version: 6) == .undone)
+    #expect(try await service.undo(version: 6, versionInForce: 6) == .undone(.holds(.version)))
     #expect(bench.store.undoCalls == [[6]])
     #expect(await service.overview.versionInForce == 5)
     #expect(await service.overview.notice?.version == 5)
@@ -78,14 +78,16 @@ import TrackerStore
   @Test func noOtherVersionIsTaken() async throws {
     let bench = try bench(comments: [Self.comment, Self.otherComment])
     let service = bench.service()
-    for version in [-1, 0, 4, 6, 8] { #expect(try await service.undo(version: version) == .notLatest) }
+    for version in [-1, 0, 4, 6, 8] {
+      #expect(try await service.undo(version: version, versionInForce: 7) == .notLatest)
+    }
     #expect(bench.store.undoCalls.isEmpty)
     expectNothingStored(bench, inForce: 7)
   }
 
   @Test func everyCommentAboveTheChangeGoesInOneCall() async throws {
     let bench = try bench(comments: [Self.comment, Self.otherComment])
-    #expect(try await bench.service().undo(version: 5) == .undone)
+    #expect(try await bench.service().undo(version: 5, versionInForce: 7) == .undone(.holds(.version)))
     #expect(bench.store.undoCalls == [[5, 6, 7]])
     #expect(bench.store.history.inForce?.version == 4)
     #expect(bench.disk.text() == handText(rate: "103"))
@@ -95,7 +97,7 @@ import TrackerStore
     let bench = try bench(comments: [Self.comment, Self.otherComment, Self.comment])
     _ = try bench.store.connection(Power()).appendConfigUndo(versions: [6], at: 0, unlessBlocked: { _ in [] })
     bench.forgetWrites()
-    #expect(try await bench.service().undo(version: 5) == .undone)
+    #expect(try await bench.service().undo(version: 5, versionInForce: 8) == .undone(.holds(.version)))
     #expect(bench.store.undoCalls == [[5, 7, 8]])
     #expect(bench.store.history.inForce?.version == 4)
   }
@@ -104,15 +106,15 @@ import TrackerStore
     let bench = try benchWithNewClient()
     bench.store.name(ConfigReferences(clientIDs: ["client-a", "client-b"], projectIDs: [:]))
     let service = bench.service()
-    #expect(try await service.undo(version: 5) == .referenced(["client-b"]))
+    #expect(try await service.undo(version: 5, versionInForce: 6) == .referenced(["client-b"]))
     expectNothingStored(bench)
-    #expect(try await service.undo(version: 6) == .undone)
+    #expect(try await service.undo(version: 6, versionInForce: 6) == .undone(.holds(.version)))
   }
 
   @Test func aRefusedUndoStillKeepsTheHashOfTheFile() async throws {
     let bench = try benchWithNewClient(kept: handText(rate: "103"))
     bench.store.name(ConfigReferences(clientIDs: ["client-b"], projectIDs: [:]))
-    #expect(try await bench.service().undo(version: 5) == .referenced(["client-b"]))
+    #expect(try await bench.service().undo(version: 5, versionInForce: 6) == .referenced(["client-b"]))
     #expect(bench.store.writes == [.hash(sha(bench.disk.text() ?? ""))])
   }
 
@@ -121,7 +123,7 @@ import TrackerStore
     bench.store.beforeReadingReferencesOnce {
       bench.store.name(ConfigReferences(clientIDs: ["client-b"], projectIDs: [:]))
     }
-    #expect(try await bench.service().undo(version: 5) == .referenced(["client-b"]))
+    #expect(try await bench.service().undo(version: 5, versionInForce: 6) == .referenced(["client-b"]))
     #expect(bench.store.undoCalls == [[5, 6]])
     expectNothingStored(bench)
   }
@@ -133,7 +135,7 @@ import TrackerStore
     let before = await service.overview
     bench.forgetWrites()
     bench.store.fail([.appendAction])
-    await #expect(throws: StoreFailure.self) { try await service.undo(version: 5) }
+    await #expect(throws: StoreFailure.self) { try await service.undo(version: 5, versionInForce: 6) }
     expectNothingStored(bench)
     #expect(bench.disk.text() == Self.comment)
     #expect(await service.overview == before)
@@ -147,7 +149,7 @@ import TrackerStore
     let service = bench.service()
     bench.clock.keepLooksAway()
     if result == .fileInvalid { try await service.look() }
-    #expect(try await service.undo(version: 5) == result)
+    #expect(try await service.undo(version: 5, versionInForce: 6) == result)
     #expect(bench.store.undoCalls.isEmpty)
     #expect(bench.disk.text() == file)
     expectNothingStored(bench)
@@ -200,12 +202,26 @@ import TrackerStore
     }
   }
 
+  @Test func aCommentThatWasAcceptedAfterTheWordsWereShownRefusesTheUndo() async throws {
+    let service = service()
+    try await service.start()
+    let comment = handText(rate: "110", note: "a comment")
+    try await save([handText(rate: "100"), handText(rate: "110")], service)
+    let shown = try #require(await service.overview.versionInForce)
+    try await save([comment], service)
+    #expect(try await service.undo(version: 3, versionInForce: shown) == .notLatest)
+    #expect(try store.configHistory().inForce?.version == 4)
+    #expect(try root.text("example/config.yaml") == comment)
+    #expect(try await service.undo(version: 3, versionInForce: 4) == .undone(.holds(.version)))
+    #expect(try root.text("example/config.yaml") == handText(rate: "100"))
+  }
+
   @Test func theChangeGoesWithTheCommentAboveIt() async throws {
     let service = service()
     try await service.start()
     let first = handText(rate: "100")
     try await save([first, handText(rate: "110"), handText(rate: "110", note: "a comment")], service)
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 4) == .undone(.holds(.version)))
     #expect(try store.configHistory().inForce?.version == 2)
     #expect(try root.text("example/config.yaml") == first)
     #expect(await service.overview.notice?.version == 2)
@@ -227,7 +243,7 @@ import TrackerStore
     let comment = handText(rate: "100", second: true, note: "a comment")
     try await save([handText(rate: "100"), handText(rate: "100", second: true), comment], service)
     arrival.withLock { $0 = { try name("client-b", by: naming) } }
-    #expect(try await service.undo(version: 3) == .referenced(["client-b"]))
+    #expect(try await service.undo(version: 3, versionInForce: 4) == .referenced(["client-b"]))
     #expect(arrival.withLock { $0 == nil })
     #expect(try store.configHistory().inForce?.version == 4)
     #expect(try root.text("example/config.yaml") == comment)

@@ -47,10 +47,10 @@ import TrackerCore
 
   @Test func anUndoAfterAnUndoAndASubmitGoesBackToTheVersionBefore() async throws {
     let (bench, service) = try await bench(versions: 3)
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
     #expect(try await service.submit(sample(rate: 104), appliesFrom: nil) == .accepted(version: 4))
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 4) == .undone)
+    #expect(try await service.undo(version: 4, versionInForce: 4) == .undone(.notWritten))
     #expect(bench.disk.text() == text(4))
     try await expect(bench, afterAStart: text(2), inForce: 2)
   }
@@ -67,7 +67,7 @@ import TrackerCore
   @Test func anUndoAndASubmitWithoutAWriteBringTheLatestText() async throws {
     let (bench, service) = try await bench(versions: 3)
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.notWritten))
     #expect(try await service.submit(sample(rate: 104), appliesFrom: nil) == .accepted(version: 4))
     #expect(bench.disk.text() == text(3))
     try await expect(bench, afterAStart: text(4), inForce: 4)
@@ -76,7 +76,7 @@ import TrackerCore
   @Test func anUndoOfTheOnlyVersionBringsTheStarterText() async throws {
     let (bench, service) = try await bench(versions: 1)
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 1) == .undone)
+    #expect(try await service.undo(version: 1, versionInForce: 1) == .undone(.notWritten))
     #expect(bench.disk.text() == text(1))
     try await expect(bench, afterAStart: emptyText, inForce: nil)
   }
@@ -93,7 +93,7 @@ import TrackerCore
   @Test func anEditOverAnUndoThatWasNotWrittenIsAConflict() async throws {
     let (bench, service) = try await bench(versions: 2)
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     let edit = text(2) + "ignoredFolders: [/example/play]\n"
     bench.disk.save(edit)
     try await expect(bench, afterAStart: edit, inForce: 1, state: .conflict)
@@ -107,13 +107,13 @@ import TrackerCore
     let next = try await expect(bench, afterAStart: Self.oneWithFolder, inForce: 2, state: .conflict)
     #expect(await next.overview.conflict?.issues.map(\.code) == [.removedID])
     #expect(
-      try await next.resolveConflict(keep: .file, fileSHA256: sha(Self.oneWithFolder)) == .fileInvalid)
+      try await next.resolveConflict(keep: .file, file: .text(sha256: sha(Self.oneWithFolder))) == .fileInvalid)
   }
 
   @Test func aTextPutBackAndTheSameValuesAgainStayInForce() async throws {
     let (bench, service) = try await bench(versions: 2)
     bench.disk.fail([.config])
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     #expect(bench.disk.text() == text(2))
     bench.disk.save(text(1))
     #expect(try await service.submit(sample(rate: 102), appliesFrom: nil) == .accepted(version: 3))

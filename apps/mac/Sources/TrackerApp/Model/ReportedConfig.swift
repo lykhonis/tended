@@ -5,11 +5,17 @@ struct ReportedConfig: Sendable {
   var report: @Sendable (any Error) -> Void = ConfigFailureLog.report
 
   func look() async throws { try await reporting { try await service.look() } }
-  func restoreFile() async throws { try await reporting { try await service.restoreFile() } }
+  func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult {
+    try await reporting { try await service.restoreFile(replacing: file) }
+  }
 
-  private func reporting(_ call: () async throws -> Void) async throws {
+  func undo(version: Int, versionInForce: Int) async throws -> UndoResult {
+    try await reporting { try await service.undo(version: version, versionInForce: versionInForce) }
+  }
+
+  private func reporting<Result>(_ call: () async throws -> Result) async throws -> Result {
     do {
-      try await call()
+      return try await call()
     } catch {
       report(error)
       throw error

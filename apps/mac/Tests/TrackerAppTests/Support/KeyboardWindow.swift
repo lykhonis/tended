@@ -34,7 +34,9 @@ final class KeyboardWindow: NSPanel {
 
   func open(_ view: some View) async throws {
     try #require(OneKeyboard.isHeld && Self.answersForTheApplication)
-    let content = NSHostingView(rootView: view.modifier(FocusWithin(hasFocus: hasFocus)))
+    // macOS draws no frame of a window off the screen, so an animation there would never end.
+    let content = NSHostingView(
+      rootView: view.transaction { $0.disablesAnimations = true }.modifier(FocusWithin(hasFocus: hasFocus)))
     contentView = content
     setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
     layoutIfNeeded()
@@ -45,22 +47,59 @@ final class KeyboardWindow: NSPanel {
     try #require(hasFocus.value)
   }
 
-  func hide() async {
+  func goAway() {
     isSeen = false
     orderOut(nil)
+  }
+
+  func hide() async {
+    goAway()
     await until { !hasFocus.value }
   }
 
-  func comeForward() {
-    isSeen = true
+  func comeForward(isSeenFirst: Bool = true) {
+    if isSeenFirst { isSeen = true }
     Self.front = self
     orderFrontRegardless()
     becomeKey()
+    if !isSeenFirst { isSeen = true }
   }
 
   func tab() async {
     selectNextKeyView(nil)
     await Self.whatFollows()
+  }
+
+  var focusedFrame: CGRect? {
+    (firstResponder as? NSView).map { $0.convert($0.bounds, to: nil) }
+  }
+
+  func place(where fits: (CGRect) -> Bool) async throws -> CGPoint {
+    for _ in 0..<12 {
+      if let frame = focusedFrame, fits(frame) { return CGPoint(x: frame.midX, y: frame.midY) }
+      await tab()
+    }
+    throw NoSuchPlace()
+  }
+
+  func click(_ place: CGPoint) async throws {
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+      sendEvent(event)
+    }
+    await Self.whatFollows()
+  }
+
+  func orderOfTab() async -> [ObjectIdentifier] {
+    var order: [ObjectIdentifier] = []
+    while let next = firstResponder.map(ObjectIdentifier.init), !order.contains(next) {
+      order.append(next)
+      await tab()
+    }
+    return order
   }
 
   func type(_ key: Key) async throws {
@@ -76,6 +115,8 @@ final class KeyboardWindow: NSPanel {
   // Tasks of the main actor begin in their order, so all that a key has caused has begun before this returns.
   private static func whatFollows() async { await Task {}.value }
 }
+
+private struct NoSuchPlace: Error {}
 
 private struct FocusWithin: ViewModifier {
   let hasFocus: SharedValue<Bool>

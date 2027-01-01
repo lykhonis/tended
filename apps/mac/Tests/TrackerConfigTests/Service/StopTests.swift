@@ -47,12 +47,12 @@ import TrackerCore
     let service = try await started(bench, power)
     #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
     power.cut(after: "store undo")
-    _ = try? await service.undo(version: 2)
+    _ = try? await service.undo(version: 2, versionInForce: 2)
     #expect(bench.disk.text() == Self.second)
     let next = try await started(bench)
     #expect(bench.disk.text() == Self.first)
     #expect(bench.store.versions.count == 2)
-    #expect(try await next.undo(version: 2) == .notLatest)
+    #expect(try await next.undo(version: 2, versionInForce: 2) == .notLatest)
   }
 
   @Test func aStopBeforeTheHashIsKeptIsMadeGood() async throws {
@@ -118,10 +118,10 @@ import TrackerCore
     let service = try await started(bench)
     bench.disk.fail([.config])
     _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .writeFailed)
     #expect(await service.overview.fileWriteFailed)
     bench.disk.fail([])
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .restored(.version))
     #expect(bench.disk.text() == Self.second)
     #expect(await service.overview.fileWriteFailed == false)
   }
@@ -152,7 +152,7 @@ import TrackerCore
       #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
       #expect(bench.store.writes == [.version(2)])
     case .undo:
-      #expect(try await service.undo(version: 2) == .undone)
+      #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
       #expect(bench.store.writes == [.action(version: 2, .undo, day: nil)])
     }
     #expect(bench.disk.text() == Self.edit)
@@ -181,7 +181,7 @@ import TrackerCore
     let service = bench.service()
     try await service.look()
     bench.disk.beforeReplacing { bench.disk.save(Self.edit) }
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .fileChanged)
     #expect(bench.disk.text() == Self.edit)
     #expect(bench.store.writes.isEmpty)
   }
@@ -201,9 +201,9 @@ import TrackerCore
     try await service.look()
     #expect(bench.store.hash == sha(Self.second))
     bench.store.fail([.keepHash])
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)))
     bench.disk.save(nil)
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .restored(.version))
     #expect(bench.disk.text() == Self.first)
   }
 
@@ -234,7 +234,7 @@ import TrackerCore
     #expect(await service.overview.notice?.appliesFrom == "2026-04-01")
 
     failOnce { #expect(!$0.fileWriteFailed) }
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     await bench.settle(service)
     #expect(bench.disk.text() == Self.first)
     #expect(await service.overview.notice == nil)
@@ -260,7 +260,7 @@ import TrackerCore
     bench.store.fail([.readAfterRow])
     switch action {
     case .submit: _ = try await service.submit(sample(rate: 110), appliesFrom: nil)
-    case .undo: #expect(try await service.undo(version: 2) == .undone)
+    case .undo: #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     }
     await bench.settle(service)
     #expect(try bench.statusText("fileInForce") == "false")

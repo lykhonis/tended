@@ -28,7 +28,7 @@ import TrackerCore
     bench.disk.fail([.config])
     switch open {
     case .submit: #expect(try await service.submit(sample(rate: 110), appliesFrom: nil) == .accepted(version: 2))
-    case .undo: #expect(try await service.undo(version: 2) == .undone)
+    case .undo: #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.notWritten))
     }
     bench.disk.fail([])
     bench.disk.save(file)
@@ -47,7 +47,8 @@ import TrackerCore
   private func expectConflict(_ setup: Setup, _ service: ConfigService) async throws {
     let overview = await service.overview
     #expect(overview.state == .conflict)
-    #expect(overview.conflict == ConfigConflict(fileSHA256: sha(Self.edit), changes: changes(setup), issues: []))
+    #expect(
+      overview.conflict == ConfigConflict(file: .text(sha256: sha(Self.edit)), changes: changes(setup), issues: []))
     #expect(setup.bench.disk.text() == Self.edit)
     #expect(try setup.bench.store.connection(Power()).configHistory().inForce?.version == setup.version)
     #expect(try setup.bench.statusText("state") == "conflict")
@@ -61,7 +62,7 @@ import TrackerCore
     let (bench, service) = (setup.bench, setup.service)
     try await expectConflict(setup, service)
     #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .fileConflict)
-    #expect(try await service.undo(version: setup.version) == .fileConflict)
+    #expect(try await service.undo(version: setup.version, versionInForce: setup.version) == .fileConflict)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
     #expect(try await service.applyFrom(version: setup.version, day: "2026-03-01") == .applied)
@@ -96,7 +97,7 @@ import TrackerCore
     try await setup.service.look()
     #expect(
       await setup.service.overview.conflict
-        == ConfigConflict(fileSHA256: sha(third), changes: [rateChange(setup.rate, "140")], issues: []))
+        == ConfigConflict(file: .text(sha256: sha(third)), changes: [rateChange(setup.rate, "140")], issues: []))
     #expect(setup.bench.store.writes.isEmpty)
   }
 
@@ -105,7 +106,7 @@ import TrackerCore
     let setup = try await conflict(open)
     let (bench, service) = (setup.bench, setup.service)
     let earlier = bench.store.versions
-    #expect(try await service.resolveConflict(keep: .file, fileSHA256: sha(Self.edit)) == .resolved)
+    #expect(try await service.resolveConflict(keep: .file, file: .text(sha256: sha(Self.edit))) == .resolved)
     #expect(bench.store.writes == [.version(3)])
     #expect(Array(bench.store.versions.dropLast()) == earlier)
     let stored = try #require(bench.store.versions.last)
@@ -119,13 +120,15 @@ import TrackerCore
     #expect(overview.state == .current)
     #expect(overview.conflict == nil)
     #expect(overview.fileWriteFailed == false)
-    #expect(overview.notice == ConfigNotice(version: 3, changes: changes(setup), appliesFrom: today))
+    #expect(
+      overview.notice == ConfigNotice(version: 3, changes: changes(setup), appliesFrom: today, undoLeavesStarter: false)
+    )
   }
 
   @Test(arguments: Open.allCases)
   func useAppVersionWritesTheTextInForce(open: Open) async throws {
     let setup = try await conflict(open)
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: sha(Self.edit)) == .resolved)
+    #expect(try await setup.service.resolveConflict(keep: .app, file: .text(sha256: sha(Self.edit))) == .resolved)
     #expect(setup.bench.disk.configWrites() == [setup.inForce])
     #expect(setup.bench.store.writes == [.hash(sha(setup.inForce))])
     #expect(await setup.service.overview.state == .current)
@@ -135,14 +138,14 @@ import TrackerCore
   @Test(arguments: [ConflictSide.file, .app])
   func aChoiceForAnotherTextDoesNothing(side: ConflictSide) async throws {
     let setup = try await conflict(.submit)
-    #expect(try await setup.service.resolveConflict(keep: side, fileSHA256: sha("other")) == .fileChanged)
+    #expect(try await setup.service.resolveConflict(keep: side, file: .text(sha256: sha("other"))) == .fileChanged)
     let newer = Self.edit + "# more\n"
     setup.bench.disk.save(newer)
-    #expect(try await setup.service.resolveConflict(keep: side, fileSHA256: sha(Self.edit)) == .fileChanged)
+    #expect(try await setup.service.resolveConflict(keep: side, file: .text(sha256: sha(Self.edit))) == .fileChanged)
     #expect(setup.bench.store.writes.isEmpty)
     #expect(setup.bench.disk.configWrites().isEmpty)
     await setup.bench.settle(setup.service)
-    #expect(await setup.service.overview.conflict?.fileSHA256 == sha(newer))
+    #expect(await setup.service.overview.conflict?.file == .text(sha256: sha(newer)))
   }
 
   @Test(arguments: [ConflictSide.file, .app])
@@ -151,7 +154,7 @@ import TrackerCore
     let bench = try ServiceBench([(sample(rate: 100), text)], file: Self.edit, kept: text)
     bench.clock.keepLooksAway()
     #expect(
-      try await bench.service().resolveConflict(keep: side, fileSHA256: sha(Self.edit)) == .fileChanged)
+      try await bench.service().resolveConflict(keep: side, file: .text(sha256: sha(Self.edit))) == .fileChanged)
     #expect(bench.store.writes.isEmpty)
     #expect(bench.disk.writes.isEmpty)
   }
@@ -159,40 +162,53 @@ import TrackerCore
   @Test func useFileIsRefusedForAFileThatCannotBeAccepted() async throws {
     let broken = try await conflict(.submit, file: brokenText)
     #expect(await broken.service.overview.conflict?.issues.map(\.code) == [.syntax])
-    #expect(try await broken.service.resolveConflict(keep: .file, fileSHA256: sha(brokenText)) == .fileInvalid)
+    #expect(try await broken.service.resolveConflict(keep: .file, file: .text(sha256: sha(brokenText))) == .fileInvalid)
     #expect(broken.bench.store.writes.isEmpty)
     #expect(await broken.service.overview.state == .conflict)
-    #expect(try await broken.service.resolveConflict(keep: .app, fileSHA256: sha(brokenText)) == .resolved)
+    #expect(try await broken.service.resolveConflict(keep: .app, file: .text(sha256: sha(brokenText))) == .resolved)
   }
 
   /// Nobody can tell what it holds, so the choice for the app is the only one left.
-  @Test func aConflictWithAFileThatCannotBeReadHasNoHash() async throws {
+  @Test func aConflictWithAFileThatCannotBeReadIsNamedByItsReason() async throws {
     let setup = try await conflict(.submit)
     setup.bench.disk.put(.unreadable(.system(.permissionDenied)))
     try await setup.service.look()
     let conflict = try #require(await setup.service.overview.conflict)
-    #expect(conflict.fileSHA256.isEmpty)
+    #expect(conflict.file == .unreadable(.system(.permissionDenied), nil))
     #expect(conflict.issues.count == 1)
-    #expect(try await setup.service.resolveConflict(keep: .file, fileSHA256: "") == .fileInvalid)
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: "") == .resolved)
+    #expect(try await setup.service.resolveConflict(keep: .file, file: conflict.file) == .fileInvalid)
+    #expect(try await setup.service.resolveConflict(keep: .app, file: conflict.file) == .resolved)
   }
 
-  /// Both have no hash, so the owner's choice is for the one that was shown last.
   @Test func aChoiceForAnotherFileThatCannotBeReadDoesNothing() async throws {
     let setup = try await conflict(.submit)
     setup.bench.disk.put(.unreadable(.tooLarge, identity(size: 5)))
     try await setup.service.look()
     setup.bench.disk.put(.unreadable(.tooLarge, identity(size: 6)))
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: "") == .fileChanged)
+    #expect(
+      try await setup.service.resolveConflict(keep: .app, file: .unreadable(.tooLarge, identity(size: 5)))
+        == .fileChanged)
     #expect(setup.bench.disk.configWrites().isEmpty)
     await setup.bench.settle(setup.service)
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: "") == .resolved)
+    #expect(
+      try await setup.service.resolveConflict(keep: .app, file: .unreadable(.tooLarge, identity(size: 6))) == .resolved)
+  }
+
+  @Test func aChoiceForAFileThatCannotBeReadIsForNoOtherThatWasLookedAtSince() async throws {
+    let setup = try await conflict(.submit)
+    setup.bench.disk.put(.unreadable(.brokenLink, identity(size: 5)))
+    try await setup.service.look()
+    let shown = try #require(await setup.service.overview.conflict?.file)
+    setup.bench.disk.put(.unreadable(.tooLarge, identity(size: 6)))
+    try await setup.service.look()
+    #expect(try await setup.service.resolveConflict(keep: .app, file: shown) == .fileChanged)
+    #expect(setup.bench.disk.configWrites().isEmpty)
   }
 
   @Test func useAppVersionWithAWriteThatFailsKeepsTheConflict() async throws {
     let setup = try await conflict(.submit)
     setup.bench.disk.fail([.config])
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: sha(Self.edit)) == .writeFailed)
+    #expect(try await setup.service.resolveConflict(keep: .app, file: .text(sha256: sha(Self.edit))) == .writeFailed)
     try await expectConflict(setup, setup.service)
     #expect(setup.bench.store.writes.isEmpty)
   }
@@ -201,7 +217,7 @@ import TrackerCore
     let setup = try await conflict(.submit)
     let newer = Self.edit + "# more\n"
     setup.bench.disk.beforeReplacing { setup.bench.disk.save(newer) }
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: sha(Self.edit)) == .fileChanged)
+    #expect(try await setup.service.resolveConflict(keep: .app, file: .text(sha256: sha(Self.edit))) == .fileChanged)
     #expect(setup.bench.disk.text() == newer)
     #expect(setup.bench.store.writes.isEmpty)
     #expect(await setup.service.overview.state == .conflict)
@@ -211,18 +227,18 @@ import TrackerCore
     let setup = try await conflict(.submit)
     setup.bench.store.fail([.appendVersion])
     await #expect(throws: StoreFailure.self) {
-      try await setup.service.resolveConflict(keep: .file, fileSHA256: sha(Self.edit))
+      try await setup.service.resolveConflict(keep: .file, file: .text(sha256: sha(Self.edit)))
     }
     try await expectConflict(setup, setup.service)
     #expect(setup.bench.store.versions.count == 2)
     setup.bench.store.fail([])
-    #expect(try await setup.service.resolveConflict(keep: .file, fileSHA256: sha(Self.edit)) == .resolved)
+    #expect(try await setup.service.resolveConflict(keep: .file, file: .text(sha256: sha(Self.edit))) == .resolved)
   }
 
   @Test func useAppVersionWithAHashThatCannotBeKeptIsResolved() async throws {
     let setup = try await conflict(.submit)
     setup.bench.store.fail([.keepHash])
-    #expect(try await setup.service.resolveConflict(keep: .app, fileSHA256: sha(Self.edit)) == .resolved)
+    #expect(try await setup.service.resolveConflict(keep: .app, file: .text(sha256: sha(Self.edit))) == .resolved)
     #expect(setup.bench.disk.text() == setup.inForce)
     #expect(await setup.service.overview.state == .current)
   }

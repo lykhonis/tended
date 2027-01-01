@@ -37,8 +37,8 @@ import TrackerCore
   @Test(arguments: [Set([MemoryStore.Call.appendAction]), [.read]])
   func undoAndApplyFromThrowAndChangeNothing(failing: Set<MemoryStore.Call>) async throws {
     try await expectNothing(
-      { _ = try await $0.undo(version: 2) },
-      thenWorks: { try await $0.undo(version: 2) == .undone },
+      { _ = try await $0.undo(version: 2, versionInForce: 2) },
+      thenWorks: { try await $0.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)) },
       failing: failing)
     try await expectNothing(
       { _ = try await $0.applyFrom(version: 2, day: "2026-04-01") },
@@ -55,8 +55,8 @@ import TrackerCore
       },
       failing: [.keepHash], kept: Self.first)
     try await expectNothing(
-      { _ = try await $0.undo(version: 2) },
-      thenWorks: { try await $0.undo(version: 2) == .undone },
+      { _ = try await $0.undo(version: 2, versionInForce: 2) },
+      thenWorks: { try await $0.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)) },
       failing: [.keepHash], kept: Self.first)
   }
 }

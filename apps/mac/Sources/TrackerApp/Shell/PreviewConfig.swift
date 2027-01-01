@@ -13,9 +13,9 @@
     func submit(_ document: ConfigDocument, appliesFrom: LocalDay?) async throws -> SubmitResult {
       .accepted(version: 2)
     }
-    func undo(version: Int) async throws -> UndoResult { .undone }
+    func undo(version: Int, versionInForce: Int) async throws -> UndoResult { .undone(.holds(.version)) }
     func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult { .applied }
-    func resolveConflict(keep side: ConflictSide, fileSHA256: String) async throws -> ConflictResult { .resolved }
-    func restoreFile() async throws {}
+    func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult { .resolved }
+    func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult { .restored(.version) }
   }
 #endif

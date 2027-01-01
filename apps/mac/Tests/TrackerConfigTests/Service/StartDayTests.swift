@@ -73,7 +73,7 @@ import TrackerCore
 
   @Test func theLatestChangeMovesAfterAnUndoOfTheComment() async throws {
     let (bench, service) = try await bench(notes: ["a comment"])
-    #expect(try await service.undo(version: 3) == .undone)
+    #expect(try await service.undo(version: 3, versionInForce: 3) == .undone(.holds(.version)))
     bench.forgetWrites()
     try await expectRefused([1, 3], bench, service)
     try await expectVersion2Moves(bench, service)
@@ -81,7 +81,7 @@ import TrackerCore
 
   @Test func afterAnUndoOfTheChangeTheOneBeforeItMoves() async throws {
     let (bench, service) = try await bench(notes: [])
-    #expect(try await service.undo(version: 2) == .undone)
+    #expect(try await service.undo(version: 2, versionInForce: 2) == .undone(.holds(.version)))
     #expect(try await service.applyFrom(version: 2, day: "2026-04-01") == .notLatest)
     #expect(try await service.applyFrom(version: 1, day: "2026-04-01") == .applied)
     expectRates(["2026-04-01": 100, today: 100], try history(bench))

@@ -23,9 +23,10 @@ struct FileSituation: Sendable {
   let history: ConfigHistory
   let inForce: ConfigText
   let keptHash: String?
-  /// nil when there is no text.
-  let fileSHA256: String?
+  /// nil when there is no file.
+  let fileID: ConfigFileID?
   let fileCase: FileCase
+  var fileSHA256: String? { if case .text(let sha256) = fileID { sha256 } else { nil } }
   var isFileLinked: Bool { if case .text(_, true) = file { true } else { false } }
 
   init(file: ConfigFileContent, history: ConfigHistory, inForce: ConfigText, keptHash: String?) {
@@ -37,17 +38,18 @@ struct FileSituation: Sendable {
     let isWriteOpen = isAnyStored && keptHash != inForce.sha256
     switch file {
     case .missing:
-      fileSHA256 = nil
+      fileID = nil
       fileCase = .missing
-    case .unreadable(let reason, _):
-      fileSHA256 = nil
+    case .unreadable(let reason, let identity):
+      let id = ConfigFileID.unreadable(reason, identity)
+      fileID = id
       let issues = [reason.issue]
       fileCase =
         isWriteOpen
-        ? .conflict(ConfigConflict(fileSHA256: "", changes: [], issues: issues)) : .refused(issues)
+        ? .conflict(ConfigConflict(file: id, changes: [], issues: issues)) : .refused(issues)
     case .text(let data, _):
       let text = ConfigText(data)
-      fileSHA256 = text.sha256
+      fileID = .text(sha256: text.sha256)
       if text.sha256 == inForce.sha256 {
         fileCase = .agrees
       } else if !isWriteOpen {
@@ -78,7 +80,7 @@ extension ConfigConflict {
       case .document(let document): Config.changes(from: current, to: document)
       case .issues: []
       }
-    self.init(fileSHA256: text.sha256, changes: changes, issues: issues)
+    self.init(file: .text(sha256: text.sha256), changes: changes, issues: issues)
   }
 }
 

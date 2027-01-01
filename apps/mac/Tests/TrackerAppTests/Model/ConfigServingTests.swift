@@ -53,15 +53,15 @@ extension ConfigService {
       try await config.start()
       #expect(await config.overview.versionInForce == 1)
       try await config.look()
-      try await config.restoreFile()
+      #expect(try await config.restoreFile(replacing: nil) == .restored(.starter))
       let document = ConfigDocument(
         settings: Config.empty.settings, clients: [], ignoredFolders: ["/work/private"], sharedFolders: [],
         ignoredSites: [], ignoredApps: [], capture: .defaults)
       #expect(try await config.submit(document, appliesFrom: "2026-01-10") == .accepted(version: 2))
       #expect(try await config.applyFrom(version: 2, day: "2026-01-12") == .applied)
       #expect(await config.overview.notice?.appliesFrom == "2026-01-12")
-      #expect(try await config.resolveConflict(keep: .app, fileSHA256: "") == .fileChanged)
-      #expect(try await config.undo(version: 2) == .undone)
+      #expect(try await config.resolveConflict(keep: .app, file: .broken) == .fileChanged)
+      #expect(try await config.undo(version: 2, versionInForce: 2) == .undone(.holds(.starter)))
       #expect(await config.overview.versionInForce == 1)
     }
   }

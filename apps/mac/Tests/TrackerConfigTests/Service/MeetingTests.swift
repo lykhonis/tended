@@ -37,7 +37,9 @@ import TrackerCore
   @Test func anUndoDuringTheWaitForAMissingFileStands() async throws {
     let bench = try bench(file: nil)
     let service = bench.service()
-    bench.clock.during(TestClock.second) { #expect((try? await service.undo(version: 2)) == .undone) }
+    bench.clock.during(TestClock.second) {
+      #expect((try? await service.undo(version: 2, versionInForce: 2)) == .undone(.holds(.version)))
+    }
     try await service.look()
     #expect(bench.disk.configWrites() == [Self.first])
     expectAgreement(bench, text: Self.first, versions: 2)
@@ -63,7 +65,7 @@ import TrackerCore
     bench.clock.keepLooksAway()
     bench.clock.during(TestClock.second) {
       #expect((try? await service.submit(sample(rate: 130), appliesFrom: nil)) == .fileChanged)
-      #expect((try? await service.undo(version: 2)) == .fileChanged)
+      #expect((try? await service.undo(version: 2, versionInForce: 2)) == .fileChanged)
       #expect(bench.store.writes.isEmpty)
     }
     try await service.look()
@@ -87,7 +89,7 @@ import TrackerCore
     let service = bench.service()
     bench.clock.during(TestClock.second) {
       try? await service.look()
-      try? await service.restoreFile()
+      _ = try? await service.restoreShownFile()
     }
     try await service.look()
     expectAgreement(bench, text: Self.edit, versions: 3)
@@ -96,7 +98,7 @@ import TrackerCore
   @Test func aRestoreDuringTheWaitForAnInvalidFileLeavesItAlone() async throws {
     let bench = try bench(file: brokenText)
     let service = bench.service()
-    bench.clock.during(TestClock.second) { try? await service.restoreFile() }
+    bench.clock.during(TestClock.second) { _ = try? await service.restoreShownFile() }
     try await service.look()
     #expect(bench.disk.text() == brokenText)
     #expect(await service.overview.state == .invalid)
@@ -113,9 +115,9 @@ import TrackerCore
       bench.disk.save(newer)
       try? await service.look()
     }
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .fileChanged)
     #expect(bench.disk.text() == newer)
-    try await service.restoreFile()
+    #expect(try await service.restoreShownFile() == .restored(.version))
     #expect(bench.disk.text() == Self.second)
   }
 
@@ -124,7 +126,7 @@ import TrackerCore
     let service = bench.service()
     try await service.look()
     bench.clock.during(TestClock.second) {
-      #expect((try? await service.resolveConflict(keep: .app, fileSHA256: sha(brokenText))) == .resolved)
+      #expect((try? await service.resolveConflict(keep: .app, file: .text(sha256: sha(brokenText)))) == .resolved)
     }
     try await service.look()
     expectAgreement(bench, text: Self.second, versions: 2)
@@ -155,12 +157,12 @@ import TrackerCore
     let service = bench.service()
     let undo = Mutex<Task<UndoResult, any Error>?>(nil)
     bench.disk.beforeReplacing {
-      undo.withLock { $0 = Task { try await service.undo(version: 3) } }
+      undo.withLock { $0 = Task { try await service.undo(version: 3, versionInForce: 3) } }
       Thread.sleep(forTimeInterval: 0.05)
       #expect(!bench.store.writes.contains(.action(version: 3, .undo, day: nil)))
     }
     #expect(try await service.submit(sample(rate: 130), appliesFrom: nil) == .accepted(version: 3))
-    #expect(try await undo.withLock { $0 }?.value == .undone)
+    #expect(try await undo.withLock { $0 }?.value == .undone(.holds(.version)))
     #expect(bench.disk.configWrites() == [Self.third, Self.second])
     expectAgreement(bench, text: Self.second, versions: 3)
   }

@@ -314,7 +314,7 @@ import TrackerTestSupport
     await until { start.failure != nil && steps.value.count == 2 }
     #expect(
       start.failure
-        == Explanation(text: "The configuration could not be loaded.", technical: "the folder cannot be written"))
+        == Explanation(text: "Configuration not loaded", technical: "the folder cannot be written"))
     #expect(Set(steps.value) == ["reader runs", "monitor runs"])
     guard case .running = model.phase else {
       Issue.record("the app does not run")
@@ -401,7 +401,10 @@ import TrackerTestSupport
   }
 
   private func overview(notice version: Int?) -> ConfigOverview {
-    .sample(notice: version.map { ConfigNotice(version: $0, changes: [], appliesFrom: "2026-01-15") })
+    .sample(
+      notice: version.map {
+        ConfigNotice(version: $0, changes: [], appliesFrom: "2026-01-15", undoLeavesStarter: false)
+      })
   }
 
   private func started(_ model: AppModel) async throws -> NoticeMark {

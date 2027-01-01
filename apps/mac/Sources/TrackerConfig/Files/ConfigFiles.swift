@@ -19,7 +19,14 @@ public enum ConfigFileContent: Sendable, Equatable {
   case unreadable(UnreadableFile, FileIdentity? = nil)
 }
 
-public struct FileIdentity: Sendable, Equatable {
+/// Tells the file that the owner was shown from any other, so that a press for one never counts for another.
+public enum ConfigFileID: Sendable, Hashable {
+  case text(sha256: String)
+  /// Nobody knows its text.
+  case unreadable(UnreadableFile, FileIdentity?)
+}
+
+public struct FileIdentity: Sendable, Hashable {
   public let device: Int32
   public let number: UInt64
   public let size: Int64
@@ -35,7 +42,7 @@ public struct FileIdentity: Sendable, Equatable {
   }
 }
 
-public enum UnreadableFile: Sendable, Equatable {
+public enum UnreadableFile: Sendable, Hashable {
   /// A symbolic link that leads to nothing, such as to a volume that is not there.
   case brokenLink
   /// A symbolic link to the data of the app or to a device. It is not opened.

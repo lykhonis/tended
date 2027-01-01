@@ -93,7 +93,7 @@ import TrackerTestSupport
         let taken = isLucky(2) ? latest : journal.latestChange
         let below = journal.latest(below: taken ?? 1)
         let undo = await service.undo(taken ?? 1) { journal.latest }
-        if undo.result == .undone {
+        if case .undone = undo.result {
           #expect(undo.latest == below, "after \(steps) \(journal.log)")
         } else if power.isOn {
           #expect(undo.latest == latest, "after \(steps) \(journal.log)")
@@ -118,12 +118,12 @@ import TrackerTestSupport
         // Only a text that was shown as invalid may go.
         let overview = await service.overview
         journal.choosing(givingUp: overview.state == .invalid ? try bench.shown(among: journal.saved) : nil)
-        try? await service.restoreFile()
+        _ = try? await service.restoreShownFile()
       default:
         guard let conflict = await service.overview.conflict else { break }
         let side = isLucky(2) ? ConflictSide.file : .app
         journal.choosing(givingUp: side == .app ? try bench.shown(among: journal.saved) : nil, file: side == .file)
-        _ = try? await service.resolveConflict(keep: side, fileSHA256: conflict.fileSHA256)
+        _ = try? await service.resolveConflict(keep: side, file: conflict.file)
       }
       journal.choosing()
       await bench.settle(service)
@@ -256,7 +256,7 @@ extension ConfigService {
   fileprivate func undo(
     _ version: Int, _ latest: @Sendable () -> Int?
   ) async -> (result: UndoResult?, latest: Int?) {
-    let result = try? await undo(version: version)
+    let result = try? await undo(version: version, versionInForce: latest() ?? version)
     return (result, latest())
   }
 
