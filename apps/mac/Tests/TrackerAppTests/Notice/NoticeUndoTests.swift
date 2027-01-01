@@ -1,5 +1,6 @@
 import Testing
 import TrackerConfig
+import TrackerCore
 
 @testable import TrackerApp
 
@@ -9,7 +10,8 @@ import TrackerConfig
   private nonisolated static let locked = SampleError("the store is locked")
   private nonisolated static let second = ConfigOverview.noticed(2, changes: [.rate("100", "110")])
   private nonisolated static let third = ConfigOverview.noticed(3, changes: [.rate("110", "120")])
-  private let thirdTakenBack = NoticeWords(text: "Change undone", changes: ["client-a, rate: 110 → 120"])
+  private let thirdTakenBack = NoticeWords(
+    sign: .undone, text: "Change undone", changes: [ChangeWords(.rate("120", "110"))])
 
   private func opened(_ overview: ConfigOverview) -> NoticeModel {
     config.overview = overview
@@ -42,21 +44,38 @@ import TrackerConfig
 
   @Test func twoChangesOfOneDayNeedTwoOpenings() async {
     let model = opened(Self.third)
-    #expect(model.words?.changes == ["client-a, rate: 110 → 120"])
+    #expect(model.words?.changes.map(\.sentence) == ["client-a, rate: 110 → 120"])
     await undo(3, model, leaving: Self.second)
     #expect(config.calls == [.undoing(3)])
-    #expect(model.takenBackWords == thirdTakenBack && model.words == nil && !model.isSilent)
+    #expect(model.takenBackWords == thirdTakenBack && model.words == nil && model.shown != nil)
     await model.act(.undoing(3))
     await model.act(.undoing(2))
     #expect(config.calls == [.undoing(3)])
 
     reopen(model)
     #expect(model.takenBack == nil && model.takenBackWords == nil)
-    #expect(model.words?.changes == ["client-a, rate: 100 → 110"] && model.words?.action == .undoing(2))
+    #expect(model.words?.changes.map(\.sentence) == ["client-a, rate: 100 → 110"] && model.words?.action == .undoing(2))
     await undo(2, model, leaving: .sample())
     #expect(config.calls == [.undoing(3), .undoing(2)])
     reopen(model)
-    #expect(model.words == nil && model.isSilent)
+    #expect(model.words == nil && model.shown == nil)
+  }
+
+  @Test func whatWasTakenBackGoesFromTheValueThatIsGoneToTheOneInForce() async {
+    let folder = "/clients/client-a/folders"
+    let model = opened(
+      .noticed(
+        3,
+        changes: [
+          .rate("100", "130"), ConfigChange(path: folder, before: nil, after: "/work/a"),
+          ConfigChange(path: folder, before: "/work/b", after: nil),
+        ]))
+    await undo(3, model, leaving: Self.second)
+    #expect(
+      model.takenBackWords?.changes.map(\.sentence) == [
+        "client-a, rate: 130 → 100", "client-a, folders: /work/a → none", "client-a, folders: none → /work/b",
+      ])
+    #expect(model.takenBackWords?.changes.map(\.after) == ["100", "none", "/work/b"])
   }
 
   private func undoTheFirstFile(_ file: UndoneFile, leaving overview: ConfigOverview = .sample()) async -> NoticeModel {
@@ -168,7 +187,7 @@ import TrackerConfig
     bench.follow(.noticed(4), model)
     await model.act(.undoing(3))
     await model.act(.undoing(4))
-    #expect(config.calls.isEmpty && model.words?.changes == ["client-a, rate: 100 → 110"])
+    #expect(config.calls.isEmpty && model.words?.changes.map(\.sentence) == ["client-a, rate: 100 → 110"])
     #expect(model.words?.action == nil)
     reopen(model)
     #expect(model.words?.action == .undoing(4))
@@ -211,7 +230,7 @@ import TrackerConfig
     await model.act(action)
     bench.follow(Self.third, model)
     let calls = config.calls
-    #expect(model.words?.changes == ["client-a, rate: 110 → 120"] && model.words?.action == nil)
+    #expect(model.words?.changes.map(\.sentence) == ["client-a, rate: 110 → 120"] && model.words?.action == nil)
     await model.act(.undoing(3))
     #expect(config.calls == calls && calls.count == 1)
     reopen(model)
@@ -271,7 +290,7 @@ import TrackerConfig
     #expect(model.takenBack == nil && bench.reported.value.isEmpty)
     for overview in [ConfigOverview.invalid(), .sample(), Self.second, .sample(fileWriteFailed: true)] {
       model.took(overview)
-      #expect(model.banner?.explanation.text == text && !model.isSilent)
+      #expect(model.banner?.explanation.text == text && model.shown != nil)
     }
     await model.act(.writeAgain)
     #expect(model.banner == nil)

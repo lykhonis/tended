@@ -9,6 +9,7 @@ import TrackerCore
   private let bench = NoticeBench()
   private let solved = SharedValue(0)
   private let left = SharedValue(0)
+  private let drawn = SharedValue(ShownNotice?.none)
 
   private func popover(
     _ notice: NoticeModel?, problem: Overview.Problem? = nil, sessions: SessionsModel? = nil
@@ -47,6 +48,7 @@ import TrackerCore
     let window = KeyboardWindow()
     try await window.open(
       popover(model, problem: problem, sessions: sessions)
+        .background { DrawnNotice(model: model, drawn: drawn) }
         .whileSeen(opened: model.popoverOpened, closed: model.popoverClosed, everyHalfMinute: {}))
     return (model, window)
   }
@@ -68,6 +70,8 @@ import TrackerCore
     try await window.type(.enter)
     #expect(solved.value == (refusal == nil ? 1 : 0) && !model.isActing)
   }
+
+  private func isButtonOfTheLine(_ frame: CGRect) -> Bool { frame.minX > 200 && frame.minY > 60 }
 
   private func holdTheRestore() {
     bench.config.set {
@@ -202,10 +206,7 @@ import TrackerCore
   }
 
   private func reopen(_ window: KeyboardWindow) async throws {
-    let before = window.contentView?.fittingSize
-    window.goAway()
-    await until { window.contentView?.fittingSize != before }
-    #expect(window.contentView?.fittingSize != before)
+    await window.hide()
     window.comeForward()
   }
 
@@ -337,7 +338,7 @@ import TrackerCore
       let window = KeyboardWindow()
       defer { window.close() }
       try await window.open(popover(model))
-      let button = try await window.place { $0.width > 290 && $0.height < 40 }
+      let button = try await window.place { isButtonOfTheLine($0) }
       let before = window.contentView?.fittingSize
       try await window.click(button)
       await until { !model.isActing && model.line == .notice }
@@ -356,15 +357,16 @@ import TrackerCore
     let (model, window) = try await openWithKeyboard(overview)
     defer { window.close() }
     #expect(model.words?.action == action)
-    let button = try await window.place { model.words?.action != nil && $0.width > 290 && $0.height < 40 }
-    let before = window.contentView?.fittingSize
+    let button = try await window.place { model.words?.action != nil && isButtonOfTheLine($0) }
+    let before = drawn.value
     bench.config.overview = next
     try await window.click(button)
     await until { !model.isActing && bench.config.calls.count > earlier.count }
     #expect(bench.config.calls == earlier + [call])
     model.took(next)
-    await until { window.contentView?.fittingSize != before }
-    #expect(window.contentView?.fittingSize != before)
+    await until { drawn.value == model.shown }
+    #expect(drawn.value == model.shown && drawn.value != before)
+    window.layoutIfNeeded()
     let top = window.frame.height
     for down in stride(from: top - button.y, to: top - 60, by: 4) {
       try await window.click(CGPoint(x: button.x, y: top - down))
@@ -396,20 +398,21 @@ import TrackerCore
   }
 
   @Test func whyAnActionIsHeldBackShows() {
-    let words = NoticeWords(text: "Configuration changed", heldBack: "Open this again to undo the change.")
+    let words = NoticeWords(
+      sign: .changed, text: "Configuration changed", heldBack: "Open this again to undo the change.")
     var silent = words
     silent.heldBack = nil
     #expect(
-      height(ConfigLineView(words: words, leads: true) { _ in })
-        > height(ConfigLineView(words: silent, leads: true) { _ in }))
+      height(ConfigLineView(shown: ShownNotice(words: words), leads: true) { _ in })
+        > height(ConfigLineView(shown: ShownNotice(words: silent), leads: true) { _ in }))
   }
 
   @Test(arguments: [false, true])
   func theBannerOfARefusalShowsAfterItsLineIsGone(wasSomethingTakenBack: Bool) {
     let banner = Banner(explanation: Explanation(text: "The change was not undone."), isError: true)
-    let takenBack = wasSomethingTakenBack ? NoticeWords(text: "Change undone") : nil
+    let takenBack = wasSomethingTakenBack ? NoticeWords(sign: .undone, text: "Change undone") : nil
     func line(_ banner: Banner?) -> ConfigLineView {
-      ConfigLineView(words: nil, takenBack: takenBack, banner: banner, leads: true) { _ in }
+      ConfigLineView(shown: ShownNotice(words: nil, takenBack: takenBack, banner: banner), leads: true) { _ in }
     }
     #expect(height(line(banner)) > height(line(nil)))
   }
@@ -430,6 +433,7 @@ import TrackerCore
   ) async throws {
     let (model, window) = try await openWithKeyboard(.noticed(2), hasSessions: true)
     defer { window.close() }
+    await until { (window.focusedFrame?.height ?? 0) > 100 }
     if place != .sessions { _ = try await window.place { $0.maxY < 60 } }
     if place == .quit { await window.tab() }
     let focused = try #require(window.firstResponder)
@@ -446,7 +450,7 @@ import TrackerCore
     bench.config.set { $0.undo = { .notLatest } }
     let (model, window) = try await openWithKeyboard(.noticed(2), hasSessions: true)
     defer { window.close() }
-    let button = try await window.place { $0.width > 290 && $0.height < 40 && $0.maxY < 150 }
+    let button = try await window.place { isButtonOfTheLine($0) }
     _ = try await window.place { $0.maxY < 60 }
     let before = window.contentView?.fittingSize
     try await window.click(button)
@@ -460,13 +464,43 @@ import TrackerCore
   func anOverviewThatTakesTheActionWithTheFocusLeavesNoOtherToPress(next: ConfigOverview) async throws {
     let (model, window) = try await openWithKeyboard(.noticed(2))
     defer { window.close() }
-    _ = try await window.place { $0.width > 290 && $0.height < 40 }
+    _ = try await window.place { isButtonOfTheLine($0) }
     let before = window.contentView?.fittingSize
     model.took(next)
     await until { window.contentView?.fittingSize != before }
     #expect(window.contentView?.fittingSize != before && model.words?.action == nil)
     for key in [Key.space, .enter, .space] { try await window.type(key) }
     #expect(bench.config.calls.isEmpty && left.value == 0)
+  }
+
+  @Test func noHeadlineWrapsBesideAnyButton() async throws {
+    let actions: [NoticeWords.Action] = [
+      .tryStart, .tryLook, .showFile, .writeAgain, .restore(.broken), .replaceWithStarter(.broken), .undoing(2),
+    ]
+    var shown = [
+      ConfigOverview.sample(lookProblem: .storeFailed), .conflict(), .invalid(), .sample(fileWriteFailed: true),
+      .noticed(),
+    ].map { bench.model(showing: $0).words }
+    shown.append(TakenBack(changes: [], versionInForce: 1, holdsStarter: false).words(fileIsCurrent: true))
+    await bench.failStart()
+    shown.append(bench.model(showing: .sample()).words)
+    func height(_ headline: String, _ action: NoticeWords.Action) -> CGFloat {
+      let words = NoticeWords(sign: .needsOwner, text: headline, action: action)
+      return self.height(ConfigLineView(shown: ShownNotice(words: words), leads: true) { _ in })
+    }
+    for words in shown {
+      let headline = try #require(words).text
+      for action in actions { #expect(height(headline, action) == height("A", action), "\(headline)") }
+    }
+  }
+
+  @Test func theHeadlineStaysWhenTheButtonGoes() {
+    let words = NoticeWords(sign: .changed, text: "Configuration changed", action: .undoing(2))
+    var held = words
+    held.action = nil
+    #expect(
+      height(ConfigLineView(shown: ShownNotice(words: words), leads: true) { _ in })
+        == height(ConfigLineView(shown: ShownNotice(words: held), leads: true) { _ in }))
   }
 
   @Test func theBannerOfARefusedUndoShows() async {
@@ -483,10 +517,13 @@ import TrackerCore
   @Test func whatWasTakenBackStandsAboveTheLine() async throws {
     let (_, window) = try await undoByKeyboard(leaving: .sample(fileWriteFailed: true))
     defer { window.close() }
-    let words = try #require(window.focusedFrame)
+    let words = try #require(window.firstResponder as? NSView)
     await window.tab()
-    let button = try #require(window.focusedFrame)
-    #expect(button.width > 290 && words.width < 290 && words.minY > button.maxY)
+    let button = try #require(window.firstResponder as? NSView)
+    func frame(_ view: NSView) -> CGRect { view.convert(view.bounds, to: nil) }
+    await until { frame(words).minY > frame(button).maxY }
+    #expect(frame(words).minY > frame(button).maxY)
+    #expect(isButtonOfTheLine(frame(button)) && !isButtonOfTheLine(frame(words)))
   }
 
   @Test func theListOfChangesGrowsToItsLargestHeight() {
@@ -534,5 +571,14 @@ import TrackerCore
     let few = layers(ofANoticeWith: 10)
     let many = layers(ofANoticeWith: 1000)
     #expect(few > 0 && many == few)
+  }
+}
+
+private struct DrawnNotice: View {
+  let model: NoticeModel
+  let drawn: SharedValue<ShownNotice?>
+
+  var body: some View {
+    Color.clear.onChange(of: model.shown, initial: true) { drawn.value = $1 }
   }
 }

@@ -25,7 +25,7 @@ final class ConfigStart {
     } catch {
       guard !Task.isCancelled else { return }
       report(error)
-      failure = .of(error, otherwise: "The configuration could not be loaded.")
+      failure = .of(error, otherwise: "Configuration not loaded")
     }
   }
 }

@@ -8,7 +8,8 @@ import TrackerCore
 @MainActor @Suite struct NoticeWordsTests {
   private let bench = NoticeBench()
   private let wayOut =
-    "Copy your edit, remove the file, wait for the app to write it again, then edit the new file."
+    "The file was edited before the app could write its change. "
+    + "Copy your edit, remove the file, wait for the app to write it again, then edit the new file."
   private let textIsLost = "Restoring loses the present text of the file."
 
   private func words(_ overview: ConfigOverview) -> NoticeWords? { bench.model(showing: overview).words }
@@ -27,7 +28,8 @@ import TrackerCore
     #expect(
       model.words
         == NoticeWords(
-          text: "The configuration could not be loaded.", technical: "the folder cannot be written", action: .tryStart))
+          sign: .needsOwner, text: "Configuration not loaded", technical: "the folder cannot be written",
+          action: .tryStart))
     #expect(model.words?.action?.title == "Try again")
     await bench.start.start()
     #expect(model.line == .lookProblem(.storeFailed))
@@ -36,42 +38,45 @@ import TrackerCore
   @Test(arguments: [ConfigLookProblem.storeFailed, .fileKeepsChanging])
   func aProblemOfALookOffersToTryAgain(problem: ConfigLookProblem) {
     let words = words(.sample(lookProblem: problem))
-    #expect(words == NoticeWords(text: "The configuration file could not be read", action: .tryLook))
+    #expect(words == NoticeWords(sign: .needsOwner, text: "Configuration not read", action: .tryLook))
     #expect(words?.action?.title == "Try again")
   }
 
   @Test func aConflictAlwaysShowsTheWayOut() {
-    let text = "The file was edited before the app could write its change"
+    let text = "Configuration conflict"
     let plain = words(.conflict())
-    #expect(plain == NoticeWords(text: text, detail: wayOut, action: .showFile))
+    #expect(plain == NoticeWords(sign: .needsOwner, text: text, advice: wayOut, action: .showFile))
     #expect(plain?.action?.title == "Show in Finder")
     let refused = words(.conflict(issues: [.sample(line: 3), .sample(line: 9, detail: "Another one.")]))
     #expect(
       refused
-        == NoticeWords(text: text, issue: "Line 3: The rate is not an amount.", detail: wayOut, action: .showFile))
+        == NoticeWords(
+          sign: .needsOwner, text: text, issue: "Line 3: The rate is not an amount.", advice: wayOut, action: .showFile)
+    )
   }
 
   @Test(arguments: [
-    (Int?.some(1), NoticeWords.Action.restore(.broken), "Restore last valid file"),
-    (nil, .replaceWithStarter(.broken), "Replace with starter file"),
+    (Int?.some(1), NoticeWords.Action.restore(.broken), "Restore", "Restore last valid file"),
+    (nil, .replaceWithStarter(.broken), "Replace", "Replace with starter file"),
   ])
   func anInvalidFileShowsItsFirstErrorAndWhatRestoringLoses(
-    versionInForce: Int?, action: NoticeWords.Action, title: String
+    versionInForce: Int?, action: NoticeWords.Action, title: String, label: String
   ) {
     let marked = words(.invalid(versionInForce: versionInForce))
     #expect(
       marked
         == NoticeWords(
-          text: "The configuration file has an error", issue: "Line 12: The rate is not an amount.",
+          sign: .needsOwner, text: "Configuration error", issue: "Line 12: The rate is not an amount.",
           caution: textIsLost, action: action))
-    #expect(action.title == title)
+    #expect(action.title == title && action.label == label)
     #expect(words(.invalid(line: nil, versionInForce: versionInForce))?.issue == "The rate is not an amount.")
   }
 
   @Test func aFileThatCouldNotBeWrittenOffersToWriteItAgain() {
     let words = words(.sample(fileWriteFailed: true))
-    #expect(words == NoticeWords(text: "The configuration file could not be written", action: .writeAgain))
-    #expect(words?.action?.title == "Write file again")
+    #expect(
+      words == NoticeWords(sign: .needsOwner, text: "Configuration not written", action: .writeAgain))
+    #expect(words?.action?.title == "Write again" && words?.action?.label == "Write file again")
   }
 
   @Test(arguments: [("en_GB", "From 15 Jan 2026"), ("en_US", "From Jan 15, 2026")])
@@ -83,9 +88,10 @@ import TrackerCore
     #expect(
       words
         == NoticeWords(
-          text: "Configuration changed", detail: day,
-          changes: ["client-a, rate: 100 → 110", "client-b, rate: none → 90"], action: .undoing(2)))
+          sign: .changed, text: "Configuration changed", detail: day,
+          changes: changes.map(ChangeWords.init), action: .undoing(2)))
     #expect(words?.action?.title == "Undo")
+    #expect(words?.changes.map(\.sentence) == ["client-a, rate: 100 → 110", "client-b, rate: none → 90"])
   }
 
   @Test(arguments: [

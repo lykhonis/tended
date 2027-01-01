@@ -3,6 +3,8 @@ import SwiftUI
 
 extension EnvironmentValues {
   @Entry var isSeen = true
+  /// Goes up at the first time in an opening that the window becomes key.
+  @Entry var openingsWithKey = 0
 }
 
 extension View {
@@ -19,12 +21,16 @@ private struct WhileSeen: ViewModifier {
   let closed: () -> Void
   let everyHalfMinute: () async -> Void
   @State private var isSeen = true
+  @State private var openingsWithKey = 0
+  @State private var awaitsKey = true
 
   func body(content: Content) -> some View {
     content
       .environment(\.isSeen, isSeen)
+      .environment(\.openingsWithKey, openingsWithKey)
       .transaction { if !isSeen { $0.disablesAnimations = true } }
       .background { WindowSight(changed: change) }
+      .onWindowKey(becameKey)
       .onAppear { change(true) }
       .onDisappear { change(false) }
       .task(id: isSeen) {
@@ -34,7 +40,14 @@ private struct WhileSeen: ViewModifier {
 
   private func change(_ isSeen: Bool) {
     self.isSeen = isSeen
+    if !isSeen { awaitsKey = true }
     if isSeen { opened() } else { closed() }
+  }
+
+  private func becameKey() {
+    guard awaitsKey else { return }
+    awaitsKey = false
+    openingsWithKey += 1
   }
 }
 

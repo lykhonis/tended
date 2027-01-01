@@ -20,6 +20,8 @@ struct PopoverRowPlace<Item: Equatable, Row: View>: View {
 }
 
 struct PopoverRowSign: View {
+  static let error = PopoverRowSign(symbol: Look.Symbol.error, needsOwner: true)
+
   let symbol: String
   let needsOwner: Bool
 
@@ -56,13 +58,15 @@ struct PopoverRowWords<Line: View>: View {
 
 struct PopoverRowButton: View {
   let title: String
+  var label: String?
+  var keys: Set<KeyEquivalent> = [.space, .return]
   let isDisabled: Bool
   let act: () -> Void
   @FocusState private var isFocused: Bool
   @Environment(\.isSeen) private var isSeen
 
   var body: some View {
-    Button(title, action: act)
+    button
       .disabled(isDisabled)
       .buttonStyle(.glass)
       .buttonBorderShape(.capsule)
@@ -73,9 +77,46 @@ struct PopoverRowButton: View {
       .focusable(interactions: [.activate, .edit])
       .focused($isFocused)
       .onChange(of: isSeen) { if !isSeen { isFocused = false } }
-      .onKeyPress(keys: [.space, .return], phases: .down) { _ in
+      .onKeyPress(keys: keys, phases: .down) { _ in
         act()
         return .handled
       }
+  }
+
+  @ViewBuilder private var button: some View {
+    if let label {
+      Button(title, action: act).accessibilityLabel(label).help(label)
+    } else {
+      Button(title, action: act)
+    }
+  }
+}
+
+extension EnvironmentValues {
+  @Entry var stillAfterAMove = Duration.clickPause(doubleClickInterval: NSEvent.doubleClickInterval)
+}
+
+extension Duration {
+  static func clickPause(doubleClickInterval: TimeInterval) -> Duration {
+    min(.seconds(doubleClickInterval), .milliseconds(500))
+  }
+}
+
+extension View {
+  /// After each change of `item`, a click that was meant for what stood there before presses nothing.
+  func stillAfterAMove(of item: some Equatable) -> some View { modifier(StillAfterAMove(item: item)) }
+}
+
+private struct StillAfterAMove<Item: Equatable>: ViewModifier {
+  let item: Item
+  @State private var hasMoved = false
+  @Environment(\.stillAfterAMove) private var still
+  @Environment(\.isSeen) private var isSeen
+
+  func body(content: Content) -> some View {
+    content
+      .allowsHitTesting(!hasMoved)
+      .onChange(of: item) { if isSeen { hasMoved = true } }
+      .task(id: item) { if (try? await Task.sleep(for: still)) != nil { hasMoved = false } }
   }
 }

@@ -2,6 +2,8 @@ import TrackerConfig
 import TrackerCore
 
 struct NoticeWords: Equatable {
+  enum Sign { case needsOwner, changed, undone }
+
   enum Action: Hashable {
     case tryStart, tryLook, showFile, writeAgain
     case restore(ConfigFileID)
@@ -12,10 +14,19 @@ struct NoticeWords: Equatable {
       switch self {
       case .tryStart, .tryLook: "Try again"
       case .showFile: "Show in Finder"
+      case .restore: "Restore"
+      case .replaceWithStarter: "Replace"
+      case .writeAgain: "Write again"
+      case .undo: "Undo"
+      }
+    }
+
+    var label: String {
+      switch self {
+      case .tryStart, .tryLook, .showFile, .undo: title
       case .restore: "Restore last valid file"
       case .replaceWithStarter: "Replace with starter file"
       case .writeAgain: "Write file again"
-      case .undo: "Undo"
       }
     }
 
@@ -41,10 +52,12 @@ struct NoticeWords: Equatable {
     }
   }
 
+  let sign: Sign
   let text: String
   var issue: String?
   var detail: String?
-  var changes: [String] = []
+  var advice: String?
+  var changes: [ChangeWords] = []
   var technical: String?
   var caution: String?
   var action: Action?
@@ -63,27 +76,28 @@ struct NoticeWords: Equatable {
   ) -> NoticeWords? {
     switch line {
     case .startFailed:
-      startFailure.map { NoticeWords(text: $0.text, technical: $0.technical, action: .tryStart) }
+      startFailure.map { NoticeWords(sign: .needsOwner, text: $0.text, technical: $0.technical, action: .tryStart) }
     case .lookProblem:
-      NoticeWords(text: "The configuration file could not be read", action: .tryLook)
+      NoticeWords(sign: .needsOwner, text: "Configuration not read", action: .tryLook)
     case .conflict:
       NoticeWords(
-        text: "The file was edited before the app could write its change",
+        sign: .needsOwner, text: "Configuration conflict",
         issue: overview.conflict?.issues.first.map(words),
-        detail: "Copy your edit, remove the file, wait for the app to write it again, then edit the new file.",
+        advice: "The file was edited before the app could write its change. "
+          + "Copy your edit, remove the file, wait for the app to write it again, then edit the new file.",
         action: .showFile)
     case .invalidFile(let restored):
       NoticeWords(
-        text: "The configuration file has an error", issue: overview.issues.first.map(words),
+        sign: .needsOwner, text: "Configuration error", issue: overview.issues.first.map(words),
         caution: "Restoring loses the present text of the file.",
         action: overview.invalidFile.map { action(restoring: restored, replacing: $0) })
     case .writeFailed:
-      NoticeWords(text: "The configuration file could not be written", action: .writeAgain)
+      NoticeWords(sign: .needsOwner, text: "Configuration not written", action: .writeAgain)
     case .notice:
       overview.notice.map {
         NoticeWords(
-          text: "Configuration changed", detail: "From \(time.day($0.appliesFrom))",
-          changes: $0.changes.map(ChangeWords.of),
+          sign: .changed, text: "Configuration changed", detail: "From \(time.day($0.appliesFrom))",
+          changes: $0.changes.map(ChangeWords.init),
           caution: caution($0, versionInForce: overview.versionInForce),
           action: undo($0, versionInForce: overview.versionInForce))
       }

@@ -12,7 +12,7 @@ import Testing
     await start.start()
     #expect(
       start.failure
-        == Explanation(text: "The configuration could not be loaded.", technical: "the folder cannot be written"))
+        == Explanation(text: "Configuration not loaded", technical: "the folder cannot be written"))
     config.set { $0.start = {} }
     await start.start()
     #expect(start.failure == nil)

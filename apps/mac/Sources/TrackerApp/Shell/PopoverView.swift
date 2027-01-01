@@ -49,19 +49,22 @@ struct PopoverBody: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Look.Popover.spacing) {
-      OverviewView(overview: overview, solve: solve)
-      if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
-      if let configNotice, !configNotice.isSilent {
-        ConfigLineView(
-          words: configNotice.words, takenBack: configNotice.takenBackWords, banner: configNotice.banner,
-          isActing: configNotice.isActing, leads: overview.problem == nil
-        ) { action in
-          Task { await configNotice.act(action) }
+      VStack(alignment: .leading, spacing: 0) {
+        OverviewView(overview: overview, solve: solve)
+          .padding(.bottom, sessions == nil && configNotice?.shown == nil ? 0 : Look.Popover.spacing)
+        if let configNotice {
+          ConfigLineView(
+            shown: configNotice.shown, isActing: configNotice.isActing, leads: overview.problem == nil
+          ) { action in
+            Task { await configNotice.act(action) }
+          }
         }
+        if let sessions { SessionsView(model: sessions, importLine: importLine, showRecording: showRecording) }
       }
       Divider()
       PopoverFooter(settings: settings, quit: quit)
     }
+    .stillAfterAMove(of: configNotice?.shown)
     .padding(Look.Popover.padding)
     .frame(width: Look.Popover.width)
     .background { StateWash(indicator: overview.indicator, radius: Look.Popover.wash) }

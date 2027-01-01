@@ -81,7 +81,7 @@ final class NoticeModel {
     takenBack?.words(fileIsCurrent: overview?.state == .current && overview?.fileWriteFailed == false)
   }
 
-  var isSilent: Bool { words == nil && takenBackWords == nil && banner == nil }
+  var shown: ShownNotice? { ShownNotice(words: words, takenBack: takenBackWords, banner: banner) }
 
   func took(_ overview: ConfigOverview) {
     if let version = overview.versionInForce { takenBack?.took(versionInForce: version) }

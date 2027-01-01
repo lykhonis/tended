@@ -107,7 +107,7 @@ import TrackerConfig
       try await file.press()
       #expect(
         file.model.banner?.explanation.text == "The configuration changed again. The change was not undone.")
-      #expect(file.model.words?.changes == ["client-a, rate: 110 → 120"])
+      #expect(file.model.words?.changes.map(\.sentence) == ["client-a, rate: 110 → 120"])
       #expect(file.model.words?.action == nil && file.model.words?.heldBack == undoLater)
       #expect(try file.text == Self.rate(120))
       file.reopen()

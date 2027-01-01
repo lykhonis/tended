@@ -1,5 +1,5 @@
 struct TakenBack: Equatable {
-  let changes: [String]
+  let changes: [ChangeWords]
   let versionInForce: Int
   var holdsStarter: Bool
 
@@ -9,7 +9,8 @@ struct TakenBack: Equatable {
 
   func words(fileIsCurrent: Bool) -> NoticeWords {
     NoticeWords(
-      text: "Change undone", detail: holdsStarter && fileIsCurrent ? "The file now holds the starter file." : nil,
-      changes: changes)
+      sign: .undone, text: "Change undone",
+      detail: holdsStarter && fileIsCurrent ? "The file now holds the starter file." : nil,
+      changes: changes.map(\.undone))
   }
 }

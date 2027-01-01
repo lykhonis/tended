@@ -34,7 +34,9 @@ final class KeyboardWindow: NSPanel {
 
   func open(_ view: some View) async throws {
     try #require(OneKeyboard.isHeld && Self.answersForTheApplication)
-    let content = NSHostingView(rootView: view.modifier(FocusWithin(hasFocus: hasFocus)))
+    // macOS draws no frame of a window off the screen, so an animation there would never end.
+    let content = NSHostingView(
+      rootView: view.transaction { $0.disablesAnimations = true }.modifier(FocusWithin(hasFocus: hasFocus)))
     contentView = content
     setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
     layoutIfNeeded()

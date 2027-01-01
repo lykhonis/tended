@@ -26,6 +26,6 @@ import TrackerCore
     ),
   ])
   func aChangeIsNamedByItsPlaceWithTheValueBeforeAndAfter(change: ConfigChange, words: String) {
-    #expect(ChangeWords.of(change) == words)
+    #expect(ChangeWords(change).sentence == words)
   }
 }

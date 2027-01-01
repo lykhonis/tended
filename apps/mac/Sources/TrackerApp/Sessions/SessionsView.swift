@@ -9,6 +9,7 @@ struct SessionsView: View {
   @FocusState private var isFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isSeen) private var isSeen
+  @Environment(\.openingsWithKey) private var openingsWithKey
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -72,6 +73,7 @@ struct SessionsView: View {
     .onKeyPress(.tab) { markOnTab() }
     .onChange(of: isFocused) { focusChanged() }
     .onChange(of: isSeen, initial: true) { if isSeen { isFocused = true } }
+    .onChange(of: openingsWithKey) { isFocused = true }
     .onScrollPhaseChange { if $1 == .interacting { model.stopFollowingTheOpening() } }
     // At the closing, because scrolling back slows the opening.
     .onChange(of: isSeen) {
