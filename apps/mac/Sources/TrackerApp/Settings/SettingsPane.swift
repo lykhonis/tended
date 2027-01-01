@@ -1,7 +1,7 @@
 import Observation
 
 /// A topic of the settings window. A new one needs a case here and its content in `SettingsView`.
-enum SettingsPane: CaseIterable, Identifiable {
+enum SettingsPane: String, CaseIterable, Identifiable {
   case general, recording
 
   var id: Self { self }
@@ -24,5 +24,14 @@ enum SettingsPane: CaseIterable, Identifiable {
 @MainActor @Observable
 final class SettingsModel {
   /// The pane that is shown, or that the window opens with.
-  var pane = SettingsPane.general
+  var pane: SettingsPane {
+    didSet { preferences.store(pane.rawValue, for: .settingsPane) }
+  }
+
+  private let preferences: any Preferences
+
+  init(preferences: any Preferences) {
+    self.preferences = preferences
+    pane = preferences.string(for: .settingsPane).flatMap(SettingsPane.init) ?? .general
+  }
 }

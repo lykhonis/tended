@@ -17,4 +17,8 @@ import Testing
     #expect(BuildMode(isDebug: true, isInSandbox: false).mayWritePreferences)
     #expect(BuildMode(isDebug: false, isInSandbox: false).mayWritePreferences)
   }
+
+  @Test func thePanesAreStoredUnderTheseWords() {
+    #expect(SettingsPane.allCases.map(\.rawValue) == ["general", "recording"])
+  }
 }
