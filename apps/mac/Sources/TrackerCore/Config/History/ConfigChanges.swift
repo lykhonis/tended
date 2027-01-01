@@ -1,13 +1,3 @@
-private enum RuleKey: String {
-  case sites, apps, host, port, path, project, bundle, ignoredSites, ignoredApps
-}
-
-private enum CaptureKey: String {
-  static let section = "capture"
-
-  case windows, chromeTabs, excludedApps, excludedSites
-}
-
 extension Config {
   /// What differs between two documents, as the file would write it. A side that has no such client, project or folder
   /// has no value; a value that is only its default there is no change. The order of a list is no change either.
@@ -23,9 +13,9 @@ extension Config {
         to: folder.new)
     }
     let ignoredSites = changes(
-      ofItemsAt: [RuleKey.ignoredSites.rawValue], from: old.ignoredSites.map(\.text), to: new.ignoredSites.map(\.text))
+      ofItemsAt: [ConfigFields.ignoredSites.name], from: old.ignoredSites.map(\.text), to: new.ignoredSites.map(\.text))
     let ignoredApps = changes(
-      ofItemsAt: [RuleKey.ignoredApps.rawValue], from: old.ignoredApps, to: new.ignoredApps)
+      ofItemsAt: [ConfigFields.ignoredApps.name], from: old.ignoredApps, to: new.ignoredApps)
     return settings + clients + ignored + shared + ignoredSites + ignoredApps
       + changes(from: old.capture, to: new.capture)
   }
@@ -92,49 +82,31 @@ extension Config {
 
   private static func changesOfRules(of client: Pair<ConfigClient>, at place: [String]) -> [ConfigChange] {
     let sites = pairs(client.old?.sites ?? [], client.new?.sites ?? [], by: \.site.text).flatMap { site in
-      let place = place + [RuleKey.sites.rawValue, site.id]
-      return [
-        change(at: place, .host, from: site.old?.site.host, to: site.new?.site.host),
-        change(at: place, .port, from: site.old?.site.port.configText, to: site.new?.site.port.configText),
-        change(at: place, .path, from: site.old?.site.path, to: site.new?.site.path),
-        change(at: place, .project, from: site.old?.projectID, to: site.new?.projectID),
-      ]
+      let place = place + [ConfigFields.Client.sites.name, site.id]
+      return changes(ConfigFields.Site.pattern, at: place, from: site.old?.site, to: site.new?.site)
+        + changes([ConfigFields.Site.project.field], at: place, from: site.old, to: site.new)
     }
     let apps = pairs(client.old?.apps ?? [], client.new?.apps ?? [], by: \.bundleID).flatMap { app in
-      let place = place + [RuleKey.apps.rawValue, app.id]
-      return [
-        change(at: place, .bundle, from: app.old?.bundleID, to: app.new?.bundleID),
-        change(at: place, .project, from: app.old?.projectID, to: app.new?.projectID),
-      ]
+      changes(
+        ConfigFields.App.all, at: place + [ConfigFields.Client.apps.name, app.id], from: app.old, to: app.new)
     }
-    return (sites + apps).compactMap(\.self)
+    return sites + apps
   }
 
   private static func changes(from old: CaptureSettings, to new: CaptureSettings) -> [ConfigChange] {
-    func place(_ key: CaptureKey) -> [String] { [CaptureKey.section, key.rawValue] }
-    let switches = [
-      change(at: place(.windows), from: old.windows.configText, to: new.windows.configText),
-      change(at: place(.chromeTabs), from: old.chromeTabs.configText, to: new.chromeTabs.configText),
-    ]
-    return switches.compactMap(\.self)
-      + changes(ofItemsAt: place(.excludedApps), from: old.excludedApps, to: new.excludedApps)
-      + changes(ofItemsAt: place(.excludedSites), from: old.excludedSites, to: new.excludedSites)
+    let place = [ConfigFields.capture.name]
+    return changes(ConfigFields.Capture.switches, at: place, from: old, to: new)
+      + changes(
+        ofItemsAt: place + [ConfigFields.Capture.excludedApps.name], from: old.excludedApps, to: new.excludedApps)
+      + changes(
+        ofItemsAt: place + [ConfigFields.Capture.excludedSites.name], from: old.excludedSites, to: new.excludedSites)
   }
 
   private static func changes(
     ofItemsAt place: [String], from old: [String], to new: [String]
   ) -> [ConfigChange] {
-    pairs(old, new, by: \.self).compactMap { change(at: place + [$0.id], from: $0.old, to: $0.new) }
-  }
-
-  private static func change(
-    at place: [String], _ key: RuleKey, from before: String?, to after: String?
-  ) -> ConfigChange? {
-    change(at: place + [key.rawValue], from: before, to: after)
-  }
-
-  private static func change(at place: [String], from before: String?, to after: String?) -> ConfigChange? {
-    before == after ? nil : ConfigChange(path: path(place), before: before, after: after)
+    pairs(old, new, by: \.self).filter { $0.old != $0.new }
+      .map { ConfigChange(path: path(place + [$0.id]), before: $0.old, after: $0.new) }
   }
 
   private static func changes<Owner>(
@@ -162,21 +134,20 @@ extension ConfigChange {
   /// The source that is switched on, or the exclusion that goes; nil when the change widens nothing.
   public var captureWidening: CaptureWideningKind? {
     let parts = Config.pathParts(path)
-    guard parts.first == CaptureKey.section, parts.count > 1, let key = CaptureKey(rawValue: parts[1]) else {
-      return nil
-    }
+    guard parts.first == ConfigFields.capture.name, parts.count > 1 else { return nil }
     let isSwitchedOn = after == true.configText
     let excludedBefore = after == nil ? before : nil
-    return switch key {
-    case .windows: isSwitchedOn ? .source(.windows) : nil
-    case .chromeTabs: isSwitchedOn ? .source(.chromeTabs) : nil
-    case .excludedApps: excludedBefore.map { .app(bundleID: $0) }
-    case .excludedSites: excludedBefore.map { .site(host: $0) }
+    return switch parts[1] {
+    case ConfigFields.Capture.windows.field.key.name: isSwitchedOn ? .source(.windows) : nil
+    case ConfigFields.Capture.chromeTabs.field.key.name: isSwitchedOn ? .source(.chromeTabs) : nil
+    case ConfigFields.Capture.excludedApps.name: excludedBefore.map { .app(bundleID: $0) }
+    case ConfigFields.Capture.excludedSites.name: excludedBefore.map { .site(host: $0) }
+    default: nil
     }
   }
 
   public var widensCapture: Bool { captureWidening != nil }
 
   /// False for every path under `/capture`.
-  public var hasStartDay: Bool { Config.pathParts(path).first != CaptureKey.section }
+  public var hasStartDay: Bool { Config.pathParts(path).first != ConfigFields.capture.name }
 }
