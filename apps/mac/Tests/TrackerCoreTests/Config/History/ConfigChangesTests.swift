@@ -323,7 +323,7 @@ enum RulePart: CaseIterable {
 struct RandomCapture<Generator: RandomNumberGenerator> {
   var generator: Generator
 
-  private static var sites: [SitePattern] {
+  static var sites: [SitePattern] {
     [
       SitePattern(host: "client-a.example", port: nil, path: nil),
       SitePattern(host: "code.example", port: nil, path: nil),
@@ -333,7 +333,7 @@ struct RandomCapture<Generator: RandomNumberGenerator> {
       SitePattern(host: "localhost", port: 8080, path: nil),
     ]
   }
-  private static var apps: [String] { ["com.example.designtool", "com.example.game", "com.example.chat"] }
+  static var apps: [String] { ["com.example.designtool", "com.example.game", "com.example.chat"] }
   private static var hosts: [String] { ["bank.example", "mail.example", "code.example"] }
 
   mutating func chance(_ percent: Int) -> Bool { Int.random(in: 0..<100, using: &generator) < percent }

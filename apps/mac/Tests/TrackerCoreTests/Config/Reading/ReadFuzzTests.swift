@@ -9,6 +9,8 @@ private struct RandomTrees {
   private static let keys = [
     "version", "settings", "clients", "ignoredFolders", "id", "name", "archived", "rate", "currency", "agentRate",
     "agentBilled", "projects", "folders", "path", "project", "idleAfterSeconds", "roundingMode", "<<", "", "é~/",
+    "sites", "apps", "host", "port", "bundle", "ignoredSites", "ignoredApps", "capture", "windows", "chromeTabs",
+    "excludedApps", "excludedSites",
   ]
   private static let texts = [
     "1", "2", "", "no", "true", "client-a", "client-b", "website", "/", "/work", "/work/../a", "100.1234", "1e400",
@@ -16,6 +18,8 @@ private struct RandomTrees {
     "-1", "EUR", "ABC", "\u{212A}RW", "none", "99999999999999999999", "9999999999999999999999999999999999999999", "\n",
     "\0",
     "\u{301}", "/\u{301}", "👩‍💻", "a\u{202E}b", String(repeating: "\u{301}\u{316}", count: 40), "/a\u{7}",
+    "code.example", "Code.example", "443", "0", "65536", "/client-a", "/client-a/", "com.example.chat",
+    "com.example.Chat",
   ]
 
   mutating func integer(_ range: ClosedRange<Int>) -> Int {

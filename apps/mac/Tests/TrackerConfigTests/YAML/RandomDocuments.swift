@@ -33,7 +33,13 @@ struct RandomDocuments<Generator: RandomNumberGenerator> {
         id: "client-\(number)", name: "\(text())\(number)", archived: integer(0...1) == 0, terms: terms,
         projects: [ConfigProject(id: "1e3", name: text(), archived: false)],
         folders: [ConfigFolder(path: "/\(number)/\(text())", projectID: integer(0...1) == 0 ? "1e3" : nil)],
-        sites: [], apps: [])
+        sites: (0..<integer(0...2)).map {
+          ConfigSite(site: site("site-\($0).client-\(number).example"), projectID: integer(0...1) == 0 ? "1e3" : nil)
+        },
+        apps: (0..<integer(0...2)).map {
+          ConfigApp(
+            bundleID: "com.Example.client-\(number).App\($0)", projectID: integer(0...1) == 0 ? "1e3" : nil)
+        })
     }
     let settings = GlobalSettings(
       idleAfterSeconds: integer(120...3600), attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 180,
@@ -41,6 +47,24 @@ struct RandomDocuments<Generator: RandomNumberGenerator> {
     return ConfigDocument(
       settings: settings, clients: clients, ignoredFolders: (0..<integer(0...3)).map { "/ignored/\($0)/\(text())" },
       sharedFolders: (0..<integer(0...3)).map { ConfigSharedFolder(path: "/shared/\($0)/\(text())") },
-      ignoredSites: [], ignoredApps: [], capture: .defaults)
+      ignoredSites: (0..<integer(0...2)).map { site("ignored-\($0).example") },
+      ignoredApps: (0..<integer(0...2)).map { "com.example.ignored\($0)" }, capture: capture())
+  }
+
+  private mutating func site(_ host: String) -> SitePattern {
+    SitePattern(
+      host: host, port: integer(0...1) == 0 ? integer(1...65_535) : nil,
+      path: integer(0...1) == 0 ? "/\(textOfAPath())/x" : nil)
+  }
+
+  private mutating func textOfAPath() -> String {
+    String(String.UnicodeScalarView(text().unicodeScalars.filter { $0 != "?" && $0 != "#" }))
+  }
+
+  private mutating func capture() -> CaptureSettings {
+    CaptureSettings(
+      windows: integer(0...1) == 0, chromeTabs: integer(0...1) == 0,
+      excludedApps: (0..<integer(0...2)).map { "com.example.Excluded-\($0)" },
+      excludedSites: (0..<integer(0...2)).map { "1e\($0)" })
   }
 }

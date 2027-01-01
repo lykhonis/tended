@@ -54,7 +54,7 @@ import TrackerCore
 /// Each place of a file or a document that can hold a text.
 enum Place: CaseIterable, Sendable {
   case key, keyOfAClient, keyOfAFolder, version, setting, choice, boolean, rate, currency, clientID, clientName
-  case projectID, projectName, folder, projectOfAFolder, ignoredFolder
+  case projectID, projectName, folder, projectOfAFolder, ignoredFolder, host, sitePath, bundle, ignoredApp, excludedSite
   case documentID, documentName, documentCurrency, documentAgentCurrency, documentFolder, documentProjectOfAFolder
 
   var expected: [ConfigIssueCode] {
@@ -66,6 +66,9 @@ enum Place: CaseIterable, Sendable {
     case .currency, .documentCurrency, .documentAgentCurrency: [.invalidCurrency]
     case .clientID, .projectID, .projectOfAFolder, .documentID, .documentProjectOfAFolder: [.invalidID]
     case .folder, .ignoredFolder, .documentFolder: [.invalidPath]
+    case .host, .excludedSite: [.invalidHost]
+    case .sitePath: [.invalidSitePath]
+    case .bundle, .ignoredApp: [.invalidBundle]
     }
   }
 
@@ -89,6 +92,12 @@ enum Place: CaseIterable, Sendable {
     case .folder: read([clients([list("folders", [entry("path", "/" + text)])])])
     case .projectOfAFolder: read([clients([list("folders", [entry("path", "/a"), entry("project", text)])])])
     case .ignoredFolder: read([ignored(["/" + text])])
+    case .host: read([list("ignoredSites", [entry("host", text)])])
+    case .sitePath: read([list("ignoredSites", [entry("host", "a"), entry("path", "/" + text)])])
+    case .bundle: read([clients([list("apps", [entry("bundle", text)])])])
+    case .ignoredApp: read([texts("ignoredApps", [text])])
+    case .excludedSite:
+      read([ConfigTreeEntry(key: "capture", keyMark: nil, value: .map([texts("excludedSites", [text])], nil))])
     case .documentID: validate(client(text, name: "A"))
     case .documentName: validate(client("a", name: text))
     case .documentCurrency: validate(client("a", terms(amount(1, text))))
@@ -130,7 +139,11 @@ private func list(_ key: String, _ entries: [ConfigTreeEntry]) -> ConfigTreeEntr
 }
 
 private func ignored(_ paths: [String]) -> ConfigTreeEntry {
-  ConfigTreeEntry(key: "ignoredFolders", keyMark: nil, value: .list(paths.map { scalar($0) }, nil))
+  texts("ignoredFolders", paths)
+}
+
+private func texts(_ key: String, _ items: [String]) -> ConfigTreeEntry {
+  ConfigTreeEntry(key: key, keyMark: nil, value: .list(items.map { scalar($0) }, nil))
 }
 
 private func file(_ entries: [ConfigTreeEntry]) -> ConfigTree {

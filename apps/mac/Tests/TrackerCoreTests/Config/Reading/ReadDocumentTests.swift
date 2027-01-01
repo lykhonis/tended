@@ -133,6 +133,70 @@ import TrackerCore
     #expect(try readDocument(SampleYAML.tree("version: 1\nignoredFolders:\n  - \(path)")).ignoredFolders == [path])
   }
 
+  @Test func sitesThatDifferInHostPortOrPathAndListsOfAnotherKindMayStandBesideEachOther() throws {
+    let read = try readDocument(
+      SampleYAML.tree(
+        """
+        version: 1
+        clients:
+          - id: a
+            name: A
+            sites:
+              - host: code.example
+              - host: code.example
+                port: 443
+              - host: code.example
+                path: /a
+              - host: code.example
+                path: /A
+              - host: www.code.example
+                port: 65535
+            apps:
+              - bundle: com.example.x
+        ignoredSites:
+          - host: 127.0.0.1
+            port: 1
+        ignoredApps:
+          - com.example.x.helper
+        capture:
+          excludedApps:
+            - com.example.x
+          excludedSites:
+            - code.example
+            - www.code.example
+        """))
+    #expect(
+      read.clients.first?.sites.map(\.site.text) == [
+        "code.example", "code.example:443", "code.example/a", "code.example/A", "www.code.example:65535",
+      ])
+    #expect(read.ignoredSites == [SitePattern(host: "127.0.0.1", port: 1, path: nil)])
+    #expect(read.capture.excludedApps == ["com.example.x"])
+    #expect(read.capture.excludedSites == ["code.example", "www.code.example"])
+  }
+
+  @Test func chromeTabsAloneIsNoIssue() throws {
+    let read = try readDocument(SampleYAML.tree("version: 1\ncapture:\n  chromeTabs: true"))
+    #expect(read.capture == CaptureSettings.defaults.replacing(chromeTabs: true))
+  }
+
+  @Test(arguments: ["capture:\n  windows: false", "capture:\n  chromeTabs: false\n  windows: false"])
+  func captureWithDefaultsAloneIsTheEmptyConfigurationAndIsNotWritten(lines: String) throws {
+    let read = try readDocument(SampleYAML.tree("version: 1\n\(lines)"))
+    #expect(read == Config.empty)
+    #expect(Config.write(read) == Config.write(Config.empty))
+  }
+
+  @Test func aHostAndABundleOfTheLargestLengthAreRead() throws {
+    let host = String(repeating: "a", count: 253)
+    let bundle = String(repeating: "B", count: 255)
+    let path = "/" + String(repeating: "c", count: 1023)
+    let read = try readDocument(
+      SampleYAML.tree(
+        "version: 1\nignoredSites:\n  - host: \(host)\n    path: \(path)\nignoredApps:\n  - \(bundle)"))
+    #expect(read.ignoredSites == [SitePattern(host: host, port: nil, path: path)])
+    #expect(read.ignoredApps == [bundle])
+  }
+
   @Test func projectsOfTwoClientsMayShareAnIdentifier() throws {
     let projects = [ConfigProject(id: "website", name: "Website", archived: false)]
     let both = document([client("a", projects: projects), client("b", projects: projects)])

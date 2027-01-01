@@ -9,10 +9,16 @@ import TrackerTestSupport
 /// Random sequences of submits, undos, moved days, edits, deletions, files that cannot be read, choices, failed writes,
 /// failed stores, journeys and stops, some of them in the middle of a look or of a write. `Journal` tells what must be in force and in the file.
 @Suite struct RandomSequenceTests {
+  private static let captures = [
+    CaptureSettings(windows: true, chromeTabs: false, excludedApps: [], excludedSites: ["bank.example"]),
+    CaptureSettings(windows: false, chromeTabs: true, excludedApps: ["com.example.chat"], excludedSites: []),
+  ]
   private static let edits: [String] =
     (100...103).flatMap { rate in
       [handText(rate: "\(rate)"), appText(sample(rate: Decimal(rate))), handText(rate: "\(rate)", second: true)]
-    } + [emptyText, brokenText, String(handText(rate: "100").dropLast(8)), "", handText(rate: "-1")]
+    } + captures.map { handText(rate: "100", capture: $0) } + [
+      emptyText, brokenText, String(handText(rate: "100").dropLast(8)), "", handText(rate: "-1"),
+    ]
 
   /// The status names each by another text.
   private static let unreadable: [ConfigFileContent] = [
@@ -80,7 +86,9 @@ import TrackerTestSupport
       let submitted = journal.submitted
       switch step {
       case 0, 1:
+        let capture = isLucky(3) ? Self.captures.randomElement(using: &random) : nil
         let document = sample(rate: Decimal(Int.random(in: 100...103, using: &random)), second: isLucky(3))
+          .replacing(capture: capture)
         let day = isLucky(3) ? day() : nil
         let result = try? await service.submit(document, appliesFrom: day, versionInForce: journal.latest)
         if case .accepted(let version) = result {
@@ -181,6 +189,9 @@ import TrackerTestSupport
     let overview = await service.overview
     if let version = overview.versionInForce {
       #expect(version == journal.latest, "after \(steps) \(journal.log)")
+      #expect(overview.capture == journal.capture, "after \(steps) \(journal.log)")
+    } else {
+      #expect(overview.capture == .defaults, "after \(steps) \(journal.log)")
     }
     if let notice = overview.notice {
       #expect(notice.version == journal.notice?.version, "after \(steps) \(journal.log)")
@@ -213,6 +224,7 @@ import TrackerTestSupport
     #expect(overview.notice?.appliesFrom == journal.notice?.day, "after \(steps) \(journal.log)")
     #expect(try bench.statusText("appliesFrom") == journal.appliesFrom, "after \(steps) \(journal.log)")
     #expect(overview.versionInForce == journal.latest, "after \(steps) \(journal.log)")
+    #expect(overview.capture == journal.capture, "after \(steps) \(journal.log)")
     #expect(try bench.statusText("version") == journal.latest.map(String.init))
     if overview.state == .current, overview.lookProblem == nil, !overview.fileWriteFailed {
       #expect(try bench.statusText("fileSHA256") == sha(journal.inForce), "after \(steps) \(journal.log)")

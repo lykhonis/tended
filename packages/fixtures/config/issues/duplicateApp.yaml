@@ -1,0 +1,10 @@
+version: 1
+clients:
+  - id: client-a
+    name: "Client A"
+    apps:
+      - bundle: com.example.designtool
+  - id: client-b
+    name: "Client B"
+    apps:
+      - bundle: com.example.DesignTool

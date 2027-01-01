@@ -10,6 +10,7 @@ struct ConfigNode {
 enum ConfigItemName {
   case value
   case valueOf(ConfigKey)
+  case site
 }
 
 /// A map of the file, with the values of the keys it may have.
@@ -45,7 +46,15 @@ struct ConfigNodeMap {
     switch name {
     case .value: text(of: value, type: type)
     case .valueOf(let key): text(of: key, in: value)
+    case .site: site(value)?.text
     }
+  }
+
+  private static func site(_ value: ConfigTree) -> SitePattern? {
+    guard let host = text(of: ConfigFields.Site.host.key, in: value) else { return nil }
+    return SitePattern(
+      host: host, port: text(of: ConfigFields.Site.port.field.key, in: value).flatMap { Int($0) },
+      path: text(of: ConfigFields.Site.path.field.key, in: value))
   }
 
   private static func text(of key: ConfigKey, in value: ConfigTree) -> String? {

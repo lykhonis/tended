@@ -32,7 +32,8 @@ extension ConfigType {
     // Without quotes, an editor sees a number.
     case .amount: ["type": .list([.text("string"), .text("number")]), "minimum": .integer(0)]
     case .currency: ["type": .text("string")]
-    case .path(let maximumLength): ["type": .text("string"), "maxLength": .integer(maximumLength)]
+    case .path(let maximumLength), .host(let maximumLength), .sitePath(let maximumLength), .bundle(let maximumLength):
+      ["type": .text("string"), "maxLength": .integer(maximumLength)]
     case .text(let length, _), .line(let length):
       ["type": .text("string"), "minLength": .integer(length.lowerBound), "maxLength": .integer(length.upperBound)]
     case .list(let item): ["type": .text("array"), "items": .object(item.schema)]
@@ -54,7 +55,7 @@ extension ConfigType {
     switch self {
     case .integer: Int(text).map(JSONValue.integer)
     case .boolean: Bool(text).map(JSONValue.boolean)
-    case .choice, .amount, .currency, .text, .line, .path: .text(text)
+    case .choice, .amount, .currency, .text, .line, .path, .host, .sitePath, .bundle: .text(text)
     case .list, .map: nil
     }
   }

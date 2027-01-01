@@ -60,7 +60,9 @@ import Yams
   }
 
   @Test func theFixturesGiveTheTreeOfYams() throws {
-    for name in ["valid", "traps/client-named-no", "traps/id-1e3", "traps/merge-key", "traps/quoted-number"] {
+    for name in [
+      "valid", "every-key", "traps/client-named-no", "traps/id-1e3", "traps/merge-key", "traps/quoted-number",
+    ] {
       expectAResult(try Data(contentsOf: Fixtures.url("config/\(name).yaml")))
     }
   }

@@ -1,0 +1,68 @@
+version: 1
+
+settings:
+  idleAfterSeconds: 240
+  attendedWaitLimitSeconds: 600
+  readingSecondsPer1000Tokens: 120
+  readingLimitSeconds: 300
+  agentRunLimitSeconds: 3600
+  roundingStepMinutes: 6
+  roundingMode: nearest
+
+clients:
+  - id: client-a
+    name: "Client A"
+    archived: true
+    rate: "100.00"
+    currency: EUR
+    agentBilled: false
+    agentRate: "50.00"
+    agentGrouping: merged
+    attendedWaitBilled: false
+    attendedWaitLimitSeconds: 300
+    roundingStepMinutes: 10
+    roundingMode: none
+    projects:
+      - id: website
+        name: "Website"
+        archived: true
+    folders:
+      - path: /Users/example/work/client-a
+        project: website
+    sites:
+      - host: client-a.example
+      - host: code.example
+        path: /client-a
+        project: website
+      - host: localhost
+        port: 3000
+      - host: code.example
+        port: 8443
+        path: /client-a/Docs
+    apps:
+      - bundle: com.example.designtool
+        project: website
+      - bundle: com.example.Notes
+
+ignoredFolders:
+  - /Users/example/play
+
+sharedFolders:
+  - path: /Users/example/work/shared
+
+ignoredSites:
+  - host: video.example
+  - host: code.example
+    port: 443
+    path: /play
+
+ignoredApps:
+  - com.example.game
+
+capture:
+  windows: true
+  chromeTabs: true
+  excludedApps:
+    - com.example.chat
+  excludedSites:
+    - bank.example

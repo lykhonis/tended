@@ -1,0 +1,12 @@
+version: 1
+clients:
+  - id: client-a
+    name: "Client A"
+    sites:
+      - host: code.example
+        port: 8443
+        path: /client-a
+ignoredSites:
+  - host: code.example
+    port: 8443
+    path: /client-a

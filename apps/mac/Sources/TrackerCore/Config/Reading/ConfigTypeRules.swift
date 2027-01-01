@@ -9,6 +9,9 @@ extension ConfigType {
     case .currency: "^[A-Z]{3}$"
     case .line: "^[^\(RefusedCharacters.pattern)]*$"
     case .path: "^(?:/(?!\\.\\.?(?![^/]))[^/\(RefusedCharacters.pattern)]+)+$"
+    case .host: "^[a-z0-9-]+(\\.[a-z0-9-]+)*$"
+    case .sitePath: "^/[^?#\(RefusedCharacters.pattern)]*[^/?#\(RefusedCharacters.pattern)]$"
+    case .bundle: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$"
     case .integer, .boolean, .choice, .list, .map: nil
     }
   }
@@ -29,6 +32,14 @@ extension ConfigType {
     case .path(let maximumLength):
       "an absolute path of at most \(maximumLength) characters, with no empty, `.` or `..` part, no slash at its end, "
         + "and no \(RefusedCharacters.description)"
+    case .host(let maximumLength):
+      "a host of at most \(maximumLength) lower-case letters, digits and hyphens, with single dots between its names, "
+        + "no scheme and no port"
+    case .sitePath(let maximumLength):
+      "a path of at most \(maximumLength) characters that begins with `/`, with no slash at its end, no `?`, no `#`, "
+        + "and no \(RefusedCharacters.description)"
+    case .bundle(let maximumLength):
+      "a bundle identifier of at most \(maximumLength) letters, digits and hyphens, with single dots between its parts"
     case .list: "a list"
     case .map: "a map"
     }
@@ -58,7 +69,7 @@ extension ConfigType {
     case .integer: !quoted && matches(text, "^[0-9]+$")
     case .boolean: !quoted && Self.booleans.contains(text)
     case .choice(let choices): choices.contains(text)
-    case .amount, .path: matches(text, pattern)
+    case .amount, .path, .host, .sitePath, .bundle: matches(text, pattern)
     case .currency: matches(text, pattern) && Money.fractionDigits(currency: text) != nil
     case .text(let length, _), .line(let length):
       length.contains(text.unicodeScalars.count) && matches(text, pattern)
@@ -75,7 +86,8 @@ extension ConfigType {
     case .amount: Self.exactDigits + 1
     case .currency: 3
     case .text(let length, _), .line(let length): length.upperBound
-    case .path(let maximumLength): maximumLength
+    case .path(let maximumLength), .host(let maximumLength), .sitePath(let maximumLength), .bundle(let maximumLength):
+      maximumLength
     case .list, .map: 0
     }
   }
@@ -88,6 +100,9 @@ extension ConfigType {
     case .currency: .invalidCurrency
     case .text: .invalidID
     case .path: .invalidPath
+    case .host: .invalidHost
+    case .sitePath: .invalidSitePath
+    case .bundle: .invalidBundle
     }
   }
 
