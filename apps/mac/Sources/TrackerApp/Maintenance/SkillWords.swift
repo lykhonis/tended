@@ -39,7 +39,8 @@ struct SkillConfirmation: Equatable {
   var note: String {
     leavesSkillOut
       ? "Another folder is in the place of the skill, so the skill is left out."
-      : "An agent that reads the configuration sends client names, rates and folder paths to its model provider."
+      : "An agent that reads the configuration sends client names, rates, folder paths, and site and app rules "
+        + "to its model provider."
   }
 
   var replacement: String? {
