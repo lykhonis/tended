@@ -107,7 +107,7 @@ private struct NoticeLines: View {
   let banner: Banner?
 
   var body: some View {
-    if !words.changes.isEmpty { ChangeList(changes: words.changes) }
+    if !words.changes.isEmpty { NoticeList(items: words.changes, entry: ChangeEntry.init) }
     if let technical = words.technical {
       TechnicalDetails(text: technical)
         .font(.callout)
@@ -138,32 +138,6 @@ private struct RefusalLine: View {
       ExplanationView(explanation: banner.explanation)
         .font(.callout)
     }
-  }
-}
-
-private struct ChangeList: View {
-  let changes: [ChangeWords]
-
-  var body: some View {
-    ScrollView {
-      Group {
-        // A lazy stack guesses its height, so it stands only where any entries fill the largest height.
-        if changes.count < NoticeLook.entriesThatFillTheList {
-          VStack(spacing: 0) { entries }
-        } else {
-          LazyVStack(spacing: 0) { entries }
-        }
-      }
-      .padding(.leading, Look.Session.textIndent)
-    }
-    .scrollBounceBehavior(.basedOnSize)
-    .scrollIndicatorsFlash(onAppear: true)
-    .frame(maxHeight: NoticeLook.listHeight)
-    .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private var entries: some View {
-    ForEach(Array(changes.enumerated()), id: \.offset) { _, change in ChangeEntry(change: change) }
   }
 }
 
