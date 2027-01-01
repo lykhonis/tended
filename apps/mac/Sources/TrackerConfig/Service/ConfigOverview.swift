@@ -57,6 +57,8 @@ public struct ConfigOverview: Sendable, Equatable {
   public let versionInForce: Int?
   public let capture: CaptureSettings
   public let notice: ConfigNotice?
+  /// Every change from the file that widened what is recorded and that the owner has not reviewed, the oldest first.
+  public let captureWidenings: [CaptureWidening]
   /// In the state `conflict`.
   public let conflict: ConfigConflict?
   /// The configuration file could not be written, and file and store have not agreed since.
@@ -68,8 +70,8 @@ public struct ConfigOverview: Sendable, Equatable {
 
   public init(
     state: ConfigFileState, issues: [ConfigIssue], versionInForce: Int?, capture: CaptureSettings,
-    notice: ConfigNotice?, conflict: ConfigConflict?, fileWriteFailed: Bool, fileDiffersFromAppLayout: Bool,
-    lookProblem: ConfigLookProblem? = nil, invalidFile: ConfigFileID? = nil
+    notice: ConfigNotice?, captureWidenings: [CaptureWidening], conflict: ConfigConflict?, fileWriteFailed: Bool,
+    fileDiffersFromAppLayout: Bool, lookProblem: ConfigLookProblem? = nil, invalidFile: ConfigFileID? = nil
   ) {
     self.state = state
     self.issues = issues
@@ -77,6 +79,7 @@ public struct ConfigOverview: Sendable, Equatable {
     self.versionInForce = versionInForce
     self.capture = capture
     self.notice = notice
+    self.captureWidenings = captureWidenings
     self.conflict = conflict
     self.fileWriteFailed = fileWriteFailed
     self.fileDiffersFromAppLayout = fileDiffersFromAppLayout

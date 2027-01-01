@@ -9,11 +9,11 @@ extension ConfigOverview {
     state: ConfigFileState = .current, issues: [ConfigIssue] = [], versionInForce: Int? = 1,
     notice: ConfigNotice? = nil, conflict: ConfigConflict? = nil, fileWriteFailed: Bool = false,
     fileDiffersFromAppLayout: Bool = false, lookProblem: ConfigLookProblem? = nil,
-    invalidFile: ConfigFileID = .broken
+    invalidFile: ConfigFileID = .broken, captureWidenings: [CaptureWidening] = []
   ) -> ConfigOverview {
     ConfigOverview(
       state: state, issues: issues, versionInForce: versionInForce, capture: .defaults, notice: notice,
-      conflict: conflict,
+      captureWidenings: captureWidenings, conflict: conflict,
       fileWriteFailed: fileWriteFailed, fileDiffersFromAppLayout: fileDiffersFromAppLayout, lookProblem: lookProblem,
       invalidFile: state == .invalid ? invalidFile : nil)
   }

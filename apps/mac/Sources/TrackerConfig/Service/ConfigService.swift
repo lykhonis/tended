@@ -25,8 +25,8 @@ public actor ConfigService {
 
   /// What the service shows now.
   public private(set) var overview = ConfigOverview(
-    state: .current, issues: [], versionInForce: nil, capture: .defaults, notice: nil, conflict: nil,
-    fileWriteFailed: false, fileDiffersFromAppLayout: false)
+    state: .current, issues: [], versionInForce: nil, capture: .defaults, notice: nil, captureWidenings: [],
+    conflict: nil, fileWriteFailed: false, fileDiffersFromAppLayout: false)
   /// A stream of its own for each caller: the overview as it is now, and then each time it has changed. A listener that
   /// is slow gets the latest.
   public var updates: AsyncStream<ConfigOverview> {
@@ -291,6 +291,15 @@ public actor ConfigService {
     }
   }
 
+  /// The owner has seen every change that widened what is recorded up to this version. Throws the error of the store
+  /// when nothing was stored.
+  public func reviewCapture(through version: Int) async throws {
+    try store.appendCaptureReview(version: version, at: now())
+    showAgain(
+      afterStoring: false, overview.lookProblem,
+      captureWidenings: overview.captureWidenings.filter { $0.version > version })
+  }
+
   private enum Refusal {
     case fileChanged, fileInvalid, fileConflict
 
@@ -334,7 +343,8 @@ public actor ConfigService {
     let history = try store.configHistory()
     let inForce = try history.inForce.map { ConfigText(Data(try store.configSource(version: $0.version).utf8)) }
     return FileSituation(
-      file: file, history: history, inForce: inForce ?? .starter, keptHash: try store.configFileHash())
+      file: file, history: history, inForce: inForce ?? .starter, keptHash: try store.configFileHash(),
+      captureReviewedThrough: try store.captureReviewedThrough())
   }
 
   private func storeStarterText() throws {
@@ -422,7 +432,7 @@ public actor ConfigService {
     show(
       FileSituation(
         file: .text(found.inForce.data), history: found.history, inForce: found.inForce,
-        keptHash: found.inForce.sha256))
+        keptHash: found.inForce.sha256, captureReviewedThrough: found.captureReviewedThrough))
     return .written(found.history.hasStarterText ? .starter : .version)
   }
 
@@ -465,7 +475,9 @@ public actor ConfigService {
     show(
       ConfigOverview(
         state: state, issues: issues, versionInForce: inForce?.version, capture: inForce?.document.capture ?? .defaults,
-        notice: notice, conflict: conflict, fileWriteFailed: fileWriteFailed,
+        notice: notice,
+        captureWidenings: found.history.captureWidenings(above: found.captureReviewedThrough), conflict: conflict,
+        fileWriteFailed: fileWriteFailed,
         fileDiffersFromAppLayout: found.inForce.sha256 != ConfigText(of: found.history.current).sha256,
         lookProblem: lookProblem, invalidFile: state == .invalid ? found.fileID : nil))
     write(
@@ -478,12 +490,15 @@ public actor ConfigService {
 
   /// The rest stays as the last look that could read the store has found it, and what is in force too, unless a row was
   /// stored since.
-  private func showAgain(afterStoring: Bool, _ lookProblem: ConfigLookProblem?) {
+  private func showAgain(
+    afterStoring: Bool, _ lookProblem: ConfigLookProblem?, captureWidenings: [CaptureWidening]? = nil
+  ) {
     show(
       ConfigOverview(
         state: overview.state, issues: overview.issues,
         versionInForce: afterStoring ? nil : overview.versionInForce,
         capture: afterStoring ? .defaults : overview.capture, notice: afterStoring ? nil : overview.notice,
+        captureWidenings: captureWidenings ?? overview.captureWidenings,
         conflict: overview.conflict, fileWriteFailed: overview.fileWriteFailed,
         fileDiffersFromAppLayout: overview.fileDiffersFromAppLayout, lookProblem: lookProblem,
         invalidFile: overview.invalidFile))

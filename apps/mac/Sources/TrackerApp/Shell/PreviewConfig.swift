@@ -4,8 +4,8 @@
 
   struct PreviewConfig: ConfigServing {
     let overview = ConfigOverview(
-      state: .current, issues: [], versionInForce: 1, capture: .defaults, notice: nil, conflict: nil,
-      fileWriteFailed: false, fileDiffersFromAppLayout: false)
+      state: .current, issues: [], versionInForce: 1, capture: .defaults, notice: nil, captureWidenings: [],
+      conflict: nil, fileWriteFailed: false, fileDiffersFromAppLayout: false)
 
     var updates: AsyncStream<ConfigOverview> { AsyncStream { $0.yield(overview) } }
     func start() async throws {}
@@ -17,5 +17,6 @@
     func applyFrom(version: Int, day: LocalDay) async throws -> ApplyFromResult { .applied }
     func resolveConflict(keep side: ConflictSide, file: ConfigFileID) async throws -> ConflictResult { .resolved }
     func restoreFile(replacing file: ConfigFileID?) async throws -> RestoreResult { .restored(.version) }
+    func reviewCapture(through version: Int) async throws {}
   }
 #endif
