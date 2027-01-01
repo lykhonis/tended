@@ -66,7 +66,7 @@ export function findCertificate(name: string, identityListing: string): Certific
   const hashes = new Set([...identities].flatMap(({ groups }) => (groups?.held === name ? [groups.hash] : [])));
   const [hash] = hashes;
   if (hash === undefined)
-    throw new Error("SIGNING_IDENTITY names no valid code signing certificate in the keychain; see the README");
+    throw new Error("SIGNING_IDENTITY names no valid code signing certificate in the keychain; see docs/signing.md");
   if (hashes.size > 1) throw new Error("SIGNING_IDENTITY names more than one code signing certificate in the keychain");
   return { name, hash };
 }
