@@ -56,13 +56,18 @@ public struct ConfigHistory: Sendable, Equatable, Codable {
 
   /// The latest version that is not undone and changed any value, with its changes. nil when there is none.
   public var latestChange: (version: ConfigVersion, changes: [ConfigChange])? {
-    let counted = versions.filter { !$0.undone }
-    let earlier = [Config.empty] + counted.map(\.document)
     // Most versions can be of comments only, and comparing is far quicker than listing the changes.
-    return zip(counted, earlier).reversed().lazy
+    countedWithEarlier.reversed().lazy
       .filter { $0.document != $1 }
       .map { (version: $0, changes: Config.changes(from: $1, to: $0.document)) }
       .first { !$0.changes.isEmpty }
+  }
+
+  /// Each version that is not undone with the document its changes are against: that of the one before it that is not
+  /// undone, and `Config.empty` when there is none.
+  var countedWithEarlier: [(version: ConfigVersion, earlier: ConfigDocument)] {
+    let counted = versions.filter { !$0.undone }
+    return zip(counted, [Config.empty] + counted.map(\.document)).map { (version: $0, earlier: $1) }
   }
 
   /// The target of the longest path with a rule on that day; `.unassigned` when there is none.
