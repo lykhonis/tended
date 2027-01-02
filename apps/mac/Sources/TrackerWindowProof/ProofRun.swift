@@ -84,7 +84,7 @@ struct ProofRun {
     }
     _ = try startedApps.removeUnusedFolders()
     let files = ProofFiles(path: try PrivateFile.makeNewFolder(below: system.invented))
-    let watch = FrontWatch(windows: system.windows, guardian: system.guardian, now: system.now)
+    let watch = FrontWatch(windows: system.windows, guardian: system.guardian, now: system.now, read: Sight.read)
     let stage = Stage(files: files, folder: folder, system: system, watch: watch, startedApps: startedApps)
     let changes = system.windows.changes()
     let following = Task { await watch.follow(changes) }

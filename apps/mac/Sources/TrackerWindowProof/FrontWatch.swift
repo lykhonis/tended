@@ -31,41 +31,85 @@ extension Sight {
     }
   }
 
-  fileprivate static func read(_ app: FrontApp, with reader: inout WindowReader) -> TakenReading {
-    reader.reading(of: app, settings: settings)
+  static func read(_ app: FrontApp, with reader: inout WindowReader) async -> TakenReading {
+    await reader.reading(of: app, settings: settings)
   }
 }
 
 actor FrontWatch {
+  typealias Read = @Sendable (FrontApp, inout WindowReader) async -> TakenReading
+
   private let windows: any WindowSystem
   private let guardian: ReadingGuard
   private let now: @Sendable () -> Int64
+  private let read: Read
   private var reader: WindowReader
   private var sights: [Sight] = []
   private var partStart = 0
+  private var asked = 0
+  private var lastLook: Task<Sight, Never>?
 
-  init(windows: any WindowSystem, guardian: ReadingGuard, now: @escaping @Sendable () -> Int64) {
+  init(windows: any WindowSystem, guardian: ReadingGuard, now: @escaping @Sendable () -> Int64, read: @escaping Read) {
     self.windows = windows
     self.guardian = guardian
     self.now = now
+    self.read = read
     reader = WindowReader(system: windows)
   }
 
-  var count: Int { sights.count }
-  var sightsOfPart: [Sight] { sights(from: partStart) }
-  var hasSeenOther: Bool { sightsOfPart.contains { $0.reading.showedOther } }
+  var count: Int {
+    get async {
+      let upTo = asked
+      await untilAskedLooksEnd()
+      return upTo
+    }
+  }
 
-  func beginPart() { partStart = sights.count }
+  var sightsOfPart: [Sight] {
+    get async {
+      let part = partStart..<asked
+      await untilAskedLooksEnd()
+      return Array(sights[part])
+    }
+  }
+
+  var hasSeenOther: Bool {
+    get async { await sightsOfPart.contains { $0.reading.showedOther } }
+  }
+
+  func beginPart() async {
+    let upTo = asked
+    await untilAskedLooksEnd()
+    partStart = upTo
+  }
 
   func sights(from index: Int) -> [Sight] { Array(sights[index...]) }
 
   func follow(_ changes: AsyncStream<Void>) async {
-    for await _ in changes { look(isTold: true) }
+    for await _ in changes { await look(isTold: true) }
   }
 
   @discardableResult
-  func look(isTold: Bool = false) -> Sight {
-    let reading = guardian.reading(at: now(), of: windows.frontApp()) { Sight.read($0, with: &reader) }
+  func look(isTold: Bool = false) async -> Sight {
+    let before = lastLook
+    asked += 1
+    let look = Task {
+      _ = await before?.value
+      return await take(isTold: isTold)
+    }
+    lastLook = look
+    return await look.value
+  }
+
+  private func untilAskedLooksEnd() async {
+    _ = await lastLook?.value
+  }
+
+  private func take(isTold: Bool) async -> Sight {
+    let read = read
+    var local = reader
+    let reading = await guardian.reading(at: now(), of: windows.frontApp()) { await read($0, &local) }
+    reader = local
     let sight = Sight(reading: reading, isTold: isTold)
     sights.append(sight)
     return sight

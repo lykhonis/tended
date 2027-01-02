@@ -26,11 +26,11 @@ import TrackerCore
   }
 
   @Test(arguments: ["dev.example.editor", "com.googlecode.iterm2"])
-  func theWindowOfAnAppThatIsNoBrowserIsRead(bundleID: String) {
+  func theWindowOfAnAppThatIsNoBrowserIsRead(bundleID: String) async {
     let listed = ["dev.example.browser", "com.googlecode.iterm2"]
     var reader = WindowReader(system: FakeWindows(listed: listed, window: .success(Self.facts)))
     let app = Self.app(bundleID)
-    let taken = reader.reading(of: app, settings: Self.settings)
+    let taken = await reader.reading(of: app, settings: Self.settings)
     #expect(taken == TakenReading(reading: Self.reading(of: app, listed: listed, facts: Self.facts), failure: nil))
   }
 
@@ -38,12 +38,11 @@ import TrackerCore
     app("dev.example.browser"), app("dev.example.new", declares: true),
     app("dev.example.web", parent: "dev.example.browser"), app("dev.example.browser.app.one"), app(nil),
   ])
-  func theWindowOfABrowserAWebAppOrNoAppIsNeverAsked(app: FrontApp) {
+  func theWindowOfABrowserAWebAppOrNoAppIsNeverAsked(app: FrontApp) async {
     let system = FakeWindows(listed: ["dev.example.browser"], window: .success(Self.facts))
     var reader = WindowReader(system: system)
-    #expect(
-      reader.reading(of: app, settings: Self.settings).reading == Self.reading(of: app, listed: ["dev.example.browser"])
-    )
+    let taken = await reader.reading(of: app, settings: Self.settings)
+    #expect(taken.reading == Self.reading(of: app, listed: ["dev.example.browser"]))
     #expect(system.windowsAsked == 0)
   }
 
@@ -51,42 +50,42 @@ import TrackerCore
     app("dev.example.excluded"), app("com.apple.Passwords"), app("com.apple.keychainaccess"),
     app("dev.example.web", parent: "dev.example.excluded"),
   ])
-  func ofAnExcludedAppNothingMoreIsAsked(app: FrontApp) {
+  func ofAnExcludedAppNothingMoreIsAsked(app: FrontApp) async {
     let system = FakeWindows(listed: ["dev.example.browser"], window: .success(Self.facts))
     var reader = WindowReader(system: system)
-    #expect(reader.reading(of: app, settings: Self.settings).reading == Self.reading(of: app, listed: []))
+    let taken = await reader.reading(of: app, settings: Self.settings)
+    #expect(taken.reading == Self.reading(of: app, listed: []))
     #expect(system.windowsAsked == 0)
     #expect(system.listsAsked == 0)
   }
 
-  @Test func withoutTheListOfTheSystemNoWindowIsAsked() {
+  @Test func withoutTheListOfTheSystemNoWindowIsAsked() async {
     let system = FakeWindows(listed: [], window: .success(Self.facts))
     var reader = WindowReader(system: system)
-    _ = reader.reading(of: Self.app("dev.example.editor"), settings: Self.settings)
+    _ = await reader.reading(of: Self.app("dev.example.editor"), settings: Self.settings)
     #expect(system.windowsAsked == 0)
   }
 
   @Test(arguments: [WindowReadFailure.noPermission, .noAnswer])
-  func aWindowThatCannotBeReadLeavesTheApp(failure: WindowReadFailure) {
+  func aWindowThatCannotBeReadLeavesTheApp(failure: WindowReadFailure) async {
     let app = Self.app("dev.example.editor")
     let listed = ["dev.example.browser"]
     var reader = WindowReader(system: FakeWindows(listed: listed, window: .failure(failure)))
-    #expect(
-      reader.reading(of: app, settings: Self.settings)
-        == TakenReading(reading: Self.reading(of: app, listed: listed), failure: failure))
+    let taken = await reader.reading(of: app, settings: Self.settings)
+    #expect(taken == TakenReading(reading: Self.reading(of: app, listed: listed), failure: failure))
   }
 
-  @Test func theListIsReadAgainForAnAppThatIsNewAndWhileItIsEmpty() {
+  @Test func theListIsReadAgainForAnAppThatIsNewAndWhileItIsEmpty() async {
     let system = FakeWindows(listed: ["dev.example.browser"], window: .success(Self.facts))
     var reader = WindowReader(system: system)
     for name in ["one", "one", "two", "one", "two"] {
-      _ = reader.reading(of: Self.app("dev.example.\(name)"), settings: Self.settings)
+      _ = await reader.reading(of: Self.app("dev.example.\(name)"), settings: Self.settings)
     }
     #expect(system.listsAsked == 2)
 
     let silent = FakeWindows(listed: [], window: .success(Self.facts))
     var other = WindowReader(system: silent)
-    for _ in 0..<3 { _ = other.reading(of: Self.app("dev.example.one"), settings: Self.settings) }
+    for _ in 0..<3 { _ = await other.reading(of: Self.app("dev.example.one"), settings: Self.settings) }
     #expect(silent.listsAsked == 3)
   }
 }

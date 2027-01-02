@@ -36,17 +36,19 @@ import TrackerTestSupport
     #expect(try JSONDecoder().decode(TimedReading.self, from: JSONEncoder().encode(reading)) == reading)
   }
 
-  @Test func aRecordingHoldsWhatTheGuardGaveOneReadingALineInItsOwnFile() throws {
+  @Test func aRecordingHoldsWhatTheGuardGaveOneReadingALineInItsOwnFile() async throws {
     let folder = try TemporaryFolder(prefix: "window-proof")
     let guardian = ReadingGuard(processes: FakeProcesses([41: 100]).table)
     let windows = InventedWindows(folder: "/private/tmp", names: ["Tended proof\nof two lines"], form: .oneName)
     guardian.enter(41, startedAt: 100, showing: windows)
     guard case .reading(let window) = Self.reading(nil).content else { return }
-    let kept = ([41, 7, 41] as [Int32]).enumerated().map { index, processID in
+    var kept: [GuardedReading] = []
+    for (index, processID) in ([41, 7, 41] as [Int32]).enumerated() {
       let app = FrontApp(
         processID: processID, bundleID: nil, name: nil, declaresWebAddresses: false, manifestParent: nil,
         startAddress: nil)
-      return guardian.reading(at: Int64(index), of: app) { _ in TakenReading(reading: window, failure: nil) }
+      kept.append(
+        await guardian.reading(at: Int64(index), of: app) { _ in TakenReading(reading: window, failure: nil) })
     }
     try ProofFolder(path: folder.path).record(kept, row: .editor, name: "vscode")
     let lines = try folder.text("recordings/3-vscode.jsonl").split(separator: "\n")
