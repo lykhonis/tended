@@ -46,7 +46,12 @@ final class SystemApps: AppControl {
     return other.switchOn(kAXMainAttribute) && other.perform(kAXRaiseAction)
   }
 
+  func bundleIdentifier(of processID: Int32) -> String? {
+    NSRunningApplication(processIdentifier: processID)?.bundleIdentifier
+  }
+
   func askToQuit(_ processID: Int32) {
-    _ = running.withLock { $0.removeValue(forKey: processID) }?.terminate()
+    let started = running.withLock { $0.removeValue(forKey: processID) }
+    _ = (started ?? NSRunningApplication(processIdentifier: processID))?.terminate()
   }
 }

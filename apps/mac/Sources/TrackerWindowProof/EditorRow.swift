@@ -13,7 +13,8 @@ struct EditorRow {
         let finding = try await look(at: opened, for: document)
         guard finding.outcome == .passed else { return .failed("\(name): \(finding.seen)") }
         seen.append("\(name): \(finding.seen)")
-        guard try await parts.stage.quitAll() else { return .failed("\(name): \(RowParts.leftOpen)") }
+        let left = try await parts.stage.quitAll()
+        guard left.isEmpty else { return .failed("\(name): \(RowParts.leftOpen(left))") }
       }
       return .passed("\(seen.joined(separator: ". ")). The titles are in the recording")
     }
@@ -41,12 +42,12 @@ struct EditorRow {
     switch try await parts.stage.start(files.editor(opened), until: isExpected) {
     case .failure(let failure): return .failed(failure.words)
     case .success(let started):
-      let window = started.sighting.window
+      let window = started.seen.window
       if let document {
         if let problem = document.problem(in: window) { return .failed(problem) }
         return .passed("It names the file")
       }
-      if case .missed = started.sighting { return .failed("the title does not name the folder") }
+      if case .missed = started.seen { return .failed("the title does not name the folder") }
       if window?.document != nil { return .failed("it reported a document") }
       return .passed("It names no document")
     }

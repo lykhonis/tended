@@ -288,3 +288,62 @@ import TrackerTestSupport
     _ = await waiting.value
   }
 }
+
+@Suite struct TabReadingGuardTests {
+  private static let chrome = FrontApp(
+    processID: 42, bundleID: "com.google.Chrome", name: "Google Chrome", declaresWebAddresses: true,
+    manifestParent: nil, startAddress: nil)
+
+  private let guardian = ReadingGuard(processes: FakeProcesses([42: 100]).table)
+
+  init() {
+    guardian.enter(
+      42, startedAt: 100,
+      showing: InventedWindows(folder: "/sample", names: [], form: .oneName, pages: ProofPages.all))
+  }
+
+  private func kept(_ tab: TabAnswer) async -> GuardedReading {
+    await guardian.reading(at: 5, of: Self.chrome) { app in
+      TakenReading(
+        reading: WindowReading(
+          app: app.bundleID, appName: app.name, webAddressApps: [], declaresWebAddresses: true, manifestParent: nil,
+          startAddress: nil, title: nil, document: nil, documentKind: nil, tab: tab),
+        failure: nil)
+    }
+  }
+
+  @Test func aMixedTabIsNotKeptAndTheProcessMayStillBeRead() async {
+    let mixed = await kept(.tab(address: ProofPages.start.address, title: ProofPages.first.titles[0]))
+    #expect(mixed.timed.content == .skipped)
+    #expect(mixed.partEnd == .mixedTab)
+    #expect(guardian.mayRead(42))
+  }
+
+  @Test func afterATabThatIsNotOfTheProofTheProcessIsNotRead() async {
+    let other = await kept(.tab(address: "https://one.example/", title: "Sample"))
+    #expect(other.timed.content == .skipped)
+    #expect(other.partEnd == .showedOther)
+    #expect(!guardian.mayRead(42))
+  }
+
+  @Test func ofThePageOfAccessibilityModesOnlyThatItShowsIsKept() async {
+    let modes = await kept(.tab(address: "chrome://accessibility/", title: "Accessibility Internals"))
+    #expect(modes.showsAccessibilityModes)
+    #expect(modes.timed.content == .skipped)
+    #expect(modes.partEnd == nil)
+    #expect(await !kept(.tab(address: "chrome://newtab/", title: nil)).showsAccessibilityModes)
+  }
+
+  @Test func anEmptyPageOfChromeIsSkippedAndTheNextPageIsKept() async {
+    let empty = await kept(.tab(address: "chrome://newtab/", title: "New Tab"))
+    #expect(empty.timed.content == .skipped)
+    #expect(empty.partEnd == nil)
+    for tab in [TabAnswer.tab(address: ProofPages.start.address, title: nil), .privateWindow, .unreadable(.failed)] {
+      guard case .reading(let reading) = await kept(tab).timed.content else {
+        Issue.record("It was skipped")
+        return
+      }
+      #expect(reading.tab == tab)
+    }
+  }
+}

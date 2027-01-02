@@ -99,4 +99,28 @@ import TrackerTestSupport
     try files.make()
     #expect(try isOwn(title, of: files.editor([files.workspace, files.secondProjectFile])) == isExpected)
   }
+
+  @Test func chromeKeepsItsProfileInTheFolderOfTheProofAndOpensNoWayIntoIt() throws {
+    try files.make()
+    let launch = try files.chrome()
+    let profile = "\(files.path)/chrome-1/profile"
+    #expect(launch.app == .chrome)
+    #expect(launch.documents.isEmpty && launch.environment.isEmpty)
+    #expect(launch.profile == profile)
+    #expect(
+      launch.arguments == [
+        "--user-data-dir=\(profile)", "--use-mock-keychain", "--no-first-run", "--no-default-browser-check",
+        "--disable-search-engine-choice-screen", "--hide-crash-restore-bubble", "--disable-sync",
+        "--disable-default-apps", "--disable-extensions", "--disable-component-update",
+        "--disable-background-networking", "--metrics-recording-only", "--disable-breakpad",
+        "--disable-domain-reliability", "--no-pings", "--new-window", "http://allowed.localhost:47613/start",
+      ])
+    for refused in ["--remote-debugging", "--enable-automation", "--load-extension"] {
+      #expect(!launch.arguments.contains { $0.hasPrefix(refused) })
+    }
+    let mode = try FileManager.default.attributesOfItem(atPath: profile)[.posixPermissions] as? Int
+    #expect(mode == 0o700)
+    #expect(try files.chrome().profile == "\(files.path)/chrome-2/profile")
+    #expect(try files.editor([files.project]).profile == nil)
+  }
 }

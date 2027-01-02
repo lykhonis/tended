@@ -2,15 +2,33 @@ import Synchronization
 import TrackerCollect
 import TrackerCore
 
+enum PartEnd {
+  case showedOther, mixedTab
+}
+
 struct GuardedReading {
   let timed: TimedReading
   let failure: WindowReadFailure?
-  let showedOther: Bool
+  let partEnd: PartEnd?
+  let showsAccessibilityModes: Bool
 
-  fileprivate init(timed: TimedReading, failure: WindowReadFailure?, showedOther: Bool) {
+  var showedOther: Bool { partEnd == .showedOther }
+
+  var tab: TabAnswer? {
+    if case .reading(let reading) = timed.content { reading.tab } else { nil }
+  }
+
+  var tabFailure: TabFailure? {
+    if case .unreadable(let failure) = tab { failure } else { nil }
+  }
+
+  fileprivate init(
+    timed: TimedReading, failure: WindowReadFailure?, partEnd: PartEnd?, showsAccessibilityModes: Bool = false
+  ) {
     self.timed = timed
     self.failure = failure
-    self.showedOther = showedOther
+    self.partEnd = partEnd
+    self.showsAccessibilityModes = showsAccessibilityModes
   }
 }
 
@@ -21,7 +39,7 @@ final class ReadingGuard: Sendable {
     var hasShownOther = false
   }
 
-  private static let ownWebAddressApps: Set<String> = ["com.google.Chrome", "com.googlecode.iterm2"]
+  private static let ownWebAddressApps: Set<String> = [ProofApp.chrome.bundleIdentifier, "com.googlecode.iterm2"]
   // iTerm counts as no browser, so without a stand-in a list of iTerm and the owner's browsers would count as empty,
   // which means that the system could not say.
   private static let otherBrowser = "proof.other-browser"
@@ -56,20 +74,24 @@ final class ReadingGuard: Sendable {
   }
 
   func reading(at: Int64, of app: FrontApp?, read: (FrontApp) async -> TakenReading) async -> GuardedReading {
-    func skipped(failure: WindowReadFailure? = nil, showedOther: Bool = false) -> GuardedReading {
-      GuardedReading(timed: TimedReading(at: at, content: .skipped), failure: failure, showedOther: showedOther)
+    func skipped(failure: WindowReadFailure? = nil, partEnd: PartEnd? = nil) -> GuardedReading {
+      GuardedReading(timed: TimedReading(at: at, content: .skipped), failure: failure, partEnd: partEnd)
     }
     guard let app, let entry = living(app.processID), !entry.hasShownOther else { return skipped() }
     let taken = await read(app)
     guard living(app.processID)?.startTime == entry.startTime else { return skipped() }
     switch entry.windows.judge(taken.reading) {
     case .nothing: return skipped(failure: taken.failure)
+    case .accessibilityModes:
+      return GuardedReading(
+        timed: TimedReading(at: at, content: .skipped), failure: nil, partEnd: nil, showsAccessibilityModes: true)
+    case .mixed: return skipped(partEnd: .mixedTab)
     case .other:
       entries.withLock { $0[app.processID]?.hasShownOther = true }
-      return skipped(showedOther: true)
+      return skipped(partEnd: .showedOther)
     case .own:
       return GuardedReading(
-        timed: TimedReading(at: at, content: .reading(cut(taken.reading))), failure: taken.failure, showedOther: false)
+        timed: TimedReading(at: at, content: .reading(cut(taken.reading))), failure: taken.failure, partEnd: nil)
     }
   }
 

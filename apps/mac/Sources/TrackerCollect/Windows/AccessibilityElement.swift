@@ -2,12 +2,12 @@ import ApplicationServices
 import TrackerCore
 
 public struct AccessibilityElement {
-  private static let timeoutSeconds: Float = 0.25
+  static let timeout = Duration.milliseconds(250)
 
   let element: AXUIElement
 
   private init(_ element: AXUIElement) {
-    AXUIElementSetMessagingTimeout(element, Self.timeoutSeconds)
+    AXUIElementSetMessagingTimeout(element, Float(Self.timeout / .seconds(1)))
     self.element = element
   }
 

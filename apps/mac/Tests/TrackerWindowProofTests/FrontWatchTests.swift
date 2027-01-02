@@ -112,8 +112,11 @@ private final class Ticks: Sendable {
     #expect(appNames(sights) == ["first", "second", "second"])
     #expect(sights.map(\.isTold) == [false, true, false])
     #expect(
-      events.all == ["now", "start 41", "end 41", "now", "start 42", "end 42", "now", "start 42", "end 42"])
-    #expect(sights.map(\.reading.timed.at) == [1, 2, 3])
+      events.all == [
+        "now", "start 41", "end 41", "now", "now", "start 42", "end 42", "now", "now", "start 42", "end 42", "now",
+      ])
+    #expect(sights.map(\.reading.timed.at) == [1, 3, 5])
+    #expect(sights.map(\.ended) == [2, 4, 6])
     #expect(appNames(await watch.sightsOfPart) == ["first", "second", "second"])
   }
 
@@ -127,8 +130,8 @@ private final class Ticks: Sendable {
     }
     var times: [Int64] = []
     for look in looks { times.append(await look.value.reading.timed.at) }
-    #expect(times == [1, 2, 3])
-    #expect(events.all == Array(repeating: ["now", "start 41", "end 41"], count: 3).flatMap(\.self))
+    #expect(times == [1, 3, 5])
+    #expect(events.all == Array(repeating: ["now", "start 41", "end 41", "now"], count: 3).flatMap(\.self))
   }
 
   @Test func theEndOfAPartWaitsForTheReadingThatRuns() async throws {
@@ -196,5 +199,63 @@ private final class Ticks: Sendable {
     await watch.look()
     await watch.look()
     #expect(front.listsAsked == 1)
+  }
+}
+
+private actor SlowTabs: TabReading {
+  nonisolated let browser = "com.google.Chrome"
+  private let events: Events
+  private let started: AsyncStream<Void>.Continuation
+  private var held: CheckedContinuation<Void, Never>?
+  private var turn = 0
+
+  init(events: Events, started: AsyncStream<Void>.Continuation) {
+    self.events = events
+    self.started = started
+  }
+
+  func activeTab(processID: Int32) async -> TabAnswer {
+    turn += 1
+    let turn = turn
+    events.add("start \(turn)")
+    if turn == 1 {
+      await withCheckedContinuation { continuation in
+        held = continuation
+        started.finish()
+      }
+    }
+    events.add("end \(turn)")
+    return turn == 1 ? .tab(address: ProofPages.start.address, title: nil) : .privateWindow
+  }
+
+  func letGo() { held?.resume() }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) struct FrontWatchTabTests {
+  @Test func thePrivateWindowThatComesInFrontDuringAReadingIsTheLastSight() async {
+    let events = Events()
+    let (started, continuation) = AsyncStream.makeStream(of: Void.self)
+    let tabs = SlowTabs(events: events, started: continuation)
+    let guardian = ReadingGuard(processes: FakeProcesses([41: 100]).table)
+    guardian.enter(
+      41, startedAt: 100,
+      showing: InventedWindows(folder: "/sample", names: [], form: .oneName, pages: ProofPages.all))
+    let front = FakeFront(
+      front: FrontApp(
+        processID: 41, bundleID: "com.google.Chrome", name: "Google Chrome", declaresWebAddresses: true,
+        manifestParent: nil, startAddress: nil))
+    let watch = FrontWatch(windows: front, tabs: [tabs], guardian: guardian, now: { 1 }, read: Sight.read)
+    let first = Task { await watch.look() }
+    for await _ in started {}
+    let told = Task { await watch.look(isTold: true) }
+    for _ in 0..<200 { await Task.yield() }
+    #expect(events.all == ["start 1"])
+    await tabs.letGo()
+    _ = await first.value
+    _ = await told.value
+    #expect(events.all == ["start 1", "end 1", "start 2", "end 2"])
+    let sights = await watch.sightsOfPart
+    #expect(sights.first?.window?.address?.host == "allowed.localhost")
+    #expect(sights.last?.front == .withheld)
   }
 }

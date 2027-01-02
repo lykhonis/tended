@@ -27,13 +27,23 @@ enum WindowProof {
       processorSeconds: processorSeconds,
       processes: .system, guardian: guardian,
       windows: SystemWindows(mayRead: guardian.mayRead),
-      apps: SystemApps(), invented: "/private/tmp/tended-proof")
+      apps: SystemApps(), tabReader: { tabReader(for: $0, mayRead: guardian.mayRead, onLate: $1) },
+      chrome: ChromeDriver(mayRead: guardian.mayRead), pages: PageServer(), invented: "/private/tmp/tended-proof")
     do {
       try await ProofRun(arguments: arguments, system: system).run()
       return EXIT_SUCCESS
     } catch {
       tell("The results could not be written (\(error.domainAndCode))")
       return EXIT_FAILURE
+    }
+  }
+
+  private static func tabReader(
+    for route: TabRoute, mayRead: @escaping @Sendable (Int32) -> Bool, onLate: @escaping @Sendable () -> Void
+  ) -> any TabReading {
+    switch route {
+    case .accessibility: ChromeAccessibilityTabReader(mayRead: mayRead, onLate: onLate)
+    case .appleEvents: ChromeTabReader(mayRead: mayRead, onLate: onLate)
     }
   }
 

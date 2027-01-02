@@ -3,6 +3,8 @@ import TrackerCore
 
 struct Sight {
   let reading: GuardedReading
+  let ended: Int64
+  let isLate: Bool
   let isTold: Bool
   let front: WindowFront?
   let problem: ObservationProblem?
@@ -13,22 +15,22 @@ struct Sight {
 }
 
 extension Sight {
-  private static let settings = CaptureSettings.defaults.replacing(windows: true)
+  private static let settings = CaptureSettings.defaults.replacing(
+    windows: true, chromeTabs: true, excludedSites: [ProofPages.excludedHost])
 
-  fileprivate init(reading: GuardedReading, isTold: Bool) {
-    guard case .reading(let window) = reading.timed.content else {
-      self.init(reading: reading, isTold: isTold, front: nil, problem: nil)
-      return
+  fileprivate init(reading: GuardedReading, ended: Int64, isLate: Bool, isTold: Bool) {
+    var front: WindowFront?
+    var problem: ObservationProblem?
+    if case .reading(let window) = reading.timed.content {
+      let filtered = WindowPrivacy.filter(window, settings: Self.settings)
+      let row = Observation(
+        id: "proof", source: .window, at: reading.timed.at, sessionID: nil, data: .windowFront(filtered))
+      front = filtered
+      do { try row.validate() } catch { problem = error }
     }
-    let front = WindowPrivacy.filter(window, settings: Self.settings)
-    let row = Observation(
-      id: "proof", source: .window, at: reading.timed.at, sessionID: nil, data: .windowFront(front))
-    do {
-      try row.validate()
-      self.init(reading: reading, isTold: isTold, front: front, problem: nil)
-    } catch {
-      self.init(reading: reading, isTold: isTold, front: front, problem: error)
-    }
+    self.init(
+      reading: reading, ended: ended, isLate: isLate, isTold: isTold, front: front,
+      problem: problem)
   }
 
   static func read(_ app: FrontApp, with reader: inout WindowReader) async -> TakenReading {
@@ -40,6 +42,7 @@ actor FrontWatch {
   typealias Read = @Sendable (FrontApp, inout WindowReader) async -> TakenReading
 
   private let windows: any WindowSystem
+  private let late: LateMark
   private let guardian: ReadingGuard
   private let now: @Sendable () -> Int64
   private let read: Read
@@ -48,13 +51,18 @@ actor FrontWatch {
   private var partStart = 0
   private var asked = 0
   private var lastLook: Task<Sight, Never>?
+  private var following: Task<Void, Never>?
 
-  init(windows: any WindowSystem, guardian: ReadingGuard, now: @escaping @Sendable () -> Int64, read: @escaping Read) {
+  init(
+    windows: any WindowSystem, tabs: [any TabReading] = [], late: LateMark = LateMark(), guardian: ReadingGuard,
+    now: @escaping @Sendable () -> Int64, read: @escaping Read
+  ) {
     self.windows = windows
+    self.late = late
     self.guardian = guardian
     self.now = now
     self.read = read
-    reader = WindowReader(system: windows)
+    reader = WindowReader(system: windows, tabs: tabs)
   }
 
   var count: Int {
@@ -73,9 +81,15 @@ actor FrontWatch {
     }
   }
 
-  var hasSeenOther: Bool {
-    get async { await sightsOfPart.contains { $0.reading.showedOther } }
+  var isPartOver: Bool {
+    get async { Self.isOver(await sightsOfPart) }
   }
+
+  var isPartOverSoFar: Bool { Self.isOver(sights.dropFirst(partStart)) }
+
+  private static func isOver(_ sights: some Sequence<Sight>) -> Bool { sights.contains { $0.reading.partEnd != nil } }
+
+  var askedSoFar: Int { asked }
 
   func beginPart() async {
     let upTo = asked
@@ -84,6 +98,18 @@ actor FrontWatch {
   }
 
   func sights(from index: Int) -> [Sight] { Array(sights[index...]) }
+
+  func startFollowing() async {
+    await stopFollowing()
+    let changes = windows.changes()
+    following = Task { await follow(changes) }
+  }
+
+  func stopFollowing() async {
+    following?.cancel()
+    await following?.value
+    following = nil
+  }
 
   func follow(_ changes: AsyncStream<Void>) async {
     for await _ in changes { await look(isTold: true) }
@@ -110,7 +136,7 @@ actor FrontWatch {
     var local = reader
     let reading = await guardian.reading(at: now(), of: windows.frontApp()) { await read($0, &local) }
     reader = local
-    let sight = Sight(reading: reading, isTold: isTold)
+    let sight = Sight(reading: reading, ended: now(), isLate: late.take(), isTold: isTold)
     sights.append(sight)
     return sight
   }

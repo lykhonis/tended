@@ -7,11 +7,15 @@ import TrackerCore
 
 final class FakeDesk: WindowSystem, AppControl {
   static let ownersApp: Int32 = 999
+  static let secondApp: Int32 = 500
 
   enum Fault: Equatable {
     case startsNothing, givesTheOwnersApp, tellsNothing, namesNoDocument, namesNoKind, ownerComesInFront,
       showsPrivateDocument, showsPrivateTitle, showsPrivateTitleBesideItsDocument, staysOpen,
-      quitsSlowly, quitsAfterAMinute, blocksTheList, isMissingInTheGuard
+      quitsSlowly, quitsAfterAMinute, blocksTheList, isMissingInTheGuard, hasNoLock, hasTheLockOfASecondChrome,
+      hasTheLockOfTheOwnersApp, hasTheLockOfAnotherApp, reportsAnErrorAndLeavesAChrome, endsAndLeavesAChrome,
+      endsWhileThePageStands, ownerComesWhileThePageStands, ownerComesForAMomentWhileThePageStands,
+      leavesAFolderThatCannotBeRemoved, staysInFrontWhileItQuits, tellsFiveTimesASecond
   }
 
   struct Window {
@@ -30,7 +34,12 @@ final class FakeDesk: WindowSystem, AppControl {
     var front = FakeDesk.ownersApp
     var untold = 0
     var isWaiting = false
+    var isPausedUntilTold = false
+    var changes = 0
+    var isReading = false
     var isFollowed = false
+    var hasFollowerGivenUp = false
+    var standing: Int64 = 0
     var read: Set<Int32> = []
     var acted: Set<Int32> = []
     var launches: [AppLaunch] = []
@@ -41,6 +50,7 @@ final class FakeDesk: WindowSystem, AppControl {
   let guardian: ReadingGuard
   let invented: String
   let processes: FakeProcesses
+  let chrome: FakeChrome
   private let installed: Set<ProofApp>
   private let faults: Set<Fault>
   private let load: Double
@@ -48,8 +58,9 @@ final class FakeDesk: WindowSystem, AppControl {
 
   init(
     invented: String, installed: Set<ProofApp> = Set(ProofApp.allCases), faults: Set<Fault> = [], load: Double = 0.001,
-    startingAt now: Int64 = 1_767_600_000_000
+    startingAt now: Int64 = 1_767_600_000_000, chrome: FakeChrome = FakeChrome()
   ) {
+    self.chrome = chrome
     self.installed = installed
     self.faults = faults
     self.load = load
@@ -74,8 +85,9 @@ final class FakeDesk: WindowSystem, AppControl {
 
   func pause(_ duration: Duration) async {
     var left = Int64(duration / .milliseconds(1))
+    if left < 50 { await wait { !$0.isReading } }
     while left > 0, !Task.isCancelled {
-      let step = min(left, 1000)
+      let step = min(left, faults.contains(.tellsFiveTimesASecond) ? 200 : 1000)
       await pass(step)
       left -= step
     }
@@ -86,13 +98,41 @@ final class FakeDesk: WindowSystem, AppControl {
       state.now += milliseconds
       state.processorSeconds += Double(milliseconds) / 1000 * load
       followRenames(&state)
+      if state.apps[state.front]?.app == .chrome, chrome.tick() { tell(&state) }
+      disturbTheStandingPage(&state, milliseconds)
     }
     for (processID, time) in state.withLock({ $0.quitting }) where time <= now {
       state.withLock { $0.quitting[processID] = nil }
       close(processID)
     }
+    state.withLock { $0.isPausedUntilTold = true }
     while state.withLock({ $0.isFollowed && ($0.untold > 0 || !$0.isWaiting) }), !Task.isCancelled {
       try? await Task.sleep(for: .microseconds(200))
+    }
+    state.withLock { $0.isPausedUntilTold = false }
+  }
+
+  private func disturbTheStandingPage(_ state: inout State, _ milliseconds: Int64) {
+    guard chrome.isStanding, let page = state.apps.first(where: { $0.value.app == .chrome })?.key else { return }
+    let before = state.standing
+    state.standing += milliseconds
+    let isHalfway = before < 30_000 && state.standing >= 30_000
+    if isHalfway, faults.contains(.endsWhileThePageStands) { state.quitting[page] = state.now }
+    if isHalfway, faults.contains(.ownerComesWhileThePageStands) { state.front = Self.ownersApp }
+    guard faults.contains(.ownerComesForAMomentWhileThePageStands) else { return }
+    if isHalfway {
+      state.front = Self.ownersApp
+      tell(&state)
+    } else if state.front == Self.ownersApp {
+      state.front = page
+      tell(&state)
+    }
+  }
+
+  func answerAfterTheFollowerGaveUp() {
+    state.withLock { state in
+      state.now += 240_000
+      state.hasFollowerGivenUp = true
     }
   }
 
@@ -114,11 +154,45 @@ final class FakeDesk: WindowSystem, AppControl {
   }
 
   private func tell(_ state: inout State) {
-    if state.isFollowed, !faults.contains(.tellsNothing) { state.untold += 1 }
+    if state.isFollowed, !state.hasFollowerGivenUp, !faults.contains(.tellsNothing) { state.untold += 1 }
+  }
+
+  func change(isTold: Bool) {
+    state.withLock { state in
+      state.changes += 1
+      if isTold { tell(&state) }
+    }
+  }
+
+  func spend(_ milliseconds: Int64) { state.withLock { $0.now += milliseconds } }
+
+  func spendUntilAChange(_ milliseconds: Int64) async {
+    let (end, changes) = state.withLock { state in
+      state.isReading = true
+      return (state.now + milliseconds, state.changes)
+    }
+    await wait {
+      $0.now < end && $0.changes == changes && !($0.isPausedUntilTold && !$0.isWaiting)
+    }
+    state.withLock { state in
+      state.isReading = false
+      state.now = max(state.now, end)
+    }
+  }
+
+  private func wait(while isOpen: @Sendable (State) -> Bool) async {
+    var turns = 0
+    while turns < 8, !Task.isCancelled, state.withLock({ isOpen($0) }) {
+      try? await Task.sleep(for: .microseconds(100))
+      turns += 1
+    }
   }
 
   func changes() -> AsyncStream<Void> {
-    state.withLock { $0.isFollowed = true }
+    state.withLock { state in
+      state.isFollowed = true
+      state.hasFollowerGivenUp = false
+    }
     return AsyncStream(
       unfolding: { await self.nextChange() }, onCancel: { self.state.withLock { $0.isFollowed = false } })
   }
@@ -140,7 +214,8 @@ final class FakeDesk: WindowSystem, AppControl {
     state.withLock { state in
       FrontApp(
         processID: state.front, bundleID: state.apps[state.front]?.app.bundleIdentifier ?? "dev.example.owner",
-        name: "Sample", declaresWebAddresses: false, manifestParent: nil, startAddress: nil)
+        name: "Sample", declaresWebAddresses: state.apps[state.front]?.app == .chrome, manifestParent: nil,
+        startAddress: nil)
     }
   }
 
@@ -175,16 +250,46 @@ final class FakeDesk: WindowSystem, AppControl {
     if faults.contains(.blocksTheList) {
       try? FileManager.default.createDirectory(atPath: blockedList, withIntermediateDirectories: false)
     }
+    if faults.contains(.leavesAFolderThatCannotBeRemoved), let profile = launch.profile {
+      try? FileManager.default.createDirectory(atPath: "\(profile)/kept/inner", withIntermediateDirectories: true)
+      chmod("\(profile)/kept", 0o500)
+    }
+    if launch.app == .chrome, let address = launch.arguments.last { chrome.open(address) }
     return state.withLock { state in
       state.launches.append(launch)
       let processID = Int32(state.launches.count)
       state.now += 5
+      if let profile = launch.profile, !faults.isDisjoint(with: Self.leavesAChrome) {
+        lock(profile, startedAs: processID, &state)
+        return faults.contains(.endsAndLeavesAChrome) ? .success(processID) : .failure(.reported("Sample refusal"))
+      }
       processes.start(processID, at: state.now)
+      if let profile = launch.profile { lock(profile, startedAs: processID, &state) }
       state.apps[processID] = App(app: launch.app, windows: Self.windows(of: launch))
       state.front = faults.contains(.ownerComesInFront) ? Self.ownersApp : processID
       tell(&state)
       return .success(processID)
     }
+  }
+
+  private static let leavesAChrome: Set<Fault> = [.reportsAnErrorAndLeavesAChrome, .endsAndLeavesAChrome]
+
+  private func lock(_ profile: String, startedAs processID: Int32, _ state: inout State) {
+    if faults.contains(.hasNoLock) { return }
+    var holder = processID
+    if faults.contains(.hasTheLockOfTheOwnersApp) { holder = Self.ownersApp }
+    if !faults.isDisjoint(with: Self.leavesAChrome.union([.hasTheLockOfASecondChrome, .hasTheLockOfAnotherApp])) {
+      holder = Self.secondApp
+      processes.start(holder, at: state.now)
+      let app: ProofApp = faults.contains(.hasTheLockOfAnotherApp) ? .vsCode : .chrome
+      state.apps[holder] = App(app: app, windows: [Window(title: "Sample")])
+    }
+    try? FileManager.default.createSymbolicLink(
+      atPath: "\(profile)/SingletonLock", withDestinationPath: "sample-host-\(holder)")
+  }
+
+  func bundleIdentifier(of processID: Int32) -> String? {
+    state.withLock { $0.apps[processID]?.app.bundleIdentifier }
   }
 
   private static func windows(of launch: AppLaunch) -> [Window] {
@@ -209,6 +314,8 @@ final class FakeDesk: WindowSystem, AppControl {
   func raiseOtherWindow(_ processID: Int32) -> Bool {
     state.withLock { state in
       state.acted.insert(processID)
+      if state.apps[processID]?.app == .chrome { chrome.raiseOther() }
+      state.changes += 1
       state.apps[processID]?.windows.reverse()
       tell(&state)
       return true
@@ -218,7 +325,8 @@ final class FakeDesk: WindowSystem, AppControl {
   func askToQuit(_ processID: Int32) {
     state.withLock { state in
       state.acted.insert(processID)
-      state.front = Self.ownersApp
+      if state.apps[processID]?.app == .chrome { chrome.askToQuit() }
+      if faults.contains(.staysInFrontWhileItQuits) { tell(&state) } else { state.front = Self.ownersApp }
     }
     if faults.contains(.staysOpen) { return }
     let isSlow = faults.contains(.quitsSlowly)
@@ -230,7 +338,10 @@ final class FakeDesk: WindowSystem, AppControl {
   }
 
   func close(_ processID: Int32) {
-    state.withLock { $0.apps[processID] = nil }
+    state.withLock { state in
+      state.apps[processID] = nil
+      if faults.contains(.staysInFrontWhileItQuits), state.front == processID { state.front = Self.ownersApp }
+    }
     processes.end(processID)
     processes.tellFirstEnd(of: processID)
   }
