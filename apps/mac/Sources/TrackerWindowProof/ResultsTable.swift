@@ -1,5 +1,7 @@
 struct ResultsTable {
   let bundle: SignedBundle
+  let signature: CodeSignature
+  let stillOpen: String?
   let results: [RowResult]
 
   var text: String {
@@ -12,7 +14,8 @@ struct ResultsTable {
 
       Build: \(bundle.build)
       Signed: \(bundle.certificate?.name ?? "ad hoc")
-      Rows: \(results.count)
+      Hardened runtime: \(signature.isHardened ? "yes" : "no")
+      Rows: \(results.count)\(stillOpen.map { "\nStill open from an earlier run: \($0)" } ?? "")
 
       | # | Assumption | Result | Seen |
       | --- | --- | --- | --- |

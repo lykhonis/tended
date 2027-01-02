@@ -10,6 +10,7 @@ enum ProofRow: Int, CaseIterable {
   case changeInBrowser
   case webApp
   case monitor
+  case libraryInjection
 
   var assumption: String {
     switch self {
@@ -24,6 +25,7 @@ enum ProofRow: Int, CaseIterable {
     case .changeInBrowser: "A change inside Chrome is noticed"
     case .webApp: "A web app is told from other apps"
     case .monitor: "The monitor stores only what the rules allow"
+    case .libraryInjection: "A hardened app takes in no library that the environment names"
     }
   }
 }

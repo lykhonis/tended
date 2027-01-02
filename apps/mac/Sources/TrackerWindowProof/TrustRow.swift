@@ -26,11 +26,13 @@ struct TrustRow {
         .skipped, "For comparison: signed ad hoc, this build \(isTrusted ? "was trusted" : "was not trusted")")
     }
     let current = FirstTrust(
-      build: bundle.build, identifier: bundle.identifier, certificateHash: certificate.hash)
+      build: bundle.build, identifier: bundle.identifier, certificateHash: certificate.hash,
+      isHardened: system.signature().isHardened)
     let stored = try folder.firstTrust()
-    let first = stored.flatMap { $0.isOfSameApp(as: current) ? $0 : nil }
-    let startsAnew = stored != nil && first == nil
-    let reason = startsAnew ? "Started anew, because the identifier or the certificate changed. " : ""
+    let changes = stored.map { $0.changes(to: current) } ?? []
+    let first = changes.isEmpty ? stored : nil
+    let reason =
+      changes.isEmpty ? "" : "Started anew, because \(changes.joined(separator: " and ")) changed. "
 
     switch Self.step(isTrusted: isTrusted, trustedBuild: first?.build, build: bundle.build) {
     case .ask:
@@ -50,7 +52,7 @@ struct TrustRow {
   private func isAllowed() async throws -> Bool {
     if system.isTrusted(true) { return true }
     for _ in 0..<Self.secondsToAllow {
-      try await system.pauseOneSecond()
+      try await system.pause(.seconds(1))
       if system.isTrusted(false) { return true }
     }
     return false
@@ -62,7 +64,11 @@ struct TrustRow {
 }
 
 extension FirstTrust {
-  fileprivate func isOfSameApp(as other: FirstTrust) -> Bool {
-    identifier == other.identifier && certificateHash == other.certificateHash
+  fileprivate func changes(to other: FirstTrust) -> [String] {
+    var changes: [String] = []
+    if identifier != other.identifier { changes.append("the identifier") }
+    if certificateHash != other.certificateHash { changes.append("the certificate") }
+    if isHardened != other.isHardened { changes.append("the hardened runtime") }
+    return changes
   }
 }

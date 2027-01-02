@@ -1,7 +1,7 @@
 struct ProofArguments {
   static let usage =
     "TrackerWindowProof --output <folder> --results <file> --build <time> --identifier <bundle identifier> "
-    + "[--signed-by <name> --certificate <hash>] [--rows <numbers>] [--dry]"
+    + "[--signed-by <name> --certificate <hash>] [--rows <numbers>] [--minutes <1 to 120>] [--dry]"
 
   private enum Option: String {
     case output = "--output"
@@ -11,12 +11,16 @@ struct ProofArguments {
     case signedBy = "--signed-by"
     case certificate = "--certificate"
     case rows = "--rows"
+    case minutes = "--minutes"
   }
 
   private static let dry = "--dry"
+  private static let usualMinutes = 30
+  private static let possibleMinutes = 1...120
 
   let rows: Set<ProofRow>
   let isDry: Bool
+  let minutes: Int
   let output: String
   let results: String
   let bundle: SignedBundle
@@ -38,14 +42,20 @@ extension ProofArguments {
     }
     guard let output = values[.output], let results = values[.results], let build = values[.build],
       let identifier = values[.identifier], let rows = Self.rows(values[.rows]),
+      let minutes = Self.minutes(values[.minutes]),
       (values[.signedBy] == nil) == (values[.certificate] == nil)
     else { return nil }
     let certificate = values[.signedBy].flatMap { name in
       values[.certificate].map { Certificate(name: name, hash: $0) }
     }
     self.init(
-      rows: rows, isDry: isDry, output: output, results: results,
+      rows: rows, isDry: isDry, minutes: minutes, output: output, results: results,
       bundle: SignedBundle(build: build, identifier: identifier, certificate: certificate))
+  }
+
+  private static func minutes(_ text: String?) -> Int? {
+    guard let text else { return usualMinutes }
+    return Int(text).flatMap { possibleMinutes.contains($0) ? $0 : nil }
   }
 
   private static func rows(_ list: String?) -> Set<ProofRow>? {
