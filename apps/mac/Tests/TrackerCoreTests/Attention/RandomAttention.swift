@@ -37,7 +37,11 @@ struct AttentionDay {
   func attention(in range: TimeRange) -> [AttentionSegment] {
     Timeline.attention(
       observations: observations, coverage: coverage, agentRuns: runs, corrections: corrections, targets: targets,
-      settings: config.settings, terms: config.terms, zones: zones, range: range, now: now)
+      settings: config.settings, terms: config.terms, zones: zones, range: range, now: now,
+      windows: Timeline.windows(
+        observations: observations, coverage: coverage, config: config, zones: zones,
+        range: TimeRange(start: 0, end: .max),
+        now: now))
   }
 
   func with(_ observations: [Observation]) -> AttentionDay {

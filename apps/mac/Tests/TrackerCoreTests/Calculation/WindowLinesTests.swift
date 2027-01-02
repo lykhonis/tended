@@ -27,7 +27,9 @@ import TrackerTestSupport
     let withWindows = CalculationInput(
       observations: observations, imports: input.imports, appRuns: input.appRuns, corrections: input.corrections,
       config: input.config, range: input.range, now: input.now)
-    #expect(Calculation.run(withWindows) == Calculation.run(input))
+    let without = Calculation.run(input)
+    #expect(without.windows.isEmpty)
+    #expect(Calculation.run(withWindows).withoutWindows == without)
   }
 
   @Test(arguments: 0..<150 as Range<UInt64>)
@@ -47,5 +49,13 @@ import TrackerTestSupport
     for file in files {
       try expectSameResultWithWindows(JSONDecoder().decode(CalculationInput.self, from: Data(contentsOf: file)))
     }
+  }
+}
+
+extension CalculationResult {
+  fileprivate var withoutWindows: CalculationResult {
+    CalculationResult(
+      sessions: sessions, attention: attention, agentRuns: agentRuns, clock: clock, lines: lines,
+      unassigned: unassigned, places: places, windows: [], sharedSessions: sharedSessions, now: now)
   }
 }

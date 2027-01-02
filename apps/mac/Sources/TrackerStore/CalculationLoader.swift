@@ -216,9 +216,11 @@ private struct NeededObservations {
       """
     try add(locks)
     earlierStarts.formUnion(try SQLRequest<Int64>(literal: "SELECT at FROM observation WHERE \(locks)").fetchSet(db))
-    let lastPin: SQL = "SELECT MAX(at) FROM observation WHERE \(Self.isOf(.pinStarted)) AND at < \(earliest)"
-    if let lastPin = try Int64.fetchOne(db, SQLRequest(literal: lastPin)) { earlierStarts.insert(lastPin) }
+    try recordStart(of: "\(Self.isOf(.pinStarted)) AND at < \(earliest)")
     try addLast("\(Self.isOf(.screenUnlocked)) AND at < \(window.start)")
+    let isEarlierWindow: SQL = "\(Self.isOf(.windowFront)) AND at < \(window.start)"
+    try addLast(isEarlierWindow)
+    try recordStart(of: isEarlierWindow)
     try addFirst("\(Self.isOf(.systemSlept, .systemWoke)) AND at >= \(window.end)")
     try addFirst("\(Self.isOf(.screenLocked, .screenUnlocked)) AND at >= \(window.end)")
     // Where a sleep ends whose wake was lost.
@@ -282,6 +284,11 @@ private struct NeededObservations {
 
   private mutating func addLast(_ condition: SQL) throws {
     try insert("SELECT rowid FROM observation WHERE \(condition) ORDER BY at DESC, id DESC LIMIT 1")
+  }
+
+  private mutating func recordStart(of condition: SQL) throws {
+    let at = try Int64.fetchOne(db, SQLRequest(literal: "SELECT MAX(at) FROM observation WHERE \(condition)"))
+    if let at { earlierStarts.insert(at) }
   }
 
   /// Through the first that matches and that no import replaces.

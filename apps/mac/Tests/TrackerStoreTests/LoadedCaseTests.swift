@@ -388,6 +388,47 @@ import TrackerStore
         == [TimeRange(start: time(7, "10:00"), end: time(7, "10:20"))])
   }
 
+  private static let editor = WindowFront.shown(
+    ShownWindow(
+      app: "com.example.editor", appName: nil, title: "Title", document: nil, documentKind: nil, address: nil,
+      webApp: nil))
+
+  private mutating func front(_ date: Int64, _ clock: String, _ window: WindowFront = editor) {
+    add(.windowFront(window), nil, date, clock, from: .window)
+  }
+
+  private func loadedFronts(_ from: String, _ until: String) throws -> [String] {
+    let range = TimeRange(start: time(7, from), end: time(7, until))
+    let input = try day.loader().calculationInput(range: range, now: day.now, config: nil)
+    return input.observations.filter { $0.data.kind == .windowFront }.map(\.id)
+  }
+
+  @Test mutating func aWindowFromDaysBeforeIsInFrontInTheRange() throws {
+    front(5, "09:00")
+    let result = try result("10:00", "11:00")
+    #expect(result.windows.map(\.range) == [TimeRange(start: time(7, "10:00"), end: time(7, "11:00"))])
+    #expect(result.windows.map(\.window) == [Self.editor])
+    #expect(try loadedFronts("10:00", "11:00") == ["id-1001"])
+  }
+
+  @Test mutating func ofTwoWindowsFromDaysBeforeOnlyTheLatestIsLoaded() throws {
+    front(4, "09:00", .withheld)
+    front(5, "09:00")
+    let result = try result("10:00", "11:00")
+    #expect(result.windows.map(\.window) == [Self.editor])
+    #expect(try loadedFronts("10:00", "11:00") == ["id-1002"])
+  }
+
+  @Test mutating func aWindowEndsWithTheFirstOfTwoRunningTimes() throws {
+    day.appRuns = [
+      AppRun(startedAt: time(6, "00:00"), lastAliveAt: time(6, "02:00"), stoppedAt: time(6, "02:00")),
+      AppRun(startedAt: time(6, "01:30"), lastAliveAt: time(7, "15:00"), stoppedAt: time(7, "15:00")),
+    ]
+    front(6, "01:40")
+    #expect(try result("10:00", "11:00").windows.isEmpty)
+    #expect(try loadedFronts("10:00", "11:00") == ["id-1001"])
+  }
+
   /// The turn started two days before, while client B was pinned.
   @Test mutating func aTurnFromDaysBeforeKeepsThePinItStartedUnder() throws {
     seen("ses-a", folder: "/work/a", 1, "10:00")

@@ -22,6 +22,26 @@ import TrackerStore
     }
   }
 
+  @Test(arguments: 0..<4 as Range<UInt64>)
+  func aDayWithoutWindowRowsLoadsTheRowsItLoadedBefore(part: UInt64) async throws {
+    for seed in (part * Self.daysAtOnce)..<((part + 1) * Self.daysAtOnce) {
+      var random = RandomDays(seed: seed)
+      let day = random.storedDay()
+      var withoutWindows = day
+      withoutWindows.observations.removeAll { $0.data.kind == .windowFront }
+      let (loader, loaderWithout) = (try day.loader(), try withoutWindows.loader())
+      for _ in 0..<3 {
+        let range = random.range(of: day)
+        let loaded = try loader.calculationInput(range: range, now: day.now, config: nil)
+        let loadedWithout = try loaderWithout.calculationInput(range: range, now: day.now, config: nil)
+        #expect(
+          loaded.observations.filter { $0.data.kind != .windowFront } == loadedWithout.observations, "seed \(seed)")
+        #expect(Calculation.run(loadedWithout).windows.isEmpty, "seed \(seed)")
+      }
+      await Task.yield()
+    }
+  }
+
   /// Each correction is made after the version that adds its client. So a loaded one never lacks that version.
   @Test(.timeLimit(.minutes(1))) func theConfigurationAndWhatNamesItAreOfOneMoment() async throws {
     let file = try TemporaryDatabase()
@@ -65,6 +85,7 @@ import TrackerStore
     #expect(result.sessions == expected.sessions, "seed \(seed)")
     #expect(result.unassigned == expected.unassigned, "seed \(seed)")
     #expect(result.places == expected.places, "seed \(seed)")
+    #expect(result.windows == expected.windows, "seed \(seed)")
     #expect(result.sharedSessions == expected.sharedSessions, "seed \(seed)")
     #expect(result.now == expected.now, "seed \(seed)")
   }
