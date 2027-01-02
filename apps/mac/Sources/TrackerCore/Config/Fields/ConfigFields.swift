@@ -2,13 +2,20 @@ import Foundation
 
 /// The one description of the configuration file: every key with its type, range and default.
 enum ConfigFields {
-  static let file = ConfigType.map([version, settings, clients, ignoredFolders, sharedFolders])
+  static let file = ConfigType.map([
+    version, settings, clients, ignoredFolders, sharedFolders, ignoredSites, ignoredApps, capture,
+  ])
   static let version = ConfigKey("version", .integer(currentVersion...currentVersion), isRequired: true)
   static let settings = ConfigKey("settings", .map(Settings.all.map(\.key)))
   static let clients = ConfigKey("clients", .list(.map(Client.keys)))
   static let ignoredFolders = ConfigKey("ignoredFolders", .list(folderPath))
   static let sharedFolders = ConfigKey("sharedFolders", .list(.map(SharedFolder.all.map(\.key))))
+  static let ignoredSites = ConfigKey("ignoredSites", .list(.map(Site.pattern.map(\.key))))
+  static let ignoredApps = ConfigKey("ignoredApps", .list(bundle))
+  static let capture = ConfigKey("capture", .map(Capture.keys))
 
+  static let host = ConfigType.host(maximumLength: WebAddress.hostLimit)
+  static let bundle = ConfigType.bundle(maximumLength: WindowPrivacy.identifierLimit)
   static let folderPath = ConfigType.path(maximumLength: 1024)
   static let currentVersion = 1
   static let identifierLength = 1...64
@@ -85,9 +92,11 @@ enum ConfigFields {
       "archived", .boolean, defaultValue: false, value: { $0.archived })
     static let projects = ConfigKey("projects", .list(.map(Project.keys)))
     static let folders = ConfigKey("folders", .list(.map(Folder.all.map(\.key))))
+    static let sites = ConfigKey("sites", .list(.map(Site.keys)))
+    static let apps = ConfigKey("apps", .list(.map(App.all.map(\.key))))
 
     static let keys: [ConfigKey] =
-      [id, name.key, archived.field.key] + Terms.all.map(\.key) + [projects, folders]
+      [id, name.key, archived.field.key] + Terms.all.map(\.key) + [projects, folders, sites, apps]
   }
 
   enum Project {
@@ -112,5 +121,40 @@ enum ConfigFields {
     static let path = ConfigField<ConfigSharedFolder>(key: Folder.path.key, text: { $0.path })
 
     static let all: [ConfigField<ConfigSharedFolder>] = [path]
+  }
+
+  enum Site {
+    static let host = ConfigField<SitePattern>(
+      key: ConfigKey("host", ConfigFields.host, isRequired: true), text: { $0.host })
+    static let port = ConfigSetting<SitePattern, Int?>(
+      "port", .integer(WebAddress.portRange), defaultValue: nil, value: { $0.port })
+    static let path = ConfigSetting<SitePattern, String?>(
+      "path", .sitePath(maximumLength: WindowPrivacy.pathLimit), defaultValue: nil, value: { $0.path })
+    static let project = ConfigSetting<ConfigSite, String?>(
+      "project", identifier, defaultValue: nil, value: { $0.projectID })
+
+    static let pattern: [ConfigField<SitePattern>] = [host, port.field, path.field]
+    static let keys: [ConfigKey] = pattern.map(\.key) + [project.field.key]
+  }
+
+  enum App {
+    static let bundle = ConfigField<ConfigApp>(
+      key: ConfigKey("bundle", ConfigFields.bundle, isRequired: true), text: { $0.bundleID })
+    static let project = ConfigSetting<ConfigApp, String?>(
+      "project", identifier, defaultValue: nil, value: { $0.projectID })
+
+    static let all: [ConfigField<ConfigApp>] = [bundle, project.field]
+  }
+
+  enum Capture {
+    static let windows = ConfigSetting<CaptureSettings, Bool>(
+      "windows", .boolean, defaultValue: CaptureSettings.defaults.windows, value: { $0.windows })
+    static let chromeTabs = ConfigSetting<CaptureSettings, Bool>(
+      "chromeTabs", .boolean, defaultValue: CaptureSettings.defaults.chromeTabs, value: { $0.chromeTabs })
+    static let excludedApps = ConfigKey("excludedApps", .list(ConfigFields.bundle))
+    static let excludedSites = ConfigKey("excludedSites", .list(ConfigFields.host))
+
+    static let switches: [ConfigField<CaptureSettings>] = [windows.field, chromeTabs.field]
+    static let keys: [ConfigKey] = switches.map(\.key) + [excludedApps, excludedSites]
   }
 }

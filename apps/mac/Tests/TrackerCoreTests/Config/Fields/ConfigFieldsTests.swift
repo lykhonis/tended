@@ -43,10 +43,22 @@ import Testing
       ConfigKey("path", .path(maximumLength: 1024), isRequired: true),
       ConfigKey("project", id.type),
     ])
+    let host = ConfigType.host(maximumLength: 253)
+    let bundle = ConfigType.bundle(maximumLength: 255)
+    let site = [
+      ConfigKey("host", host, isRequired: true), ConfigKey("port", .integer(1...65_535)),
+      ConfigKey("path", .sitePath(maximumLength: 1024)),
+    ]
+    let capture = ConfigType.map([
+      key("windows", .boolean, "false"), key("chromeTabs", .boolean, "false"), key("excludedApps", .list(bundle), nil),
+      key("excludedSites", .list(host), nil),
+    ])
     let client = ConfigType.map(
       [id, name, archived] + ConfigFields.Terms.all.map(\.key) + [
         ConfigKey("projects", .list(.map([id, name, archived]))),
         ConfigKey("folders", .list(folder)),
+        ConfigKey("sites", .list(.map(site + [ConfigKey("project", id.type)]))),
+        ConfigKey("apps", .list(.map([ConfigKey("bundle", bundle, isRequired: true), ConfigKey("project", id.type)]))),
       ])
     #expect(
       ConfigFields.file
@@ -57,6 +69,9 @@ import Testing
           ConfigKey("ignoredFolders", .list(.path(maximumLength: 1024))),
           ConfigKey(
             "sharedFolders", .list(.map([ConfigKey("path", .path(maximumLength: 1024), isRequired: true)]))),
+          ConfigKey("ignoredSites", .list(.map(site))),
+          ConfigKey("ignoredApps", .list(bundle)),
+          ConfigKey("capture", capture),
         ]))
   }
 

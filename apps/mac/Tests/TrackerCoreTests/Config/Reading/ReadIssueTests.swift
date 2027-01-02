@@ -259,6 +259,114 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     try expectOneIssue(file)
   }
 
+  private static let oneClient = "version: 1\nclients:\n  - id: a\n    name: A\n"
+
+  @Test(arguments: [
+    "\"\"", "Code.example", "https://code.example", "code.example:443", "code.example/a", "code_example",
+    "b\u{FC}cher.example", "\"code.example \"", ".", ".example", "code.example.", "code..example", "\"::1\"",
+    "\"*.example\"",
+    String(repeating: "a", count: 254),
+  ])
+  func aWrongHostIsAnIssue(host: String) throws {
+    try expectOneIssue(
+      WrongFile(
+        host, "\(Self.oneClient)    sites:\n      - host: \(host)", .invalidHost, 6, 15, "/clients/a/sites/0/host"))
+    try expectOneIssue(
+      WrongFile(
+        host, "version: 1\nignoredSites:\n  - host: \(host)", .invalidHost, 3, 11, "/ignoredSites/0/host"))
+    try expectOneIssue(
+      WrongFile(
+        host, "version: 1\ncapture:\n  excludedSites:\n    - \(host)", .invalidHost, 4, 7, "/capture/excludedSites/0"
+      ))
+  }
+
+  @Test(arguments: [
+    "\"\"", "/", "//", "client-a", "/client-a/", "/a?b", "\"/a#b\"", "https://code.example/a", "\"/a\u{202E}b\"",
+    "/" + String(repeating: "a", count: 1024),
+  ])
+  func aWrongPathOfASiteIsAnIssue(path: String) throws {
+    try expectOneIssue(
+      WrongFile(
+        path, "version: 1\nignoredSites:\n  - host: code.example\n    path: \(path)", .invalidSitePath, 4, 11,
+        "/ignoredSites/code.example/path"))
+  }
+
+  @Test(arguments: [
+    "\"\"", "com.example/game", "com.example game", "com_example", "com.\u{E9}xample", "com.example.*",
+    "com.example.", ".com.example", "com..example", ".",
+    String(repeating: "a", count: 256),
+  ])
+  func aWrongBundleIsAnIssue(bundle: String) throws {
+    try expectOneIssue(
+      WrongFile(
+        bundle, "\(Self.oneClient)    apps:\n      - bundle: \(bundle)", .invalidBundle, 6, 17,
+        "/clients/a/apps/0/bundle"))
+    try expectOneIssue(
+      WrongFile(bundle, "version: 1\nignoredApps:\n  - \(bundle)", .invalidBundle, 3, 5, "/ignoredApps/0"))
+    try expectOneIssue(
+      WrongFile(
+        bundle, "version: 1\ncapture:\n  excludedApps:\n    - \(bundle)", .invalidBundle, 4, 7,
+        "/capture/excludedApps/0"))
+  }
+
+  @Test(arguments: [
+    WrongFile(
+      "a site without a host", "version: 1\nignoredSites:\n  - port: 443", .missingKey, 3, 5, "/ignoredSites/0/host"),
+    WrongFile(
+      "a port below the range", "version: 1\nignoredSites:\n  - host: x.example\n    port: 0", .outOfRange, 4, 11,
+      "/ignoredSites/x.example/port"),
+    WrongFile(
+      "a port above the range", "version: 1\nignoredSites:\n  - host: x.example\n    port: 65536", .outOfRange, 4, 11,
+      "/ignoredSites/x.example/port"),
+    WrongFile(
+      "a port in quotes", "version: 1\nignoredSites:\n  - host: x.example\n    port: \"443\"", .wrongType, 4, 11,
+      "/ignoredSites/x.example/port"),
+    WrongFile(
+      "an ignored site with a project", "version: 1\nignoredSites:\n  - host: x.example\n    project: p", .unknownKey,
+      4, 5, "/ignoredSites/x.example/project"),
+    WrongFile(
+      "a site with a project of no client",
+      "\(oneClient)    sites:\n      - host: x.example\n        port: 443\n        path: /p\n        project: p",
+      .unknownProject, 9, 18, "/clients/a/sites/x.example:443~1p/project"),
+    WrongFile(
+      "an app with a project of no client",
+      "\(oneClient)    apps:\n      - bundle: com.example.x\n        project: p", .unknownProject, 7, 18,
+      "/clients/a/apps/com.example.x/project"),
+    WrongFile(
+      "a site twice in one client", "\(oneClient)    sites:\n      - host: x.example\n      - host: x.example",
+      .duplicateSite, 7, 15, "/clients/a/sites/x.example/host"),
+    WrongFile(
+      "an ignored site that is a client's further down",
+      "version: 1\nignoredSites:\n  - host: x.example\nclients:\n  - id: a\n    name: A\n    sites:\n"
+        + "      - host: x.example", .duplicateSite, 8, 15, "/clients/a/sites/x.example/host"),
+    WrongFile(
+      "an app that is ignored in another letter case",
+      "\(oneClient)    apps:\n      - bundle: com.example.x\nignoredApps:\n  - com.Example.X", .duplicateApp, 8, 5,
+      "/ignoredApps/com.Example.X"),
+    WrongFile(
+      "a switch as text", "version: 1\ncapture:\n  windows: yes", .wrongType, 3, 12, "/capture/windows"),
+    WrongFile("capture left empty", "version: 1\ncapture:", .wrongType, 2, 9, "/capture"),
+    WrongFile(
+      "an unknown key of capture", "version: 1\ncapture:\n  titles: true", .unknownKey, 3, 3, "/capture/titles"),
+    WrongFile(
+      "an app excluded twice",
+      "version: 1\ncapture:\n  excludedApps:\n    - com.example.x\n    - com.Example.X", .duplicateApp, 5, 7,
+      "/capture/excludedApps/com.Example.X"),
+    WrongFile(
+      "a site excluded twice", "version: 1\ncapture:\n  excludedSites:\n    - x.example\n    - x.example",
+      .duplicateSite, 5, 7, "/capture/excludedSites/x.example"),
+  ])
+  func aWrongRuleOrCaptureValueIsAnIssue(file: WrongFile) throws {
+    try expectOneIssue(file)
+  }
+
+  @Test func aSiteWithAWrongPartIsNoDuplicate() throws {
+    let tree = try SampleYAML.tree(
+      "version: 1\nignoredSites:\n  - host: x.example\n  - host: x.example\n    port: 0\n  - host: x.example\n    path: a"
+    )
+    #expect(readIssues(tree).map(\.code) == [.outOfRange, .invalidSitePath])
+  }
+
   @Test(arguments: [("/Users/example/Work", "/users/example/work"), ("/straße", "/STRASSE"), ("/É", "/e\u{301}")])
   func pathsThatDifferOnlyInLetterCaseAreOneFolder(first: String, second: String) throws {
     try expectOneIssue(
@@ -298,7 +406,8 @@ struct WrongFile: Sendable, CustomTestStringConvertible {
     let key = try SampleYAML.tree("version: 1\nsetting: 1")
     #expect(
       readIssues(key).map(\.detail) == [
-        "Not a key of this map. Allowed: version, settings, clients, ignoredFolders, sharedFolders."
+        "Not a key of this map. Allowed: version, settings, clients, ignoredFolders, sharedFolders, "
+          + "ignoredSites, ignoredApps, capture."
       ])
   }
 

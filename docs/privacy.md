@@ -13,7 +13,7 @@ Tended does not record the text of prompts or answers. A prompt keeps only its m
 
 What is recorded stays on this Mac, in `~/Library/Application Support/Tended`. Tended sends nothing: it has no network code. opencode sends your prompts to its model provider as it does without Tended.
 
-If you ask an agent to read or edit the settings file, the agent reads client names, rates and folder paths, and they go to that agent's model provider. The guide in the file says so.
+If you ask an agent to read or edit the settings file, the agent reads client names, rates, folder paths, and site and app rules, and they go to that agent's model provider. The guide in the file says so.
 
 ## Remove Tended
 

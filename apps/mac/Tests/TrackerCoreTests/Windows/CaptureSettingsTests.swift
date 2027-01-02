@@ -1,6 +1,8 @@
 import Foundation
 import Testing
-import TrackerCore
+import TrackerTestSupport
+
+@testable import TrackerCore
 
 @Suite struct CaptureSettingsTests {
   private let full = CaptureSettings(
@@ -102,6 +104,37 @@ import TrackerCore
     #expect(!settings.excludes(host: "mybank.example"))
     #expect(settings.excludes(host: "www.bank.example"))
     #expect(!settings.excludes(host: "www.bank.example\u{301}"))
+  }
+
+  private func randomName(_ generator: inout SeededGenerator) -> String {
+    let parts = [
+      "bank", "Bank", "BANK", "mail", "example", "com", "app", "b\u{FC}cher", "bu\u{308}cher", "xn--bcher-kva",
+      "\u{301}", "", " ", "a/b", "a:1", "\u{130}",
+    ]
+    let count = Int.random(in: 0...4, using: &generator)
+    return (0..<count).map { _ in parts.randomElement(using: &generator) ?? "" }.joined(separator: ".")
+  }
+
+  private func isCoveredApp(_ app: String, by entry: String) -> Bool {
+    let (app, entry) = (Array(app.lowercased().utf8), Array(entry.lowercased().utf8))
+    return !entry.isEmpty && (app == entry || app.starts(with: entry + Array(".".utf8)))
+  }
+
+  private func isCoveredHost(_ host: String, by entry: String) -> Bool {
+    let host = Array(WebAddress.comparableHost(host).utf8)
+    let entry = Array(WebAddress.comparableHost(entry).utf8)
+    return !entry.isEmpty && (host == entry || host.reversed().starts(with: (Array(".".utf8) + entry).reversed()))
+  }
+
+  @Test(arguments: 0..<3000 as Range<UInt64>)
+  func anEntryCoversItselfAndWhatLiesBelowItAndNothingElse(seed: UInt64) {
+    var generator = SeededGenerator(seed: seed)
+    let entries = (0..<Int.random(in: 0...6, using: &generator)).map { _ in randomName(&generator) }
+    let settings = CaptureSettings.defaults.replacing(excludedApps: entries, excludedSites: entries)
+    for name in (0..<20).map({ _ in randomName(&generator) }) + entries + entries.map({ "mail.\($0)" }) {
+      #expect(settings.excludes(app: name) == entries.contains { isCoveredApp(name, by: $0) }, "\(name) \(entries)")
+      #expect(settings.excludes(host: name) == entries.contains { isCoveredHost(name, by: $0) }, "\(name) \(entries)")
+    }
   }
 
   @Test func excludingAnAppTwiceIsTheSameAsOnce() {

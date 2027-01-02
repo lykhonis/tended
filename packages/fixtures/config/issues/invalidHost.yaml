@@ -1,0 +1,3 @@
+version: 1
+ignoredSites:
+  - host: https://video.example

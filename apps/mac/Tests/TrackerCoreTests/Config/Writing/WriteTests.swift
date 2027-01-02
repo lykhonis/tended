@@ -66,6 +66,61 @@ import TrackerTestSupport
           ], nil))
   }
 
+  @Test func theRulesAndTheCaptureSettingsAreWrittenInAFixedOrder() {
+    let written = document([
+      client("client-a", name: "A").replacing(
+        sites: [
+          ConfigSite(site: SitePattern(host: "code.example", port: 8443, path: "/a"), projectID: "website"),
+          ConfigSite(site: SitePattern(host: "a.example", port: nil, path: nil), projectID: nil),
+        ], apps: [ConfigApp(bundleID: "com.example.b", projectID: "website")])
+    ]).replacing(
+      ignoredSites: [SitePattern(host: "video.example", port: nil, path: "/x")], ignoredApps: ["com.example.game"],
+      capture: CaptureSettings(
+        windows: true, chromeTabs: false, excludedApps: ["com.example.chat"], excludedSites: ["bank.example"]))
+    #expect(
+      Config.write(written)
+        == .map(
+          [
+            entry("version", plain("1")),
+            entry(
+              "clients",
+              .list(
+                [
+                  .map(
+                    [
+                      entry("id", quoted("client-a")), entry("name", quoted("A")),
+                      entry(
+                        "sites",
+                        .list(
+                          [
+                            .map(
+                              [
+                                entry("host", quoted("code.example")), entry("port", plain("8443")),
+                                entry("path", quoted("/a")), entry("project", quoted("website")),
+                              ], nil),
+                            .map([entry("host", quoted("a.example"))], nil),
+                          ], nil)),
+                      entry(
+                        "apps",
+                        .list(
+                          [.map([entry("bundle", quoted("com.example.b")), entry("project", quoted("website"))], nil)],
+                          nil)),
+                    ], nil)
+                ], nil)),
+            entry(
+              "ignoredSites",
+              .list([.map([entry("host", quoted("video.example")), entry("path", quoted("/x"))], nil)], nil)),
+            entry("ignoredApps", .list([quoted("com.example.game")], nil)),
+            entry(
+              "capture",
+              .map(
+                [
+                  entry("windows", plain("true")), entry("excludedApps", .list([quoted("com.example.chat")], nil)),
+                  entry("excludedSites", .list([quoted("bank.example")], nil)),
+                ], nil)),
+          ], nil))
+  }
+
   @Test func aFileWithSharedFoldersIsWrittenBackWithTheSamePaths() throws {
     let tree = try SampleYAML.tree("version: 1\nsharedFolders:\n  - path: /work/shared\n  - path: /work/library")
     let read = try readDocument(tree)

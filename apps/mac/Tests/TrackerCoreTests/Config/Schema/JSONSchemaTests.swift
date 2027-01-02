@@ -47,6 +47,10 @@ private indirect enum JSON: Decodable, Equatable {
   private let project: JSON
   private let folder: JSON
   private let sharedFolder: JSON
+  private let site: JSON
+  private let app: JSON
+  private let ignoredSite: JSON
+  private let capture: JSON
 
   init() throws {
     schema = try JSONDecoder().decode(JSON.self, from: Config.jsonSchema())
@@ -55,6 +59,10 @@ private indirect enum JSON: Decodable, Equatable {
     project = try #require(client.properties["projects"]?["items"])
     folder = try #require(client.properties["folders"]?["items"])
     sharedFolder = try #require(schema.properties["sharedFolders"]?["items"])
+    site = try #require(client.properties["sites"]?["items"])
+    app = try #require(client.properties["apps"]?["items"])
+    ignoredSite = try #require(schema.properties["ignoredSites"]?["items"])
+    capture = try #require(schema.properties["capture"])
   }
 
   private static let settingKeys: Set = [
@@ -63,23 +71,34 @@ private indirect enum JSON: Decodable, Equatable {
   ]
   private static let clientKeys: Set = [
     "id", "name", "archived", "rate", "currency", "agentBilled", "agentRate", "agentGrouping", "attendedWaitBilled",
-    "attendedWaitLimitSeconds", "roundingStepMinutes", "roundingMode", "projects", "folders",
+    "attendedWaitLimitSeconds", "roundingStepMinutes", "roundingMode", "projects", "folders", "sites", "apps",
   ]
 
   private let refused =
     #"\u0000-\u001F\u007F-\u009F\u00AD-\u00AD\u061C-\u061C\u200B-\u200B\u200E-\u200F\u2028-\u202E\u2066-\u2069\uFEFF-\uFEFF"#
 
   @Test func itNamesTheKeysOfTheFile() {
-    #expect(Set(schema.properties.keys) == ["version", "settings", "clients", "ignoredFolders", "sharedFolders"])
+    #expect(
+      Set(schema.properties.keys) == [
+        "version", "settings", "clients", "ignoredFolders", "sharedFolders", "ignoredSites", "ignoredApps", "capture",
+      ])
     #expect(Set(settings.properties.keys) == Self.settingKeys)
     #expect(Set(client.properties.keys) == Self.clientKeys)
     #expect(Set(project.properties.keys) == ["id", "name", "archived"])
     #expect(Set(folder.properties.keys) == ["path", "project"])
     #expect(Set(sharedFolder.properties.keys) == ["path"])
+    #expect(Set(site.properties.keys) == ["host", "port", "path", "project"])
+    #expect(Set(app.properties.keys) == ["bundle", "project"])
+    #expect(Set(ignoredSite.properties.keys) == ["host", "port", "path"])
+    #expect(Set(capture.properties.keys) == ["windows", "chromeTabs", "excludedApps", "excludedSites"])
+  }
+
+  private var maps: [JSON] {
+    [schema, settings, client, project, folder, sharedFolder, site, app, ignoredSite, capture]
   }
 
   @Test func noMapTakesAnotherKey() {
-    for map in [schema, settings, client, project, folder, sharedFolder] {
+    for map in maps {
       #expect(map["type"] == .text("object"))
       #expect(map["additionalProperties"] == .boolean(false))
     }
@@ -92,11 +111,15 @@ private indirect enum JSON: Decodable, Equatable {
     #expect(project["required"] == .list([.text("id"), .text("name")]))
     #expect(folder["required"] == .list([.text("path")]))
     #expect(sharedFolder["required"] == .list([.text("path")]))
+    #expect(site["required"] == .list([.text("host")]))
+    #expect(app["required"] == .list([.text("bundle")]))
+    #expect(ignoredSite["required"] == .list([.text("host")]))
+    #expect(capture["required"] == nil)
   }
 
   /// Each map is read with every key that any map has, so a key only one of the two knows is found.
   @Test func theReaderTakesExactlyTheKeysOfEachMap() {
-    let everyKey = [schema, settings, client, project, folder, sharedFolder].reduce(into: Set(["other"])) {
+    let everyKey = maps.reduce(into: Set(["other"])) {
       $0.formUnion($1.properties.keys)
     }
     let places: [(JSON, (ConfigTreeEntry) -> ConfigTree)] = [
@@ -106,7 +129,12 @@ private indirect enum JSON: Decodable, Equatable {
       (project, { map("clients", .list([map("projects", .list([.map([$0], nil)], nil))], nil)) }),
       (folder, { map("clients", .list([map("folders", .list([.map([$0], nil)], nil))], nil)) }),
       (sharedFolder, { map("sharedFolders", .list([.map([$0], nil)], nil)) }),
+      (site, { map("clients", .list([map("sites", .list([.map([$0], nil)], nil))], nil)) }),
+      (app, { map("clients", .list([map("apps", .list([.map([$0], nil)], nil))], nil)) }),
+      (ignoredSite, { map("ignoredSites", .list([.map([$0], nil)], nil)) }),
+      (capture, { map("capture", .map([$0], nil)) }),
     ]
+    #expect(places.count == maps.count)
     for (schema, tree) in places {
       let taken = everyKey.filter { key in
         let entry = ConfigTreeEntry(key: key, keyMark: nil, value: .scalar("", quoted: false, nil))
@@ -126,6 +154,9 @@ private indirect enum JSON: Decodable, Equatable {
         readIssues(map("clients", .list([map(key, $0)], nil)))
       }
     }
+    try expectSameRange(try #require(ignoredSite.properties["port"])) {
+      readIssues(map("ignoredSites", .list([map("port", $0)], nil)))
+    }
     try expectSameRange(try #require(schema.properties["version"])) { readIssues(map("version", $0)) }
   }
 
@@ -138,6 +169,8 @@ private indirect enum JSON: Decodable, Equatable {
     #expect(client.properties["archived"]?["default"] == .boolean(false))
     #expect(client.properties["roundingMode"]?["default"] == nil)
     #expect(client.properties["rate"]?["default"] == nil)
+    #expect(capture.properties["windows"]?["default"] == .boolean(false))
+    #expect(capture.properties["chromeTabs"]?["default"] == .boolean(false))
   }
 
   @Test func eachTypeIsDescribed() {
@@ -169,6 +202,27 @@ private indirect enum JSON: Decodable, Equatable {
     #expect(schema.properties["ignoredFolders"]?["items"] == folder.properties["path"])
     #expect(schema.properties["sharedFolders"]?["type"] == .text("array"))
     #expect(sharedFolder.properties["path"] == folder.properties["path"])
+    #expect(
+      site.properties["host"]
+        == .object([
+          "type": .text("string"), "maxLength": .integer(253),
+          "pattern": .text("^[a-z0-9-]+(\\.[a-z0-9-]+)*$"),
+        ]))
+    #expect(
+      site.properties["path"]
+        == .object([
+          "type": .text("string"), "maxLength": .integer(1024),
+          "pattern": .text("^/[^?#\(refused)]*[^/?#\(refused)]$"),
+        ]))
+    #expect(
+      app.properties["bundle"]
+        == .object([
+          "type": .text("string"), "maxLength": .integer(255), "pattern": .text("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*$"),
+        ]))
+    #expect(ignoredSite.properties["host"] == site.properties["host"])
+    #expect(capture.properties["excludedSites"]?["items"] == site.properties["host"])
+    #expect(capture.properties["excludedApps"]?["items"] == app.properties["bundle"])
+    #expect(schema.properties["ignoredApps"]?["items"] == app.properties["bundle"])
   }
 
   @Test func itIsAlwaysTheSameBytes() {

@@ -32,6 +32,45 @@ import TrackerTestSupport
     #expect(try document(readFixture("valid.yaml")) == expected)
   }
 
+  @Test func aFileWithEveryKeyGivesItsDocumentAndIsWrittenBack() throws {
+    let website = ConfigProject(id: "website", name: "Website", archived: true)
+    func site(_ host: String, port: Int? = nil, path: String? = nil) -> SitePattern {
+      SitePattern(host: host, port: port, path: path)
+    }
+    let expected = ConfigDocument(
+      settings: GlobalSettings(
+        idleAfterSeconds: 240, attendedWaitLimitSeconds: 600, readingSecondsPer1000Tokens: 120,
+        readingLimitSeconds: 300, agentRunLimitSeconds: 3600, roundingStepMinutes: 6, roundingMode: .nearest),
+      clients: [
+        ConfigClient(
+          id: "client-a", name: "Client A", archived: true,
+          terms: BillingTerms(
+            rate: Rate(perHour: 100, currency: "EUR"), agentBilled: false,
+            agentRate: Rate(perHour: 50, currency: "EUR"), agentGrouping: .merged, attendedWaitBilled: false,
+            attendedWaitLimitSeconds: 300, roundingStepMinutes: 10, roundingMode: RoundingMode.none),
+          projects: [website],
+          folders: [ConfigFolder(path: "/Users/example/work/client-a", projectID: "website")],
+          sites: [
+            ConfigSite(site: site("client-a.example"), projectID: nil),
+            ConfigSite(site: site("code.example", path: "/client-a"), projectID: "website"),
+            ConfigSite(site: site("localhost", port: 3000), projectID: nil),
+            ConfigSite(site: site("code.example", port: 8443, path: "/client-a/Docs"), projectID: nil),
+          ],
+          apps: [
+            ConfigApp(bundleID: "com.example.designtool", projectID: "website"),
+            ConfigApp(bundleID: "com.example.Notes", projectID: nil),
+          ])
+      ],
+      ignoredFolders: ["/Users/example/play"],
+      sharedFolders: [ConfigSharedFolder(path: "/Users/example/work/shared")],
+      ignoredSites: [site("video.example"), site("code.example", port: 443, path: "/play")],
+      ignoredApps: ["com.example.game"],
+      capture: CaptureSettings(
+        windows: true, chromeTabs: true, excludedApps: ["com.example.chat"], excludedSites: ["bank.example"]))
+    #expect(try document(readFixture("every-key.yaml")) == expected)
+    #expect(try document(read(YAMLConfigCodec.write(Config.write(expected), firstLine: "#"))) == expected)
+  }
+
   private static let places: [(ConfigIssueCode, [SourceMark])] = [
     (.syntax, [mark(5, 1)]), (.tooLarge, [mark(1, 1)]), (.tooDeep, [mark(6, 11)]), (.notOneDocument, [mark(2, 1)]),
     (.tagNotAllowed, [mark(4, 11)]), (.duplicateKey, [mark(6, 5)]),
@@ -41,7 +80,8 @@ import TrackerTestSupport
     (.duplicateName, [mark(6, 11)]),
     (.invalidPath, [mark(3, 5)]), (.duplicatePath, [mark(4, 5)]), (.invalidAmount, [mark(5, 11)]),
     (.invalidCurrency, [mark(6, 15)]), (.currencyMissing, [mark(5, 11)]), (.unknownProject, [mark(7, 18)]),
-    (.unsupportedVersion, [mark(1, 10)]),
+    (.unsupportedVersion, [mark(1, 10)]), (.invalidHost, [mark(3, 11)]), (.invalidSitePath, [mark(4, 11)]),
+    (.duplicateSite, [mark(10, 11)]), (.invalidBundle, [mark(3, 5)]), (.duplicateApp, [mark(10, 17)]),
   ]
 
   @Test(arguments: places)

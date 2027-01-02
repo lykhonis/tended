@@ -3,6 +3,7 @@ public enum ConfigIssueCode: String, Sendable, Equatable, Codable {
   case unknownKey, duplicateKey, missingKey, wrongType, outOfRange
   case invalidID, duplicateID, duplicateName, invalidPath, duplicatePath
   case invalidAmount, invalidCurrency, currencyMissing, unknownProject, unsupportedVersion, removedID
+  case invalidHost, invalidSitePath, duplicateSite, invalidBundle, duplicateApp
 }
 
 /// Why a configuration cannot be accepted.

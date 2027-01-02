@@ -298,19 +298,16 @@ import TrackerCore
     #expect(bench.disk.writes.isEmpty)
   }
 
-  @Test func aDocumentWhoseTextWouldLoseAValueIsNeitherStoredNorWritten() async throws {
+  @Test func aDocumentThatSwitchesTheRecordingOnIsStoredAndWritten() async throws {
     let bench = try ServiceBench(Self.versions, file: Self.second, kept: Self.second)
     let service = bench.service()
-    try await service.look()
-    bench.forgetWrites()
-    let before = await service.overview
     let recording = CaptureSettings.defaults.replacing(windows: true)
-    let lossy = sample(rate: 130).replacing(capture: recording)
-    #expect(try await service.submit(lossy, appliesFrom: nil, versionInForce: 2) == .textWouldLoseValues)
-    #expect(bench.store.writes.isEmpty)
-    #expect(bench.disk.writes.isEmpty)
-    #expect(await service.overview == before)
-    #expect(try await service.submit(sample(rate: 130), appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
+    let document = sample(rate: 130).replacing(capture: recording)
+    #expect(try await service.submit(document, appliesFrom: nil, versionInForce: 2) == .accepted(version: 3))
+    #expect(bench.store.versions.last?.document == document)
+    #expect(bench.disk.text() == appText(document))
+    #expect(await service.overview.capture == recording)
+    #expect(await service.overview.captureWidenings.isEmpty)
   }
 
   /// Each name is allowed, but written as YAML every such character takes ten bytes.

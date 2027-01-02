@@ -1,0 +1,4 @@
+version: 1
+ignoredSites:
+  - host: video.example
+    path: /play/

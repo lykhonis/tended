@@ -56,7 +56,15 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
       agentRunLimitSeconds: integer(60...86400), roundingStepMinutes: integer(1...60), roundingMode: roundingMode())
   }
 
+  private mutating func capture() -> CaptureSettings {
+    var random = RandomCapture(generator: generator)
+    defer { generator = random.generator }
+    return random.capture()
+  }
+
   mutating func document() -> ConfigDocument {
+    var sites = RandomCapture<Generator>.sites.shuffled(using: &generator)
+    var apps = RandomCapture<Generator>.apps.shuffled(using: &generator)
     var free = Self.paths.shuffled(using: &generator)
     var clients: [ConfigClient] = []
     for id in Self.clientIDs where chance(70) {
@@ -66,10 +74,18 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
         ConfigFolder(path: path, projectID: chance(50) ? projects.randomElement(using: &generator)?.id : nil)
       }
       free.removeFirst(folders.count)
+      let ownSites = sites.prefix(integer(0...2)).map { site in
+        ConfigSite(site: site, projectID: chance(50) ? projects.randomElement(using: &generator)?.id : nil)
+      }
+      sites.removeFirst(ownSites.count)
+      let ownApps = apps.prefix(integer(0...1)).map { app in
+        ConfigApp(bundleID: app, projectID: chance(50) ? projects.randomElement(using: &generator)?.id : nil)
+      }
+      apps.removeFirst(ownApps.count)
       clients.append(
         ConfigClient(
           id: id, name: name(id), archived: chance(20), terms: terms(), projects: projects, folders: folders,
-          sites: [], apps: []))
+          sites: ownSites, apps: ownApps))
     }
     let settings = settings()
     let ignored = Array(free.prefix(integer(0...2)))
@@ -77,7 +93,8 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
     let shared = chance(50) ? free.prefix(integer(1...2)).map { ConfigSharedFolder(path: $0) } : []
     return ConfigDocument(
       settings: settings, clients: clients, ignoredFolders: ignored, sharedFolders: shared,
-      ignoredSites: [], ignoredApps: [], capture: .defaults)
+      ignoredSites: Array(sites.prefix(integer(0...2))), ignoredApps: Array(apps.prefix(integer(0...2))),
+      capture: capture())
   }
 
   /// Versions of which each changes a few values of the one before, with start days in January and some undone.
@@ -104,8 +121,8 @@ struct RandomConfigs<Generator: RandomNumberGenerator> {
     }
     return ConfigDocument(
       settings: chance(30) ? settings() : document.settings, clients: clients, ignoredFolders: document.ignoredFolders,
-      sharedFolders: document.sharedFolders,
-      ignoredSites: document.ignoredSites, ignoredApps: document.ignoredApps, capture: document.capture)
+      sharedFolders: document.sharedFolders, ignoredSites: document.ignoredSites, ignoredApps: document.ignoredApps,
+      capture: chance(20) ? capture() : document.capture)
   }
 
   private mutating func changed(_ terms: BillingTerms) -> BillingTerms {

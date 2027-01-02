@@ -7,7 +7,8 @@ extension Config {
     \(productName) records working time and bills it by the values in one file, `config.yaml`. This guide says how to \
     change that file. Change only what the owner asked for: rates and limits decide what clients pay.
 
-    Reading this folder sends client names, rates and folder paths to the model provider of the agent that reads it.
+    Reading this folder sends client names, rates, folder paths, and site and app rules to the model \
+    provider of the agent that reads it.
 
     - \(MarkdownCode.inline(paths.config)): the configuration. The only file to edit.
     - \(MarkdownCode.inline(paths.status)): what the app made of `config.yaml`. Read it after every edit.
@@ -84,6 +85,12 @@ extension Config {
     - Names and folder paths hold no line breaks and no other \(RefusedCharacters.description). The \
     joiners that some scripts and emoji need are allowed.
     - `rate` and `currency` come together. `agentRate` needs both.
+    - A site is a host with its `port` and `path`, where it has them. Each site appears once in the whole file among \
+    the `sites` of all clients and `ignoredSites`, and each bundle identifier once among `apps` and `ignoredApps`. Two \
+    bundle identifiers that differ only in letter case are the same app.
+    - Write a host that is not ASCII in its ASCII form, which begins a name with `xn--`.
+    - `capture` counts from the moment the edit is accepted, and not from a day. The app tells the owner of each edit \
+    that switches a source on or stops excluding an app or site.
 
     ## Keys
 
@@ -95,6 +102,9 @@ extension Config {
       Row(ConfigFields.clients, "The clients"),
       Row(ConfigFields.ignoredFolders, "Folders whose work is ignored, each \(ConfigFields.folderPath.allowed)"),
       Row(ConfigFields.sharedFolders, "Folders that more than one client uses, each an item with its `path` alone"),
+      Row(ConfigFields.ignoredSites, "Sites where time is ignored, each an item as in `sites`, without `project`"),
+      Row(ConfigFields.ignoredApps, "Apps whose time is ignored, each \(ConfigFields.bundle.allowed)"),
+      Row(ConfigFields.capture, "What the app records of the window in front"),
     ]))
 
     ### Under `settings`
@@ -126,6 +136,8 @@ extension Config {
       Row(ConfigFields.Terms.roundingMode, "As under `settings`, for this client. Without it, that value"),
       Row(ConfigFields.Client.projects, "The projects of the client"),
       Row(ConfigFields.Client.folders, "The folders whose work belongs to the client"),
+      Row(ConfigFields.Client.sites, "The sites where time belongs to the client"),
+      Row(ConfigFields.Client.apps, "The apps whose time belongs to the client"),
     ]))
 
     ### In each item of `projects`
@@ -142,6 +154,37 @@ extension Config {
       Row(ConfigFields.Folder.path.key, "The folder"),
       Row(ConfigFields.Folder.project, "The `id` of a project of the same client"),
     ]))
+
+    ### In each item of `sites`
+
+    \(table([
+      Row(ConfigFields.Site.host.key, "This host and every host below it"),
+      Row(ConfigFields.Site.port, "Without it, every port. An address that names none has 80 for `http` and 443 for `https`"),
+      Row(ConfigFields.Site.path, "This path and everything below it, with regard to letter case. Without it, every path"),
+      Row(ConfigFields.Site.project, "The `id` of a project of the same client"),
+    ]))
+
+    ### In each item of `apps`
+
+    \(table([
+      Row(ConfigFields.App.bundle.key, "The app, without regard to letter case"),
+      Row(ConfigFields.App.project, "The `id` of a project of the same client"),
+    ]))
+
+    ### Under `capture`
+
+    \(table([
+      Row(ConfigFields.Capture.windows, "Whether the window in front is recorded"),
+      Row(ConfigFields.Capture.chromeTabs, "Whether the tab in front in Chrome is recorded. Counts only while `windows` is `true`"),
+      Row(ConfigFields.Capture.excludedApps, "Apps that are never recorded, with those below them. Each appears once and is \(ConfigFields.bundle.allowed)"),
+      Row(ConfigFields.Capture.excludedSites, "Sites that are never recorded, with every host below them. Each appears once and is \(ConfigFields.host.allowed)"),
+    ]))
+
+    \(WindowPrivacy.alwaysExcluded.sorted().map { "`\($0)`" }.joined(separator: " and ")), the password apps of macOS, \
+    are always excluded and need no entry.
+
+    The names of excluded apps and sites are in this file and in every earlier version that the app keeps. Whoever \
+    reads the file reads them. An agent that reads it sends them to its model provider.
 
     ## Examples
 

@@ -16,8 +16,13 @@ import Testing
     }
   }
 
-  @Test(arguments: [
-    "Reading this folder sends client names, rates and folder paths to the model provider of the agent that reads it.",
+  private static let sentences: [String] = [
+    "Reading this folder sends client names, rates, folder paths, and site and app rules to the model provider of the "
+      + "agent that reads it.",
+    "The names of excluded apps and sites are in this file and in every earlier version that the app keeps. Whoever "
+      + "reads the file reads them. An agent that reads it sends them to its model provider.",
+    "The app tells the owner of each edit that switches a source on or stops excluding an app or site.",
+    "`com.apple.Passwords` and `com.apple.keychainaccess`, the password apps of macOS, are always excluded",
     "The app writes the other three files",
     "Corrections and tracked time are not in this folder and cannot be changed here.",
     "`fileSHA256`",
@@ -42,7 +47,9 @@ import Testing
     "In a `path`, `~1` stands for `/` and `~0` for `~`.",
     "`sharedFolders` lists the folders that more than one client uses: work in them has no client unless a pin or an "
       + "assignment gives it one, so never give such a folder to one client to make its time count.",
-  ])
+  ]
+
+  @Test(arguments: sentences)
   func itSays(sentence: String) {
     #expect(guide.contains(sentence))
   }
@@ -81,6 +88,9 @@ import Testing
       ("### In each item of `clients`", ConfigFields.Client.keys),
       ("### In each item of `projects`", ConfigFields.Project.keys),
       ("### In each item of `folders`", ConfigFields.Folder.all.map(\.key)),
+      ("### In each item of `sites`", ConfigFields.Site.keys),
+      ("### In each item of `apps`", ConfigFields.App.all.map(\.key)),
+      ("### Under `capture`", ConfigFields.Capture.keys),
     ]
     for (heading, keys) in tables {
       let section = try #require(guide.components(separatedBy: heading + "\n").dropFirst().first)

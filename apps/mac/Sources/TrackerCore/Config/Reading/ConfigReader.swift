@@ -12,6 +12,8 @@ struct ConfigReader {
   private(set) var issues: [FoundIssue] = []
   private let current: ConfigDocument
   private var folderPaths: [Named] = []
+  private var siteRules: [Named] = []
+  private var appRules: [Named] = []
 
   /// `current` is the configuration in force.
   init(current: ConfigDocument) {
@@ -32,8 +34,11 @@ struct ConfigReader {
     }
     let document = ConfigDocument(
       settings: settings(in: root), clients: clients(in: root), ignoredFolders: ignoredFolders(in: root),
-      sharedFolders: sharedFolders(in: root), ignoredSites: [], ignoredApps: [], capture: .defaults)
+      sharedFolders: sharedFolders(in: root), ignoredSites: ignoredSites(in: root), ignoredApps: ignoredApps(in: root),
+      capture: capture(in: root))
     reportRepeated(folderPaths, as: .duplicatePath, by: FolderPath.key)
+    reportRepeated(siteRules, as: .duplicateSite)
+    reportRepeatedApps(appRules)
     return document
   }
 
@@ -50,8 +55,7 @@ struct ConfigReader {
   }
 
   private mutating func ignoredFolders(in root: ConfigNodeMap) -> [String] {
-    let nodes = items(ConfigFields.ignoredFolders, in: root)
-    let paths = nodes.compactMap { named($0) }
+    let paths = texts(ConfigFields.ignoredFolders, in: root)
     folderPaths += paths
     return paths.map(\.text)
   }
@@ -59,7 +63,7 @@ struct ConfigReader {
   private mutating func sharedFolders(in root: ConfigNodeMap) -> [ConfigSharedFolder] {
     let path = ConfigFields.SharedFolder.path.key
     var folders: [ConfigSharedFolder] = []
-    for node in items(ConfigFields.sharedFolders, in: root, namedBy: path) {
+    for node in items(ConfigFields.sharedFolders, in: root, namedBy: .valueOf(path)) {
       guard let map = map(node) else { continue }
       folders.append(ConfigSharedFolder(path: folderPath(path, in: map)))
     }
@@ -76,7 +80,7 @@ struct ConfigReader {
     var ids: [Named] = []
     var names: [Named] = []
     var clients: [ConfigClient] = []
-    for node in items(ConfigFields.clients, in: root, namedBy: ConfigFields.Client.id) {
+    for node in items(ConfigFields.clients, in: root, namedBy: .valueOf(ConfigFields.Client.id)) {
       guard let map = map(node) else { continue }
       let id = named(ConfigFields.Client.id, in: map)
       let name = named(ConfigFields.Client.name.key, in: map)
@@ -97,16 +101,18 @@ struct ConfigReader {
       reportRemoved(
         client.projects.map(\.id), remaining: projects.map(\.id), key: ConfigFields.Client.projects, in: map)
     }
+    let projectIDs = Set(projects.map(\.id))
     return ConfigClient(
       id: id, name: name, archived: value(ConfigFields.Client.archived, in: map), terms: terms(in: map),
-      projects: projects, folders: folders(in: map, projectIDs: Set(projects.map(\.id))), sites: [], apps: [])
+      projects: projects, folders: folders(in: map, projectIDs: projectIDs),
+      sites: sites(in: map, projectIDs: projectIDs), apps: apps(in: map, projectIDs: projectIDs))
   }
 
   private mutating func projects(in client: ConfigNodeMap) -> [ConfigProject] {
     var ids: [Named] = []
     var names: [Named] = []
     var projects: [ConfigProject] = []
-    for node in items(ConfigFields.Client.projects, in: client, namedBy: ConfigFields.Project.id) {
+    for node in items(ConfigFields.Client.projects, in: client, namedBy: .valueOf(ConfigFields.Project.id)) {
       guard let map = map(node) else { continue }
       let id = named(ConfigFields.Project.id, in: map)
       let name = named(ConfigFields.Project.name.key, in: map)
@@ -123,17 +129,85 @@ struct ConfigReader {
 
   private mutating func folders(in client: ConfigNodeMap, projectIDs: Set<String>) -> [ConfigFolder] {
     var folders: [ConfigFolder] = []
-    for node in items(ConfigFields.Client.folders, in: client, namedBy: ConfigFields.Folder.path.key) {
+    for node in items(ConfigFields.Client.folders, in: client, namedBy: .valueOf(ConfigFields.Folder.path.key)) {
       guard let map = map(node) else { continue }
       let path = folderPath(ConfigFields.Folder.path.key, in: map)
-      let project = ConfigFields.Folder.project
-      let projectID = value(project, in: map)
-      if let projectID, !projectIDs.contains(projectID), let node = map.child(project.field.key) {
-        report(.unknownProject, node.place, node.mark, "This client has no project with this id.")
-      }
-      folders.append(ConfigFolder(path: path, projectID: projectID))
+      folders.append(
+        ConfigFolder(path: path, projectID: projectID(ConfigFields.Folder.project, in: map, of: projectIDs)))
     }
     return folders
+  }
+
+  private mutating func sites(in client: ConfigNodeMap, projectIDs: Set<String>) -> [ConfigSite] {
+    var sites: [ConfigSite] = []
+    for node in items(ConfigFields.Client.sites, in: client, namedBy: .site) {
+      guard let map = map(node) else { continue }
+      sites.append(
+        ConfigSite(site: site(in: map), projectID: projectID(ConfigFields.Site.project, in: map, of: projectIDs)))
+    }
+    return sites
+  }
+
+  private mutating func ignoredSites(in root: ConfigNodeMap) -> [SitePattern] {
+    var sites: [SitePattern] = []
+    for node in items(ConfigFields.ignoredSites, in: root, namedBy: .site) {
+      guard let map = map(node) else { continue }
+      sites.append(site(in: map))
+    }
+    return sites
+  }
+
+  /// One with a wrong part is not held against the others, because it may be meant as another site.
+  private mutating func site(in map: ConfigNodeMap) -> SitePattern {
+    let issuesBefore = issues.count
+    let host = named(ConfigFields.Site.host.key, in: map)
+    let site = SitePattern(
+      host: host?.text ?? "", port: value(ConfigFields.Site.port, in: map),
+      path: value(ConfigFields.Site.path, in: map))
+    if let host, issues.count == issuesBefore { siteRules.append(Named(text: site.text, node: host.node)) }
+    return site
+  }
+
+  private mutating func apps(in client: ConfigNodeMap, projectIDs: Set<String>) -> [ConfigApp] {
+    let bundle = ConfigFields.App.bundle.key
+    var apps: [ConfigApp] = []
+    for node in items(ConfigFields.Client.apps, in: client, namedBy: .valueOf(bundle)) {
+      guard let map = map(node) else { continue }
+      let bundleID = named(bundle, in: map)
+      appRules += [bundleID].compactMap(\.self)
+      apps.append(
+        ConfigApp(
+          bundleID: bundleID?.text ?? "", projectID: projectID(ConfigFields.App.project, in: map, of: projectIDs)))
+    }
+    return apps
+  }
+
+  private mutating func ignoredApps(in root: ConfigNodeMap) -> [String] {
+    let ignored = texts(ConfigFields.ignoredApps, in: root)
+    appRules += ignored
+    return ignored.map(\.text)
+  }
+
+  private mutating func capture(in root: ConfigNodeMap) -> CaptureSettings {
+    guard let node = root.child(ConfigFields.capture), let map = map(node) else { return .defaults }
+    let apps = texts(ConfigFields.Capture.excludedApps, in: map)
+    let sites = texts(ConfigFields.Capture.excludedSites, in: map)
+    reportRepeatedApps(apps)
+    reportRepeated(sites, as: .duplicateSite)
+    return CaptureSettings(
+      windows: value(ConfigFields.Capture.windows, in: map),
+      chromeTabs: value(ConfigFields.Capture.chromeTabs, in: map),
+      excludedApps: apps.map(\.text), excludedSites: sites.map(\.text))
+  }
+
+  private mutating func projectID<Owner>(
+    _ project: ConfigSetting<Owner, String?>, in map: ConfigNodeMap, of projectIDs: Set<String>
+  ) -> String? {
+    let projectID = value(project, in: map)
+    if let projectID, !projectIDs.contains(projectID), let node = map.child(project.field.key) {
+      report(.unknownProject, node.place, node.mark, "This client has no project with this id.")
+    }
+    return projectID
   }
 
   private mutating func terms(in client: ConfigNodeMap) -> BillingTerms {
@@ -188,10 +262,14 @@ struct ConfigReader {
   }
 
   private mutating func items(
-    _ key: ConfigKey, in map: ConfigNodeMap, namedBy name: ConfigKey? = nil
+    _ key: ConfigKey, in map: ConfigNodeMap, namedBy name: ConfigItemName = .value
   ) -> [ConfigNode] {
     if let list = map.child(key), let code = list.type.problem(with: list.value) { reportValue(code, list) }
     return map.items(key, namedBy: name)
+  }
+
+  private mutating func texts(_ key: ConfigKey, in map: ConfigNodeMap) -> [Named] {
+    items(key, in: map).compactMap { named($0) }
   }
 
   private mutating func value<Owner, Value: ConfigReadable>(
@@ -219,6 +297,10 @@ struct ConfigReader {
       return nil
     }
     return value
+  }
+
+  private mutating func reportRepeatedApps(_ apps: [Named]) {
+    reportRepeated(apps, as: .duplicateApp, by: AppIdentifier.key)
   }
 
   private mutating func reportRepeated(_ values: [Named], as code: ConfigIssueCode, by key: (String) -> String = \.self)

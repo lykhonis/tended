@@ -70,6 +70,44 @@ import TrackerTestSupport
       found(document([client("a", folders: [folder])])) == [Found(.unknownProject, "/clients/a/folders/~1a/project")])
   }
 
+  @Test func theRulesOfSitesAppsAndCaptureHoldForADocumentToo() {
+    func site(_ host: String, port: Int? = nil, path: String? = nil, project: String? = nil) -> ConfigSite {
+      ConfigSite(site: SitePattern(host: host, port: port, path: path), projectID: project)
+    }
+    func rules(_ sites: [ConfigSite] = [], apps: [ConfigApp] = []) -> ConfigDocument {
+      document([client("a").replacing(sites: sites, apps: apps)])
+    }
+    func capture(apps: [String] = [], sites: [String] = []) -> ConfigDocument {
+      document().replacing(capture: .defaults.replacing(excludedApps: apps, excludedSites: sites))
+    }
+    let game = ConfigApp(bundleID: "com.example.game", projectID: nil)
+    let wrong: [(ConfigDocument, Found)] = [
+      (rules([site("")]), Found(.invalidHost, "/clients/a/sites/0/host")),
+      (rules([site("x.example", port: 0)]), Found(.outOfRange, "/clients/a/sites/x.example/port")),
+      (rules([site("x.example", port: -1)]), Found(.wrongType, "/clients/a/sites/x.example/port")),
+      (rules([site("x.example", path: "")]), Found(.invalidSitePath, "/clients/a/sites/x.example/path")),
+      (rules([site("x.example", project: "p")]), Found(.unknownProject, "/clients/a/sites/x.example/project")),
+      (
+        rules([site("x.example", port: 1, path: "/a")]).replacing(ignoredSites: [
+          SitePattern(host: "x.example", port: 1, path: "/a")
+        ]), Found(.duplicateSite, "/ignoredSites/x.example:1~1a/host")
+      ),
+      (rules(apps: [ConfigApp(bundleID: "a b", projectID: nil)]), Found(.invalidBundle, "/clients/a/apps/0/bundle")),
+      (
+        rules(apps: [ConfigApp(bundleID: "com.example.x", projectID: "p")]),
+        Found(.unknownProject, "/clients/a/apps/com.example.x/project")
+      ),
+      (
+        rules(apps: [game]).replacing(ignoredApps: ["com.example.Game"]),
+        Found(.duplicateApp, "/ignoredApps/com.example.Game")
+      ),
+      (capture(apps: ["a", "A"]), Found(.duplicateApp, "/capture/excludedApps/A")),
+      (capture(sites: ["a", "a"]), Found(.duplicateSite, "/capture/excludedSites/a")),
+      (capture(sites: ["Bank.example"]), Found(.invalidHost, "/capture/excludedSites/0")),
+    ]
+    for (document, issue) in wrong { #expect(found(document) == [issue]) }
+  }
+
   private struct Found: Equatable {
     let code: ConfigIssueCode
     let path: String

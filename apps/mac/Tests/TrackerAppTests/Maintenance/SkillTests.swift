@@ -46,7 +46,10 @@ import TrackerSetup
     await bench.skill.look()
     await bench.skill.prepareInstall()
     #expect(bench.skill.confirmation == SkillConfirmation(plan: FakeSkills.plan))
-    #expect(bench.skill.confirmation?.note.contains("model provider") == true)
+    #expect(
+      bench.skill.confirmation?.note
+        == "An agent that reads the configuration sends client names, rates, folder paths, and site and app rules "
+        + "to its model provider.")
     #expect(bench.skill.confirmation?.title == "Install the skill?")
     #expect(bench.skills.calls.last == .plan(bench.services.skillBody))
     #expect(bench.health.installer.calls.isEmpty)

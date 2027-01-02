@@ -13,6 +13,9 @@ indirect enum ConfigType: Sendable, Equatable {
   case line(length: ClosedRange<Int>)
   /// An absolute path with no `.` or `..` part, no trailing slash and no `RefusedCharacters`.
   case path(maximumLength: Int)
+  case host(maximumLength: Int)
+  case sitePath(maximumLength: Int)
+  case bundle(maximumLength: Int)
   case list(ConfigType)
   case map([ConfigKey])
 }

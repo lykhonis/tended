@@ -56,6 +56,9 @@ final class Journal: Sendable {
   private let state = Mutex(State())
 
   var inForce: String { state.withLock { $0.inForce } }
+  var capture: CaptureSettings {
+    state.withLock { state in state.versions.last { !$0.isUndone }?.document.capture ?? .defaults }
+  }
   var edit: String? { state.withLock { $0.edit } }
   var isWriteOpen: Bool { state.withLock { $0.isWriteOpen } }
   var problems: [String] { state.withLock { $0.problems } }
