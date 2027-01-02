@@ -58,9 +58,7 @@ public actor PluginInstaller {
         let created = try createdForTheApp() + plugin.created
         var skill: InstallPlan.Skill?
         if let skillBody, try place(of: folders.skill).found != .foreign {
-          let place = try changeablePlace(of: folders.skill)
-          skill = InstallPlan.Skill(
-            folder: place.owned.path, paths: place.created, body: skillBody, isReplacement: place.found != .absent)
+          skill = try plannedSkill(folders.skill, body: skillBody)
         }
         return InstallPlan(
           pluginFolder: plugin.owned.path, paths: created, skill: skill, replacesPlugin: plugin.found != .absent)
@@ -76,11 +74,11 @@ public actor PluginInstaller {
       func plannedPlaces() throws -> [Place] {
         let folders = try folders(in: config, skillBody: plan.skill?.body)
         let plugin = try changeablePlace(of: folders.plugin)
-        try refuse(createdForTheApp() + plugin.created, unlessIn: plan.paths)
+        let createdForTheApp = try createdForTheApp()
+        try refuse(createdForTheApp, unlessIn: plan.paths)
+        try refuse(plugin.created, unlessIn: plan.paths)
         guard let planned = plan.skill else { return [plugin] }
-        let skill = try changeablePlace(of: folders.skill)
-        try refuse(skill.created, unlessIn: planned.paths)
-        return [plugin, skill]
+        return [plugin, try plannedSkillPlace(folders.skill, as: planned)]
       }
       try refuseWithoutLockFile(plannedPlaces)
       try await whileLocked {
@@ -154,21 +152,29 @@ public actor PluginInstaller {
       return try await whileLocked {
         let folders = try folders(in: config)
         let staging = staging(for: folders.all)
-        let skillLeftover = Result { try staging.giveBackLeftover(of: folders.skill) }
-        let plugin: (project: String?, isRemoved: Bool)
-        do {
-          plugin = try removePlugin(folders.plugin, staging)
-        } catch {
-          // It can name the only place where a folder that is not ours is kept.
-          try skillLeftover.get()
-          throw error
-        }
-        try skillLeftover.get()
-        let skillRemoved = try removeSkill(folders.skill, staging)
+        let plugin = try removePluginAfterLeftovers(folders, staging)
+        let skill = try removableSkill(folders.skill)
+        if let skill { try staging.takeAway(skill.owned) }
         return RemovalResult(
-          projectLeftInOpencode: plugin.project, pluginRemoved: plugin.isRemoved, skillRemoved: skillRemoved)
+          projectLeftInOpencode: plugin.project, pluginRemoved: plugin.isRemoved, skillRemoved: skill != nil)
       }
     }
+  }
+
+  private func removePluginAfterLeftovers(_ folders: OwnedFolders, _ staging: StagingFolder) throws -> (
+    project: String?, isRemoved: Bool
+  ) {
+    let skillLeftover = Result { try staging.giveBackLeftover(of: folders.skill) }
+    let plugin: (project: String?, isRemoved: Bool)
+    do {
+      plugin = try removePlugin(folders.plugin, staging)
+    } catch {
+      // It can name the only place where a folder that is not ours is kept.
+      try skillLeftover.get()
+      throw error
+    }
+    try skillLeftover.get()
+    return plugin
   }
 
   private func removePlugin(_ plugin: OwnedFolder, _ staging: StagingFolder) throws -> (
@@ -183,12 +189,10 @@ public actor PluginInstaller {
     return (wasChecked ? paths.checkLocation : nil, place.found != .absent)
   }
 
-  private func removeSkill(_ skill: OwnedFolder, _ staging: StagingFolder) throws -> Bool {
+  private func removableSkill(_ skill: OwnedFolder) throws -> Place? {
     switch try installedSkill(skill) {
-    case .absent, .foreign: return false
-    case .damaged, .whole:
-      try staging.takeAway(changeablePlace(of: skill).owned)
-      return true
+    case .absent, .foreign: nil
+    case .damaged, .whole: try changeablePlace(of: skill)
     }
   }
 
@@ -263,6 +267,18 @@ public actor PluginInstaller {
     case .damaged: .damaged
     case .whole(let isCurrent): isCurrent ? nil : .outdated
     }
+  }
+
+  private func plannedSkill(_ skill: OwnedFolder, body: String) throws -> InstallPlan.Skill {
+    let place = try changeablePlace(of: skill)
+    return InstallPlan.Skill(
+      folder: place.owned.path, paths: place.created, body: body, isReplacement: place.found != .absent)
+  }
+
+  private func plannedSkillPlace(_ skill: OwnedFolder, as planned: InstallPlan.Skill) throws -> Place {
+    let place = try changeablePlace(of: skill)
+    try refuse(place.created, unlessIn: planned.paths)
+    return place
   }
 
   private func createdForTheApp() throws -> [String] {
