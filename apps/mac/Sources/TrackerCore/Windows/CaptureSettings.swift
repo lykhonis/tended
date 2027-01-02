@@ -26,18 +26,12 @@ public struct CaptureSettings: Sendable, Equatable, Codable {
   }
 
   var siteExclusions: Exclusions {
-    Exclusions(entries: excludedSites, nameAndThoseAbove: Self.hostAndThoseAbove)
+    Exclusions(entries: excludedSites, nameAndThoseAbove: WebAddress.hostAndThoseAbove)
   }
 
   public func excludes(app: String) -> Bool { appExclusions.cover(app) }
 
   public func excludes(host: String) -> Bool { siteExclusions.cover(host) }
-
-  private static func hostAndThoseAbove(_ host: String) -> [[UInt8]] {
-    let host = Array(WebAddress.comparableHost(host).utf8)
-    guard !host.isEmpty else { return [] }
-    return [host] + host.indices.filter { host[$0] == UInt8(ascii: ".") }.map { Array(host[($0 + 1)...]) }
-  }
 
   public func excluding(app: String) -> CaptureSettings {
     excludes(app: app) ? self : replacing(excludedApps: excludedApps + [app])
